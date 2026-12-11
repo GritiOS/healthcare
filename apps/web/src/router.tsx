@@ -25,12 +25,16 @@ import {
   useRouterState,
   useSearch,
 } from '@tanstack/react-router';
+import { MasterResource } from '@hms/contracts';
 import { useState } from 'react';
 import { z } from 'zod';
 import { AuditPage } from './pages/audit';
 import { DashboardPage } from './pages/dashboard';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
 import { DepartmentsPage } from './pages/departments';
+import { DoctorsPage } from './pages/doctors';
+import { MasterDataPage, MasterListPage, MASTERS } from './pages/masters';
+import { TemplateDetailPage, TemplatesPage } from './pages/templates';
 import { HospitalDetailPage, HospitalsPage } from './pages/hospitals';
 import { OrganizationPage } from './pages/organization';
 import { RoleDetailPage, RolesPage } from './pages/roles';
@@ -76,6 +80,9 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Hospitals', to: '/hospitals', visible: access.has('hospital:view') },
     { label: 'Branches', to: '/branches', visible: access.has('branch:view') },
     { label: 'Departments', to: '/departments', visible: access.has('department:view') },
+    { label: 'Master data', to: '/masters', visible: access.has('master:view') },
+    { label: 'Doctors', to: '/doctors', visible: access.has('master:view') },
+    { label: 'Clinical templates', to: '/clinical-templates', visible: access.has('master:view') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
     { label: 'Roles', to: '/roles', visible: access.has('role:view') },
@@ -223,6 +230,26 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/departments', component: DepartmentsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/masters', component: MasterDataPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/masters/$resource',
+    component: function Master() {
+      const { resource } = useParams({ strict: false }) as { resource: string };
+      if (!(resource in MASTERS)) return <Alert>Unknown list.</Alert>;
+      return <MasterListPage key={resource} resource={resource as MasterResource} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/doctors', component: DoctorsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/clinical-templates', component: TemplatesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/clinical-templates/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <TemplateDetailPage id={id} />;
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/users', component: UsersPage }),
   createRoute({

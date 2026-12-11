@@ -154,6 +154,29 @@ through the API and two security-definer functions that answer for the current t
 Functions: `platform.subscription_entitlement(tenant, key)` resolves override → plan + add-ons → default;
 `platform.subscription_status(tenant)` feeds the read-only guard.
 
+### 6.4 Master data (Phase 06 — implemented in `migrations/0004_master_data.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `platform.code_systems` | `icd10`, `drug_reference` registered with **no codes** (D-08) |
+| `platform.code_system_versions` | Draft → published → superseded; one draft and one published per system; source/licence note required |
+| `platform.codes` | Codes per version (PK `version_id, code`), trigram index on display; trigger refuses changes unless the version is a draft (MD-06) |
+| `app.specialties`, `app.service_categories`, `app.patient_categories` | Code + name masters; code unique per tenant (case-insensitive), immutable |
+| `app.departments` (changed) | Adds `kind`, `specialty_id`, `description` |
+| `app.tax_codes` | Rate in basis points, SAC/HSN 4–8 digits |
+| `app.services` | Kind, category, tax code, unit, lab/radiology attributes; trigram index on name |
+| `app.tariffs` | Service, scope (organization/hospital/branch), patient category, amount in paise, `effective_from`/`effective_to`; unique start per series; rows are closed, never edited (MD-03) |
+| `app.visit_types` | Category, default minutes, follow-up days, billed service |
+| `app.medicines` | Generic/brand, dosage form, strength, route, schedule; optional drug-reference version + code + display snapshot (MD-07) |
+| `app.diagnosis_terms` | Display (unique) with optional ICD-10 version + code + display snapshot |
+| `app.doctor_profiles`, `app.doctor_specialties`, `app.doctor_departments` | One profile per membership; registration council + number unique |
+| `app.branch_hours`, `app.holidays` | Weekly sessions (ISO weekday, times); one holiday per branch and date |
+| `app.doctor_availability` | Branch, weekday, start/end, slot minutes, validity dates (MD-09 checked by the service) |
+| `app.clinical_templates`, `app.clinical_template_versions` | Versions with JSON definition; one draft and one published per template; `prevent_finalized_mutation` on published/retired |
+
+All `app` tables carry `tenant_id`, forced RLS and composite tenant foreign keys. Masters are deactivated, not deleted
+(MD-04); only join, schedule and draft rows can be deleted.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -161,3 +184,4 @@ Functions: `platform.subscription_entitlement(tenant, key)` resolves override �
 | 03 | §6.1 | **Implemented** (`0001_foundation.sql`) |
 | 04 | §6.2 | **Implemented** (`0002_identity_access.sql`) |
 | 05 | §6.3 | **Implemented** (`0003_subscriptions.sql`) |
+| 06 | §6.4 | **Implemented** (`0004_master_data.sql`) |

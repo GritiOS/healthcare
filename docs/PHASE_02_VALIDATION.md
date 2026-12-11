@@ -63,7 +63,7 @@ Status: **APPROVED 2026-12-11** · Date: 2026-12-11
 | D-05 | Pharmacy OTC retail sales | Open – needed by Phase 13 |
 | D-06 | ABDM plans and timing | Open – roadmap places ABDM in Phase 16; confirm whether earlier ABHA linking is wanted in Phase 07 |
 | D-07 | Same-day cross-referral model | Open – needed by Phase 09 (recommendation: new linked encounter) |
-| D-08 | Drug database and terminology licensing | Open – needed by Phase 06 |
+| D-08 | Drug database and terminology licensing | **Decided 2026-12-11:** import later. Phase 06 ships code systems and a CSV importer but no ICD-10 or drug data; the platform team imports a licensed list when the licence is settled |
 | D-09 | Languages | **Technical part decided**: i18n framework from Phase 03, English first. Which additional languages: open, needed by Phase 11 (prescription printing) |
 | D-10 | Data after cancellation | Open – needed by Phase 05 |
 | D-11 | Pricing and limit values | Open – needed by Phase 05 (values are configuration; engine can be built before final numbers) |

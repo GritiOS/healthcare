@@ -54,3 +54,26 @@ export const scopeLabel: Record<string, string> = {
   branch: 'Branch',
   department: 'Department',
 };
+
+export interface MasterOption {
+  id: string;
+  code?: string;
+  name?: string;
+  display?: string;
+  genericName?: string;
+  isActive: boolean;
+}
+
+/** Active and inactive entries of an organization master (inactive ones still label old records). */
+export function useMasterOptions(resource: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['masters', resource, 'options'],
+    queryFn: () => api.get<Page<MasterOption>>(`/api/v1/masters/${resource}`, { limit: 500 }),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export const optionLabel = (o: MasterOption) =>
+  o.name ? (o.code ? `${o.name} (${o.code})` : o.name) : (o.display ?? o.genericName ?? o.id);

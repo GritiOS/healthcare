@@ -219,3 +219,12 @@ Platform roles are never members of a tenant. Support access creates a temporary
   `platform.settings:edit`. Super Admin holds all; Support Admin gets `plan:view` and `subscription:view`.
 - Subscription entitlements are separate from permissions (§8 of [SUBSCRIPTION_MATRIX.md](SUBSCRIPTION_MATRIX.md)): in
   read-only subscription states the API refuses writes whatever the user's permissions, except subscription actions.
+
+## 13. Implementation status (Phase 06)
+
+- New tenant keys: `master:view` (every role through the base view set), `master:edit` (organization masters; Hospital
+  Owner and Hospital Admin, organization-wide only), `tariff:edit` (also Branch Admin, for their branch's prices),
+  `schedule:edit` (also Branch Admin: branch hours, holidays, doctor availability), `clinical_template:edit` (also
+  Department Head, for templates of their department).
+- Doctor profiles use the existing `user:edit`, at organization scope or over every department of the doctor.
+- New platform key: `platform.terminology:edit` (Super Admin) for importing and publishing code systems.

@@ -223,3 +223,33 @@ Generated per phase into [`openapi/openapi.json`](openapi/openapi.json) (OpenAPI
 In read-only subscription states every other tenant write returns `403` with type `/problems/subscription-restricted`
 and `subscriptionStatus`. `/auth/me` includes `subscriptionStatus`.
 
+### Phase 06
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/masters/{resource}[/{id}]` | `master:view` | `resource`: `specialties`, `service-categories`, `patient-categories`, `tax-codes`, `services`, `visit-types`, `medicines`, `diagnosis-terms`; `search`, `isActive`, cursor |
+| POST / PATCH | `/api/v1/masters/{resource}[/{id}]` | `master:edit` (organization-wide) | Codes unique per organization (case-insensitive) and immutable; references must be active; `If-Match` on PATCH |
+| POST | `/api/v1/masters/{resource}/{id}/deactivate` · `/activate` | `master:edit` | Reason required to deactivate; never deleted |
+| GET | `/api/v1/tariffs` · `/tariffs/resolve` | `master:view` | Current prices by default; resolve: branch → hospital → organization, patient category first, latest start |
+| POST | `/api/v1/tariffs` | `tariff:edit` at the scope | Closes the previous price at the new start; no past start (5 min tolerance); same start → 409 |
+| GET | `/api/v1/doctors[/{membershipId}]` | `master:view` | Prescribers with profiles; filter by specialty, department, branch, search |
+| PUT | `/api/v1/doctors/{membershipId}/profile` | `user:edit` (organization or every department involved) | Prescribers only (409 otherwise); `If-Match` optional on first save |
+| GET / PUT | `/api/v1/doctors/{membershipId}/availability` | `master:view` / `schedule:edit` at every branch | Replaces all rows; MD-09 errors as `rows.{i}.startsAt` |
+| GET / PUT | `/api/v1/branches/{id}/hours` | `master:view` / `schedule:edit` | Overlapping sessions refused; 409 if existing availability would fall outside |
+| GET / POST | `/api/v1/branches/{id}/holidays` | `master:view` / `schedule:edit` | One per branch and date; `year` filter |
+| DELETE | `/api/v1/branches/holidays/{id}` | `schedule:edit` | 204 |
+| GET / POST / PATCH | `/api/v1/clinical-templates[/{id}]` | `master:view` / `clinical_template:edit` (department or organization) | Create starts an empty draft v1 |
+| POST | `/api/v1/clinical-templates/{id}/drafts` · `/deactivate` · `/activate` | `clinical_template:edit` | One draft at a time, copied from the published version |
+| PUT / DELETE | `/api/v1/template-versions/{id}` | `clinical_template:edit` | Drafts only; `If-Match` on PUT; the only version cannot be discarded |
+| POST | `/api/v1/template-versions/{id}/publish` | `clinical_template:edit` | Needs at least one field; the previous version is retired; `If-Match` |
+| GET | `/api/v1/terminology/{icd10\|drug_reference}/search` | `master:view` | Published version (or `versionId` of a superseded one); code prefix or words |
+| GET | `/api/v1/numbering/preview` | `settings:view` at the branch | Next number without consuming it |
+| POST | `/api/v1/imports/services` · `/medicines` · `/tariffs` | `master:edit` / `tariff:edit` | Up to 2,000 rows; all or nothing; errors as `rows.{i}.{field}` |
+| GET | `/api/v1/platform/code-systems` | `platform.terminology:edit` | Systems with versions |
+| POST | `/api/v1/platform/code-systems/{system}/versions` | `platform.terminology:edit` | Draft with label and source/licence note; one draft per system |
+| POST | `/api/v1/platform/code-systems/versions/{id}/codes` · `/publish` | `platform.terminology:edit` | Batches of 5,000 into drafts only; publish supersedes the previous version (`If-Match`) |
+| DELETE | `/api/v1/platform/code-systems/versions/{id}` | `platform.terminology:edit` | Drafts only |
+
+Changed: department create/update accept `kind`, `specialtyId`, `description`; branch PATCH requires `reason` when the
+type changes (audited as `branch.type_changed`); settings gain `numbering.<documentType>`.
+

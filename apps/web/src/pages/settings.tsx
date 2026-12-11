@@ -1,4 +1,10 @@
-import { SETTING_DEFINITIONS, SettingScopeType } from '@hms/contracts';
+import {
+  DOCUMENT_TYPES,
+  NumberingFormat,
+  numberingFormatSchema,
+  SETTING_DEFINITIONS,
+  SettingScopeType,
+} from '@hms/contracts';
 import type { ScopeChain } from '@hms/permissions';
 import {
   Alert,
@@ -109,6 +115,7 @@ export function SettingsPage() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {settings.data.data
+              .filter((s) => !s.key.startsWith('numbering.'))
               .filter((s) => SETTING_DEFINITIONS.find((d) => d.key === s.key)?.scopes.includes(scope.type))
               .map((s) => (
                 <SettingRow key={s.key} setting={s} scope={scope} canEdit={canEdit} />
@@ -116,7 +123,206 @@ export function SettingsPage() {
           </ul>
         )}
       </Card>
+      {settings.data && (
+        <NumberingCard
+          settings={settings.data.data.filter((s) => s.key.startsWith('numbering.'))}
+          scope={scope}
+          canEdit={canEdit}
+          previewBranchId={
+            scope.type === 'branch'
+              ? scope.id
+              : (branches.data?.data.find((b) => scope.type === 'organization' || b.hospitalId === scope.id)
+                  ?.id ?? null)
+          }
+        />
+      )}
     </>
+  );
+}
+
+const DOC_LABELS: Record<(typeof DOCUMENT_TYPES)[number], string> = {
+  patient: 'Patient ID (UHID)',
+  appointment: 'Appointment',
+  visit: 'OPD visit',
+  prescription: 'Prescription',
+  lab_order: 'Lab order',
+  bill: 'Bill / invoice',
+  receipt: 'Receipt',
+  admission: 'IPD admission',
+};
+const RESET_LABELS = {
+  never: 'Never',
+  yearly: 'Every calendar year',
+  financial_year: 'Every financial year',
+  monthly: 'Every month',
+};
+const SERIES_LABELS = {
+  organization: 'One series for the organization',
+  hospital: 'One series per hospital',
+  branch: 'One series per branch',
+};
+
+/** Document number formats (Phase 06). Placeholders: {SEQ:n} {YYYY} {YY} {MM} {FY} {HOSPITAL} {BRANCH}. */
+function NumberingCard({
+  settings,
+  scope,
+  canEdit,
+  previewBranchId,
+}: {
+  settings: Effective[];
+  scope: { type: SettingScopeType; id: string };
+  canEdit: boolean;
+  previewBranchId: string | null;
+}) {
+  return (
+    <Card title="Document numbering" className="mt-6">
+      <p className="mb-4 text-sm text-slate-600">
+        Placeholders: <span className="font-mono">{'{SEQ:6}'}</span> running number with 6 digits,{' '}
+        <span className="font-mono">{'{YYYY} {YY} {MM}'}</span> date,{' '}
+        <span className="font-mono">{'{FY}'}</span> financial year,{' '}
+        <span className="font-mono">{'{HOSPITAL} {BRANCH}'}</span> codes. When numbering restarts, the format
+        must contain that period so numbers never repeat. Bills and receipts should keep one series per legal
+        entity (hospital).
+      </p>
+      <ul className="divide-y divide-slate-100">
+        {settings.map((s) => (
+          <NumberingRow
+            key={`${scope.type}:${scope.id}:${s.key}`}
+            setting={s}
+            scope={scope}
+            canEdit={canEdit}
+            previewBranchId={previewBranchId}
+          />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function NumberingRow({
+  setting,
+  scope,
+  canEdit,
+  previewBranchId,
+}: {
+  setting: Effective;
+  scope: { type: SettingScopeType; id: string };
+  canEdit: boolean;
+  previewBranchId: string | null;
+}) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const type = setting.key.replace('numbering.', '') as (typeof DOCUMENT_TYPES)[number];
+  const current = setting.value as NumberingFormat;
+  const [value, setValue] = useState<NumberingFormat>(current);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const here = setting.overrideVersion !== null;
+  const preview = useQuery({
+    queryKey: ['numbering-preview', type, previewBranchId, current],
+    queryFn: () =>
+      api.get<{ next: string }>('/api/v1/numbering/preview', {
+        documentType: type,
+        branchId: previewBranchId!,
+      }),
+    enabled: !!previewBranchId,
+  });
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+      await qc.invalidateQueries({ queryKey: ['settings'] });
+      await qc.invalidateQueries({ queryKey: ['numbering-preview'] });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = () => {
+    const parsed = numberingFormatSchema.safeParse(value);
+    if (!parsed.success) return setError(parsed.error.issues[0]!.message);
+    void run(() =>
+      api.put(
+        `/api/v1/settings/${setting.key}`,
+        { scopeType: scope.type, scopeId: scope.id, value: parsed.data },
+        setting.overrideVersion ?? undefined,
+      ),
+    );
+  };
+  const changed = JSON.stringify(value) !== JSON.stringify(current);
+  return (
+    <li className="space-y-2 py-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium text-slate-900">{DOC_LABELS[type]}</span>
+        <Badge tone={here ? 'info' : 'neutral'}>
+          {here ? 'Set here' : setting.source === 'default' ? 'Default' : `Inherited from ${setting.source}`}
+        </Badge>
+        {preview.data && (
+          <span className="text-sm text-slate-600">
+            Next number: <span className="font-mono text-slate-900">{preview.data.next}</span>
+          </span>
+        )}
+      </div>
+      {error && <Alert>{error}</Alert>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Input
+          aria-label={`${DOC_LABELS[type]} format`}
+          className="font-mono"
+          value={value.template}
+          disabled={!canEdit}
+          onChange={(e) => setValue({ ...value, template: e.target.value })}
+        />
+        <Select
+          aria-label={`${DOC_LABELS[type]} restarts`}
+          value={value.reset}
+          disabled={!canEdit}
+          onChange={(e) => setValue({ ...value, reset: e.target.value as NumberingFormat['reset'] })}
+        >
+          {Object.entries(RESET_LABELS).map(([k, l]) => (
+            <option key={k} value={k}>
+              Restarts: {l}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label={`${DOC_LABELS[type]} series`}
+          value={value.series}
+          disabled={!canEdit}
+          onChange={(e) => setValue({ ...value, series: e.target.value as NumberingFormat['series'] })}
+        >
+          {Object.entries(SERIES_LABELS).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {canEdit && (
+        <div className="flex gap-2">
+          <Button variant="secondary" busy={busy} disabled={!changed && here} onClick={save}>
+            Save
+          </Button>
+          {here && (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() =>
+                void run(() =>
+                  api.del(`/api/v1/settings/${setting.key}`, {
+                    query: { scopeType: scope.type, scopeId: scope.id },
+                    version: setting.overrideVersion!,
+                  }),
+                )
+              }
+            >
+              Use inherited value
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 

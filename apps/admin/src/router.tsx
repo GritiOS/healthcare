@@ -30,6 +30,7 @@ import { InvoicesPage } from './pages/invoices';
 import { PlanDetailPage, PlansPage } from './pages/plans';
 import { MySupportAccessPage } from './pages/support';
 import { TenantDetailPage, TenantsPage } from './pages/tenants';
+import { TerminologyPage } from './pages/terminology';
 import { PlatformUsersPage } from './pages/users';
 
 const PUBLIC = ['/login', '/forgot-password', '/reset-password', '/set-password'];
@@ -54,6 +55,7 @@ function Shell() {
     { label: 'Plans', to: '/plans', visible: access.has('platform.plan:view') },
     { label: 'Add-ons', to: '/addons', visible: access.has('platform.plan:view') },
     { label: 'Billing settings', to: '/billing-settings', visible: access.has('platform.subscription:view') },
+    { label: 'Terminology', to: '/terminology', visible: access.has('platform.terminology:edit') },
     { label: 'Platform staff', to: '/users', visible: access.has('platform.user:view') },
     { label: 'My support access', to: '/support-access', visible: access.has('platform.support:request') },
     { label: 'Audit log', to: '/audit', visible: access.has('platform.audit:view') },
@@ -141,6 +143,7 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/invoices', component: InvoicesPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/terminology', component: TerminologyPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/plans', component: PlansPage }),
   createRoute({
     getParentRoute: () => rootRoute,

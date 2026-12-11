@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { entityCodeSchema, nameSchema, pageSchema, timestampsSchema } from './common';
 
-const departmentKindSchema = z.enum(['clinical', 'diagnostic', 'nursing', 'support', 'administrative']);
+export const departmentKindSchema = z.enum([
+  'clinical',
+  'diagnostic',
+  'nursing',
+  'support',
+  'administrative',
+]);
 
 export const createDepartmentSchema = z.object({
   branchId: z.uuid(),

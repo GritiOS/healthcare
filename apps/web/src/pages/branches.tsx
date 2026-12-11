@@ -1,6 +1,7 @@
 import {
   Branch,
   branchTypeSchema,
+  departmentKindSchema,
   createBranchSchema,
   createDepartmentSchema,
   Department,
@@ -28,7 +29,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useBranches, useDepartments, useHospitals } from '../lib/data';
+import { optionLabel, useBranches, useDepartments, useHospitals, useMasterOptions } from '../lib/data';
+import { BranchScheduleCards } from './branch-schedule';
 import { formatAddress } from './common';
 import { ActiveToggle } from './status-actions';
 
@@ -277,6 +279,15 @@ export function BranchDetailPage({ id }: { id: string }) {
                 <Field label="Contact phone" error={form.formState.errors.contactPhone?.message}>
                   {(p) => <Input {...p} {...form.register('contactPhone')} type="tel" />}
                 </Field>
+                {form.watch('type') !== b.type && (
+                  <Field
+                    label="Reason for the type change"
+                    hint="Required. The change and reason are kept in the audit log."
+                    error={form.formState.errors.reason?.message}
+                  >
+                    {(p) => <Input {...p} {...form.register('reason', { shouldUnregister: true })} />}
+                  </Field>
+                )}
               </div>
               <div className="flex gap-2">
                 <Button type="submit" busy={form.formState.isSubmitting}>
@@ -299,6 +310,7 @@ export function BranchDetailPage({ id }: { id: string }) {
             />
           )}
         </Card>
+        <BranchScheduleCards branchId={b.id} canEdit={b.isActive && access.can('schedule:edit', chain)} />
         <Card
           title="Departments"
           actions={
@@ -326,6 +338,11 @@ export function DepartmentTable({
   rows: Department[];
   branchName?: (id: string) => string;
 }) {
+  const specialties = useMasterOptions('specialties');
+  const specialtyName = (id: string | null) => {
+    const sp = specialties.data?.data.find((x) => x.id === id);
+    return sp ? sp.name : '—';
+  };
   return (
     <Table
       rows={rows}
@@ -334,6 +351,8 @@ export function DepartmentTable({
       columns={[
         { header: 'Code', cell: (d) => <span className="font-mono">{d.code}</span> },
         { header: 'Name', cell: (d) => d.name },
+        { header: 'Kind', cell: (d) => typeLabel(d.kind) },
+        { header: 'Specialty', cell: (d) => specialtyName(d.specialtyId) },
         ...(branchName ? [{ header: 'Branch', cell: (d: Department) => branchName(d.branchId) }] : []),
         { header: 'Status', cell: (d) => <StatusBadge active={d.isActive} /> },
       ]}
@@ -353,8 +372,9 @@ export function DepartmentCreateForm({
   const api = useApi();
   const qc = useQueryClient();
   const [error, setError] = useState('');
+  const specialties = useMasterOptions('specialties');
   const form = useZodForm(createDepartmentSchema, {
-    defaultValues: { branchId: branchId ?? branches?.[0]?.id ?? '', code: '', name: '' },
+    defaultValues: { branchId: branchId ?? branches?.[0]?.id ?? '', code: '', name: '', kind: 'clinical' },
   });
   return (
     <form
@@ -389,6 +409,31 @@ export function DepartmentCreateForm({
         </Field>
         <Field label="Name" error={form.formState.errors.name?.message}>
           {(p) => <Input {...p} {...form.register('name')} />}
+        </Field>
+        <Field label="Kind" error={form.formState.errors.kind?.message}>
+          {(p) => (
+            <Select {...p} {...form.register('kind')}>
+              {departmentKindSchema.options.map((k) => (
+                <option key={k} value={k}>
+                  {typeLabel(k)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Specialty (optional)" error={form.formState.errors.specialtyId?.message}>
+          {(p) => (
+            <Select {...p} {...form.register('specialtyId')}>
+              <option value="">None</option>
+              {specialties.data?.data
+                .filter((x) => x.isActive)
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {optionLabel(x)}
+                  </option>
+                ))}
+            </Select>
+          )}
         </Field>
       </div>
       <div className="flex justify-end gap-2">

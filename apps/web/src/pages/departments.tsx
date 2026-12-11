@@ -20,7 +20,7 @@ export function DepartmentsPage() {
     <>
       <PageHeader
         title="Departments"
-        description="Departments are used to scope staff access. Specialties and clinical settings follow in a later phase."
+        description="Departments scope staff access and group doctors, templates and services."
         actions={creatable.length > 0 && <Button onClick={() => setOpen(true)}>Add department</Button>}
       />
       <Card>

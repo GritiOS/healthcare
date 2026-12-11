@@ -2,7 +2,37 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-11 – Phase 05: Subscription Management (in review)
+## 2026-12-11 – Phase 06: Master Data Management (in review)
+
+### Added
+- Migration `0004_master_data`: platform code systems, versions and codes (no codes shipped); specialties, service
+  categories, patient categories, tax codes, services, tariffs, visit types, medicines, diagnosis terms, doctor
+  profiles, branch hours, holidays, doctor availability, clinical templates with versions.
+- Generic organization-master API (`/api/v1/masters/{resource}`): create, search, edit, deactivate/reactivate; codes
+  immutable and unique per organization.
+- Tariffs with organization → hospital → branch overrides and patient-category prices; price changes close the
+  previous row (MD-02, MD-03).
+- Doctor profiles, weekly availability checked against branch hours and overlaps (MD-09); branch hours and holidays.
+- Clinical template builder with immutable published versions and a preview of every field type.
+- Terminology: platform import (CSV, batches), publish/supersede; tenant code search; diagnosis and medicine
+  references store version and display text (MD-07).
+- Document-number formats per document type (`numbering.<type>` settings) with organization, hospital or branch series
+  and a preview; `DocumentNumberService` for Phases 07–14.
+- CSV imports for services, medicines and prices, all or nothing with row errors.
+- Web: Master data hub and lists, prices dialog, CSV import, Doctors, Clinical templates, branch hours and holidays,
+  numbering in Settings, department kind and specialty. Admin: Terminology.
+- Permissions `master:view`, `master:edit`, `tariff:edit`, `schedule:edit`, `clinical_template:edit`,
+  `platform.terminology:edit`.
+
+### Changed
+- Departments gain kind, specialty and description; inactive specialties are refused.
+- Changing a branch's type needs a reason and is audited as `branch.type_changed` (history kept).
+
+### Decided
+- Phase 05 approved. D-08: import terminology later; no ICD-10 or drug data shipped. Branch type may change with a
+  reason. D-18: real patient data only on paid production hosting (product owner, 2026-12-11).
+
+## 2026-12-11 – Phase 05: Subscription Management (approved)
 
 ### Added
 - Migration `0003_subscriptions`: plans, immutable plan versions, entitlements, add-ons, append-only prices,

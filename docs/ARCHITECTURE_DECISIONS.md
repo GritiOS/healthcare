@@ -189,7 +189,8 @@ BullMQ (many commands), and real patient data needs backups and disaster recover
 Frontends as static sites (Cloudflare Pages or similar). The container image and code stay cloud-neutral, so moving
 to paid hosting later needs no code change.
 
-**Consequences and limits — must be accepted explicitly (D-18).**
+**Consequences and limits (D-18 — accepted by the product owner 2026-12-11: real patients only on paid production
+hosting; free tiers for development, demonstrations and pilots with test data).**
 - Free tiers carry no SLA; providers may reclaim idle resources and change terms. NFR-01…NFR-04 (availability,
   RPO 15 min, RTO 4 h) **cannot be met** on a single free VM.
 - Backups: nightly `pg_dump` on the VM (14 days) is included; off-VM copies (free object storage in the same

@@ -9,7 +9,7 @@ Status: **Hosting changed in Phase 04** — AWS (ADR-0010) superseded by the fre
 | Local | Development | Synthetic seeds | Docker Compose (`infra/docker`) | Developer machine |
 | Dev | Integration of merged work | Synthetic | Free-tier VM (ADR-0017) | Every merge to `main` |
 | Staging | Release candidate, UAT | Synthetic | Free-tier VM (ADR-0017) | Release candidate tag |
-| Production | Customers | Real | **Not decided** — requires a hosting plan that meets backups/DR (D-18) | Approved release tag |
+| Production | Customers | Real | **Not decided** — requires a paid hosting plan that meets backups/DR (D-18, accepted 2026-12-11) | Approved release tag |
 
 Real patient data never leaves production. Support reproduction uses synthetic data.
 
