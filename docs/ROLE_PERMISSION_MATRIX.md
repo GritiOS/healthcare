@@ -1,0 +1,194 @@
+# Role & Permission Matrix
+
+Phase 01 · Status: **PROPOSED** · Last updated: 2026-12-11
+
+## 1. Authorization model
+
+A user may perform an action only if **all four checks pass**:
+
+```mermaid
+flowchart LR
+    Q[Request: user, action, resource, record] --> E{Entitlement<br/>tenant has module<br/>and is within limits?}
+    E -- no --> D1[Deny: upgrade message]
+    E -- yes --> P{Permission<br/>a role grants<br/>resource:action?}
+    P -- no --> D2[Deny]
+    P -- yes --> S{Scope<br/>record is in the user's<br/>hospital / branch / department?}
+    S -- no --> D3[Deny]
+    S -- yes --> R{Record policy<br/>sensitivity, care relationship,<br/>status, consent}
+    R -- no --> BG[Deny or offer break-glass]
+    R -- yes --> OK[Allow + audit]
+```
+
+| Concept | Definition |
+|---|---|
+| Permission | `resource:action`, for example `prescription:finalize`. Defined by the product, not by tenants. |
+| Role | Named set of permissions. Product ships **role templates**; tenants on Professional+ clone and customize. |
+| Role assignment | User + role + **scope** (organization, hospital, branch, department) + optional validity dates. |
+| Scope | Organization ⊃ hospital ⊃ branch ⊃ department. A role assigned at branch applies to all its departments. |
+| Record policy | Rules evaluated on the record: status (final records cannot be edited), sensitivity tags, care relationship, consent, ownership (author-only drafts). |
+| Break-glass | Time-limited emergency access to a restricted record with a mandatory reason; alerts the privacy officer; reviewed. |
+
+**Multiple roles:** permissions are the union of all roles valid in the scope of the record. A solo doctor
+typically holds Hospital Owner + Doctor + Receptionist + Billing Executive.
+
+**Segregation of duties (configurable):** for example, the user who raises a discount cannot approve it; the user
+who creates a purchase order cannot approve it above threshold.
+
+## 2. Actions
+
+| Code | Action | Notes |
+|---|---|---|
+| V | View | Includes search and list. Viewing PHI is audited. |
+| C | Create | |
+| E | Edit | Only while record is editable (draft / not finalized). |
+| A | Approve | Discounts, refunds, POs, cancellations, amendments of others' records where configured. |
+| F | Finalize | Sign/lock: clinical documents, results, invoices, discharge. |
+| X | Cancel | With reason; original retained. |
+| D | Delete | Only drafts, unused master data, or never-used configuration. **Never** for finalized clinical or financial records. |
+| Ex | Export | Download/print beyond the standard patient copy; audited. |
+
+## 3. Roles
+
+| Code | Role | Realm | Default scope |
+|---|---|---|---|
+| SA | Super Admin | Platform | Platform |
+| SSA | SaaS Support Admin | Platform | Platform; tenant data only via approved support grant |
+| HO | Hospital Owner | Tenant | Organization |
+| HA | Hospital Admin | Tenant | Organization or hospital |
+| BA | Branch Admin | Tenant | Branch |
+| DH | Department Head | Tenant | Department |
+| RC | Receptionist | Tenant | Branch |
+| DR | Doctor | Tenant | Branch / department + care relationship |
+| NU | Nurse | Tenant | Ward / department |
+| LT | Lab Technician | Tenant | Lab unit |
+| RD | Radiologist | Tenant | Radiology unit |
+| PH | Pharmacist | Tenant | Pharmacy store |
+| BE | Billing Executive | Tenant | Branch |
+| AC | Accountant | Tenant | Hospital / organization |
+| IM | Inventory Manager | Tenant | Store(s) / organization |
+| HR | HR Manager | Tenant | Hospital / organization |
+| PT | Patient | Patient | Own record and linked family members |
+
+Additional templates expected in implementation (same model, no new mechanics): Pathologist (lab verify),
+Radiology Technician, Nursing Supervisor, Insurance Desk, Store Keeper, Purchase Officer, OT Coordinator,
+Medical Records Officer, Privacy/Compliance Officer.
+
+## 4. Platform-level matrix
+
+| Resource | SA | SSA |
+|---|---|---|
+| Tenants (create, suspend, reactivate) | V C E A X | V |
+| Plans, modules, add-ons, prices | V C E A X | V |
+| Tenant subscriptions & SaaS invoices | V C E A X Ex | V |
+| Usage metrics | V Ex | V |
+| Reference data releases (ICD-10, drug reference) | V C E F | V |
+| Feature flags / announcements | V C E X | V C |
+| Support tickets | V A | V C E |
+| Tenant PHI | — (only via approved support grant, read-only, time-bound) | — (same) |
+| Platform audit log | V Ex | V |
+
+Platform roles are never members of a tenant. Support access creates a temporary, audited, tenant-approved grant.
+
+## 5. Tenant matrix – administration
+
+| Resource | HO | HA | BA | DH | AC | IM | HR |
+|---|---|---|---|---|---|---|---|
+| Organization profile, hospitals | V E | V E | V | V | V | V | V |
+| Branches, departments, units | V C E X | V C E X | V E (own) | V | V | V | V |
+| Workflow policies | V E | V E | V E (own) | V | — | — | — |
+| Users & role assignments | V C E X | V C E X | V C E X (own branch) | V | — | — | V C E (staff profile) |
+| Roles (custom) | V C E D | V C E D | V | V | — | — | — |
+| Subscription & add-ons (tenant view) | V A | V | — | — | V | — | — |
+| Masters: services & tariffs | V A | V C E A X | V E (overrides) | V E (own dept) | V | — | — |
+| Masters: clinical templates | V | V C E | V | V C E | — | — | — |
+| Masters: items, vendors | V | V | V | V | V | V C E X | — |
+| Integrations, API keys, SSO | V A | V C E X | — | — | — | — | — |
+| Audit log | V Ex | V Ex | V (own branch) | — | — | — | — |
+| Reports (scope-limited) | V Ex | V Ex | V Ex | V Ex | V Ex | V Ex | V Ex |
+| Data import / tenant export | A | C | — | — | — | — | — |
+
+## 6. Tenant matrix – patient and clinical
+
+| Resource | HO | HA | BA | DH | RC | DR | NU | LT | RD | PH | BE | PT |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Patient demographics | V | V | V | V | V C E | V C E | V E | V | V | V | V | V E (limited) |
+| Patient merge | A | V A | V A | — | C | — | — | — | — | — | — | — |
+| Appointments | V | V | V | V | V C E X | V C E X | V | — | V C E (modality) | — | V | V C X (own) |
+| Encounters / check-in / queue | V | V | V | V | V C E X | V C E | V C E | V | V | V | V | V (own) |
+| Vitals | V¹ | — | — | V | V | V C E | V C E F | — | — | — | — | V (own) |
+| Assessment & clinical notes | V¹ | — | — | V² | — | V C E F | V (nursing: C E F) | — | — | — | — | V (released) |
+| Diagnosis | V¹ | — | — | V² | — | V C E F | V | V | V | — | V³ | V (released) |
+| Prescription / medication orders | V¹ | — | — | V² | — | V C E F X | V (IPD: C⁴) | — | — | V | — | V (own) |
+| Lab orders | V¹ | — | — | V² | V C (as advised) | V C X | V C (collection) | V E X | — | — | V | V (own) |
+| Lab results | V¹ | — | — | V² | V (print) | V | V | V C E F⁵ | — | — | — | V (released) |
+| Radiology orders / reports | V¹ | — | — | V² | V C | V C X | V | — | V C E F | — | V | V (released) |
+| Amend finalized clinical record | — | — | — | A⁶ | — | C (own record) | C (own nursing) | C (own results) | C (own reports) | — | — | — |
+| Admissions / discharge | V | V | V | V | V C E | V C E F | V E | — | — | — | V | V (own) |
+| Bed board / transfers | V | V | V E | V | V C E | V C | V C E | — | — | — | V | — |
+| Nursing notes / MAR | V¹ | — | — | V² | — | V | V C E F | — | — | — | — | — |
+| OT schedule & records | V | V | V | V A | V C | V C E F | V C E | — | — | — | V | — |
+| Consents | V | V | V | V | V C | V C | V C | — | — | — | V | V C X (own) |
+| Clinical export / print | Ex | Ex | Ex | Ex | Ex (patient copy) | Ex | Ex (patient copy) | Ex (reports) | Ex (reports) | — | Ex (bills) | Ex (own) |
+
+## 7. Tenant matrix – pharmacy, finance, supply, HR
+
+| Resource | HO | HA | BA | AC | RC | DR | NU | PH | BE | IM | HR | PT |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dispensing & pharmacy sales | V | V | V | V | — | — | V | V C E F X | V | V | — | V (own) |
+| Pharmacy returns | V A | V A | V A | V | — | — | C (ward returns) | V C F | V | V | — | — |
+| Charges | V | V | V | V | V C | C (procedure) | C (ward) | C | V C X | — | — | V (own) |
+| Invoices | V | V | V | V Ex | V C F | — | — | V C F (pharmacy bill) | V C E F X | — | — | V (own) |
+| Payments & receipts | V | V | V | V Ex | V C | — | — | V C | V C X | — | — | C (online pay) |
+| Discounts & waivers | A | A | A (limit) | V | C (limit) | C (request) | — | C (limit) | C (limit) | — | — | — |
+| Refunds & credit notes | A | A | A (limit) | V A | C | — | — | C | C | — | — | V (own) |
+| Insurance pre-auth & claims | V | V | V | V | V | C (clinical justification) | — | — | V C E F X | — | — | V (own status) |
+| Day-end closing | V A | V A | V A | V A F | C | — | — | C | C F | — | — | — |
+| Doctor revenue share | V A | V A | V | V C E F | — | V (own) | — | — | — | — | — | — |
+| Purchase requisitions / POs | V A | V A | V A (limit) | V | — | — | — | C | — | V C E A X | — | — |
+| Goods receipt, transfers, adjustments | V | V | V | V | — | — | C (indent) | C (indent, receipt) | — | V C E A F X | — | — |
+| Employees, rosters, attendance | V | V | V (own branch) | V | — | V (own) | V (own) | V (own) | V (own) | V (own) | V C E X | — |
+| Payroll | V A | V | — | V F | — | V (own payslip) | V (own payslip) | V (own) | V (own) | V (own) | V C E A F | — |
+
+### Footnotes
+
+1. Owner/Admin clinical visibility is **off by default** (administration ≠ clinical access). It is granted only
+   if the owner is also a clinician (Doctor role) or by explicit tenant policy, and is audited.
+2. Department Head sees clinical records of their department.
+3. Billing sees diagnosis codes only where needed for claims/packages, not full notes.
+4. Nurse may enter verbal/telephone medication orders if tenant enables it; they require doctor countersign
+   within a configured time.
+5. Finalize (authorize) lab results requires the Pathologist/Lab Head template or an explicit verify permission.
+6. Department Head approval of amendments is an optional tenant policy for others' records; authors always
+   amend their own records through versioning.
+
+## 8. Record-level restrictions
+
+| Restriction | Rule |
+|---|---|
+| Care relationship (configurable strictness) | Doctors see patients they treat, patients of their department, or all patients in the branch — tenant chooses (**ASSUMPTION A-08**: default = all patients in branch, with audit). |
+| Sensitive categories | Records tagged sensitive (for example psychiatry, HIV, reproductive health, VIP, MLC) require care relationship or break-glass. |
+| Patient-restricted records | Patient may request restriction of specific records (subject to legal review). |
+| Draft ownership | Only the author edits a draft; others see drafts only if policy allows. |
+| Finalized records | No edit; amendment only, by author or approved user. |
+| Branch boundary | Users see patients' encounters at their branch; cross-branch history follows **OPEN D-02**. |
+| Portal release | Patients see only record types the tenant releases (for example prescriptions and verified reports). |
+| Platform staff | No access to PHI except through approved, time-bound, audited support grants. |
+
+## 9. Delete policy
+
+| Record type | Delete allowed? |
+|---|---|
+| Draft clinical documents (never finalized) | Author may discard; discard is audited |
+| Finalized clinical records, results, prescriptions | **Never.** Amend or mark entered-in-error |
+| Finalized invoices, receipts, credit notes | **Never.** Cancel with credit note |
+| Patients | **Never** hard-deleted by tenant users; merge or deactivate. Erasure requests follow legal review |
+| Master data in use | Deactivate only |
+| Master data never used, configuration drafts | Delete allowed |
+| Users | Deactivate only |
+| Audit logs | Never (retention policy at platform level) |
+
+## 10. Permission catalogue governance
+
+- Permissions are declared by each module in code and documented here; tenants cannot invent permissions.
+- Adding a permission to the product requires updating this matrix and the default role templates.
+- Entitlements never grant permissions; permissions never bypass entitlements (see SUBSCRIPTION_MATRIX.md §8).
