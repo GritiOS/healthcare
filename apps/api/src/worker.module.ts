@@ -1,5 +1,5 @@
 import { DynamicModule, Module } from '@nestjs/common';
-import { AccessModule, RoleTemplateSyncJob } from './modules/access';
+import { AccessModule } from './modules/access';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { ConfigModule, Env } from './platform/config';
 import { PlatformCoreModule } from './platform/core.module';
@@ -25,7 +25,7 @@ export class WorkerModule {
         PlatformCoreModule,
         AccessModule,
       ],
-      providers: [OutboxRelay, MaintenanceJobs, RoleTemplateSyncJob],
+      providers: [OutboxRelay, MaintenanceJobs],
     };
   }
 }

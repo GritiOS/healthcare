@@ -2,6 +2,33 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-11 – Phase 04: Authentication & RBAC (in review)
+
+### Added
+- Migration `0002_identity_access`: global identities, credentials, MFA, sessions, refresh and action tokens, sign-in
+  history, platform staff, departments, memberships, roles, scoped role assignments, invitations, support access,
+  audit seals.
+- Authentication: email + password (argon2id), TOTP MFA (mandatory for platform staff, optional per organization),
+  10-minute access tokens, rotating refresh cookies with reuse detection, sessions, password reset/change,
+  invitations, lockout and rate limits.
+- Global staff identity with per-tenant memberships and workplace switching (D-03).
+- RBAC: 14 system role templates, custom roles, organization/hospital/branch/department scopes, escalation prevention,
+  owner protections; shared coverage rule in `@hms/permissions`.
+- Support access: tenant-approved, time-boxed, read-only platform access.
+- Audit viewer (tenant and platform) and hash-chain sealing with verification.
+- Security headers, CORS allow-list, tenant-status cache, plain-language validation messages.
+- Staff web app (`apps/web`), admin console (`apps/admin`), shared UI package (`packages/ui`).
+- Browser tests (`e2e/`, Playwright + Mailpit) and CI job.
+- Free-tier single-VM deployment (`infra/deploy`), role provisioning CLI, `create-super-admin` CLI.
+
+### Changed
+- Phase 03 bootstrap access removed; all endpoints use real authentication.
+- Tenant registration now invites the first owner.
+- ADR-0010 (AWS) superseded by ADR-0017 (free-tier hosting, proposed); ADR-0018 web authentication pattern.
+
+### Decided
+- Phase 03 approved; hosting: no AWS, use free tiers (product owner, 2026-12-11).
+
 ## 2026-12-11 – Phase 03: SaaS Foundation (in review)
 
 ### Added

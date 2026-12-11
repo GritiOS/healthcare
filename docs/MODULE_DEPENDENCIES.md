@@ -85,7 +85,7 @@ flowchart TB
 |---|---|---|---|
 | A SaaS Admin | Core, B (provisioning interface) | X, payment gateway | `tenant.registered`, `tenant.status_changed`, `subscription.changed` |
 | B Organization | Core (entitlements, audit, outbox, settings) | AE (HFR) | `organization.updated`, `hospital.*`, `branch.*` |
-| C Users & Access | Core, B | U, AE (HPR) | `user.activated`, `user.deactivated` |
+| C Users & Access | Core (scopes via `ScopeResolver`, settings), B (indirectly through scopes) | U, AE (HPR) | `user.invited`, `user.activated`, `user.suspended`, `role.*`, `support_access.*` |
 | D Patient | Core, B | AE, AB | `patient.registered`, `patient.merged` |
 | E Appointments | D, C, Scheduling | N, X, V, W | `appointment.booked/cancelled/checked_in` |
 | F OPD / Encounter core | D, B, C | E, N | `encounter.arrived/started/finished` |
@@ -122,7 +122,7 @@ flowchart TB
 | Shared service | Used by | Responsibility | Prevents |
 |---|---|---|---|
 | Tenancy context | All | Resolve tenant/branch, set DB context | Per-module tenant logic |
-| Authorization | All | Permission, scope and record-policy checks | Ad-hoc role checks in modules |
+| Authorization | All | Permission, scope and record-policy checks; permissions supplied by module C through the `PermissionResolver` interface; coverage rule shared with the web apps (`@hms/permissions`) | Ad-hoc role checks in modules |
 | Entitlements & Usage | All | Module/feature/limit checks and counters | Plan names hard-coded in modules |
 | Audit | All | Append-only audit and access log | Module-specific audit tables |
 | Numbering | D, N, K, M, P, T… | Document numbers per scope and format | Duplicate/colliding sequences |

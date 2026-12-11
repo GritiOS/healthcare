@@ -1,0 +1,210 @@
+import {
+  AcceptInvitationPage,
+  AccountPage,
+  AppShell,
+  ForgotPasswordPage,
+  Loading,
+  LoginFlow,
+  NavItem,
+  ResetPasswordPage,
+  useAccess,
+  useAuth,
+  WorkplacePicker,
+} from '@hms/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Navigate,
+  Outlet,
+  useNavigate,
+  useParams,
+  useRouterState,
+  useSearch,
+} from '@tanstack/react-router';
+import { useState } from 'react';
+import { z } from 'zod';
+import { AuditPage } from './pages/audit';
+import { DashboardPage } from './pages/dashboard';
+import { BranchDetailPage, BranchesPage } from './pages/branches';
+import { DepartmentsPage } from './pages/departments';
+import { HospitalDetailPage, HospitalsPage } from './pages/hospitals';
+import { OrganizationPage } from './pages/organization';
+import { RoleDetailPage, RolesPage } from './pages/roles';
+import { SettingsPage } from './pages/settings';
+import { SupportAccessPage } from './pages/support';
+import { UserDetailPage, UsersPage } from './pages/users';
+
+const PUBLIC = ['/login', '/forgot-password', '/reset-password', '/accept-invitation'];
+
+/** Gate: public pages, sign-in, workplace choice, then the application shell. */
+function Root() {
+  const { status, me } = useAuth();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const [picking, setPicking] = useState(false);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  if (PUBLIC.includes(path)) return <Outlet />;
+  if (status === 'loading') return <Loading />;
+  if (status === 'anonymous') return <Navigate to="/login" />;
+  if (!me?.workplace || me.workplace.kind === 'platform' || picking) {
+    return (
+      <WorkplacePicker
+        kinds={['tenant', 'support']}
+        onSelected={() => {
+          setPicking(false);
+          qc.clear();
+          void navigate({ to: '/' });
+        }}
+      />
+    );
+  }
+  return <Shell onSwitch={() => setPicking(true)} />;
+}
+
+function Shell({ onSwitch }: { onSwitch: () => void }) {
+  const access = useAccess();
+  const nav: NavItem[] = [
+    { label: 'Overview', to: '/', visible: true },
+    { label: 'Organization', to: '/organization', visible: access.has('organization:view') },
+    { label: 'Hospitals', to: '/hospitals', visible: access.has('hospital:view') },
+    { label: 'Branches', to: '/branches', visible: access.has('branch:view') },
+    { label: 'Departments', to: '/departments', visible: access.has('department:view') },
+    { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
+    { label: 'Users', to: '/users', visible: access.has('user:view') },
+    { label: 'Roles', to: '/roles', visible: access.has('role:view') },
+    { label: 'Audit log', to: '/audit', visible: access.has('audit:view') },
+    {
+      label: 'Support access',
+      to: '/support-access',
+      visible: access.organizationWide('support_access:approve'),
+    },
+    { label: 'My account', to: '/account', visible: true },
+  ];
+  return (
+    <AppShell
+      product="Hospital Platform"
+      nav={nav}
+      onSwitchWorkplace={onSwitch}
+      renderLink={(n) => (
+        <Link
+          to={n.to}
+          activeOptions={{ exact: n.to === '/' }}
+          className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+          activeProps={{ className: 'bg-teal-50 font-medium text-teal-800', 'aria-current': 'page' }}
+        >
+          {n.label}
+        </Link>
+      )}
+    >
+      <Outlet />
+    </AppShell>
+  );
+}
+
+const rootRoute = createRootRoute({ component: Root });
+const tokenSearch = z.object({ token: z.string().catch('') });
+
+function LoginRoute() {
+  const navigate = useNavigate();
+  return (
+    <LoginFlow
+      onAuthenticated={() => void navigate({ to: '/' })}
+      links={
+        <Link to="/forgot-password" className="text-teal-700 hover:underline">
+          Forgot your password?
+        </Link>
+      }
+    />
+  );
+}
+
+const routes = [
+  createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginRoute }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/forgot-password',
+    component: () => (
+      <ForgotPasswordPage
+        backLink={
+          <Link to="/login" className="text-teal-700 hover:underline">
+            Back to sign in
+          </Link>
+        }
+      />
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/reset-password',
+    validateSearch: tokenSearch,
+    component: function Reset() {
+      const { token } = useSearch({ strict: false }) as { token: string };
+      const navigate = useNavigate();
+      return <ResetPasswordPage token={token} onDone={() => void navigate({ to: '/login' })} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/accept-invitation',
+    validateSearch: tokenSearch,
+    component: function Accept() {
+      const { token } = useSearch({ strict: false }) as { token: string };
+      const navigate = useNavigate();
+      return <AcceptInvitationPage token={token} onDone={() => void navigate({ to: '/login' })} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/', component: DashboardPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/organization', component: OrganizationPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/hospitals', component: HospitalsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/hospitals/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <HospitalDetailPage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/branches', component: BranchesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/branches/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <BranchDetailPage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/departments', component: DepartmentsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/users', component: UsersPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/users/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <UserDetailPage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/roles', component: RolesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/roles/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <RoleDetailPage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/audit', component: AuditPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/support-access', component: SupportAccessPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/account', component: AccountPage }),
+] as const;
+
+export const router = createRouter({ routeTree: rootRoute.addChildren([...routes]) });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

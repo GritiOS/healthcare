@@ -192,3 +192,20 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - Permissions are declared by each module in code and documented here; tenants cannot invent permissions.
 - Adding a permission to the product requires updating this matrix and the default role templates.
 - Entitlements never grant permissions; permissions never bypass entitlements (see SUBSCRIPTION_MATRIX.md §8).
+
+## 11. Implementation status (Phase 04)
+
+- Permission keys and role templates live in `packages/permissions` (single source for API and web apps). Keys
+  implemented so far: organization, hospital, branch, department, settings, user, role, audit and support-access
+  permissions; platform keys for tenants, platform staff, platform audit and support requests. Later phases add keys
+  and extend the templates; the worker re-applies templates to every tenant at start-up.
+- All 14 tenant role templates of the Phase 04 list exist (Hospital Owner included). Clinical roles currently hold
+  only view permissions for organization structure; their clinical permissions arrive with the clinical phases.
+- Coverage rule as implemented: an assignment covers its own scope and everything below it; **view** permissions
+  also cover the ancestors of the assigned scope (a branch user can read their hospital and organization profile),
+  never siblings. Records outside the caller's scope return 404.
+- Escalation prevention: granting a role requires `user:edit` and every permission of the role at the target scope;
+  only owners grant or remove the owner role; the last active owner is protected; custom roles may contain only
+  permissions the creator holds organization-wide.
+- Support access: read-only (`*:view`) in one tenant for the approved window; write methods are refused; every
+  session start is audited with the platform actor.

@@ -1,6 +1,6 @@
 # Phase 04 – Authentication & RBAC: Implementation Instructions
 
-Status: **Approved for implementation 2026-12-11** · Implementer: Claude Code · Review: `PHASE_04_REVIEW.md`
+Status: **Implemented, in review** · Approved for implementation 2026-12-11 · Implementer: Claude Code · Review: [PHASE_04_REVIEW.md](PHASE_04_REVIEW.md)
 
 ## 1. Objective
 

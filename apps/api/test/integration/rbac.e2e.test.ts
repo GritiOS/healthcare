@@ -160,13 +160,11 @@ describe('user management and escalation prevention (AC-03, AC-06)', () => {
       { roleKey: 'branch_admin', scopeType: 'branch', scopeId: tenant.branchId },
     ]);
     const invite = (roleKey: string, scopeType: string, scopeId?: string) =>
-      admin
-        .post('/api/v1/users/invitations')
-        .send({
-          email: uniqueEmail('x'),
-          name: 'New Person',
-          roles: [{ roleId: roleIds[roleKey], scopeType, scopeId }],
-        });
+      admin.post('/api/v1/users/invitations').send({
+        email: uniqueEmail('x'),
+        name: 'New Person',
+        roles: [{ roleId: roleIds[roleKey], scopeType, scopeId }],
+      });
     expect((await invite('receptionist', 'branch', tenant.branchId)).status).toBe(201);
     expect((await invite('receptionist', 'branch', b2.id)).status).toBe(403);
     const escalate = await invite('hospital_admin', 'branch', tenant.branchId);
@@ -196,13 +194,11 @@ describe('user management and escalation prevention (AC-03, AC-06)', () => {
     const { agent: hospitalAdmin } = await addUser(t, tenant.id, [
       { roleKey: 'hospital_admin', scopeType: 'organization' },
     ]);
-    const r = await hospitalAdmin
-      .post('/api/v1/users/invitations')
-      .send({
-        email: uniqueEmail('o'),
-        name: 'Wannabe Owner',
-        roles: [{ roleId: roleIds.hospital_owner, scopeType: 'organization' }],
-      });
+    const r = await hospitalAdmin.post('/api/v1/users/invitations').send({
+      email: uniqueEmail('o'),
+      name: 'Wannabe Owner',
+      roles: [{ roleId: roleIds.hospital_owner, scopeType: 'organization' }],
+    });
     expect(r.status).toBe(422);
     expect(r.body.errors[0].code).toBe('owner_only');
     const owner = (await t.tenant(tenant.id).get(`/api/v1/users/${tenant.ownerMembershipId}`)).body;
@@ -265,13 +261,11 @@ describe('user management and escalation prevention (AC-03, AC-06)', () => {
   it('pending invitations can be re-sent; suspended invitees cannot accept', async () => {
     const owner = t.tenant(tenant.id);
     const email = uniqueEmail('pending');
-    const inv = await owner
-      .post('/api/v1/users/invitations')
-      .send({
-        email,
-        name: 'Pending Person',
-        roles: [{ roleId: roleIds.receptionist, scopeType: 'branch', scopeId: tenant.branchId }],
-      });
+    const inv = await owner.post('/api/v1/users/invitations').send({
+      email,
+      name: 'Pending Person',
+      roles: [{ roleId: roleIds.receptionist, scopeType: 'branch', scopeId: tenant.branchId }],
+    });
     expect((await owner.post(`/api/v1/users/${inv.body.id}/invitations`)).status).toBe(200);
     expect(
       (

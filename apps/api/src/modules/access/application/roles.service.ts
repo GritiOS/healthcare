@@ -31,16 +31,14 @@ export class RolesService {
       const [existing] = await db.select().from(roles).where(eq(roles.key, key));
       const roleId = existing?.id ?? newId();
       if (!existing) {
-        await db
-          .insert(roles)
-          .values({
-            id: roleId,
-            tenantId,
-            key,
-            name: template.name,
-            description: template.description,
-            isSystem: true,
-          });
+        await db.insert(roles).values({
+          id: roleId,
+          tenantId,
+          key,
+          name: template.name,
+          description: template.description,
+          isSystem: true,
+        });
       } else if (
         existing.name !== template.name ||
         existing.description !== template.description ||
@@ -111,18 +109,16 @@ export class RolesService {
     const key = `custom_${base || 'role'}_${newId().slice(-6)}`;
     const id = newId();
     const actorId = RequestContextStore.get()?.actor?.id ?? null;
-    await db
-      .insert(roles)
-      .values({
-        id,
-        tenantId,
-        key,
-        name: input.name,
-        description: input.description ?? null,
-        isSystem: false,
-        createdBy: actorId,
-        updatedBy: actorId,
-      });
+    await db.insert(roles).values({
+      id,
+      tenantId,
+      key,
+      name: input.name,
+      description: input.description ?? null,
+      isSystem: false,
+      createdBy: actorId,
+      updatedBy: actorId,
+    });
     await db
       .insert(rolePermissions)
       .values(permissions.map((permission) => ({ tenantId, roleId: id, permission })));

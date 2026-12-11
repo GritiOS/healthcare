@@ -1,0 +1,8 @@
+# Automatic HTTPS for the API domain; only the API is exposed.
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:3000
+	header {
+		-Server
+	}
+}

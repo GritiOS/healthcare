@@ -40,11 +40,11 @@ Phase 01 · Status: **PROPOSED** · Last updated: 2026-12-11
 
 | Setting | Default (configurable per tenant within platform bounds) |
 |---|---|
-| Access token lifetime | 10–15 minutes |
+| Access token lifetime | 10 minutes (implemented) |
 | Refresh token | Rotating, revocable, bound to device/session record |
-| Idle timeout | 15 minutes clinical workstations; 30 minutes back office |
-| Absolute session | 12 hours (shift length) |
-| Shared workstation mode | Quick lock + PIN re-entry; fast user switch without closing patient context leakage |
+| Idle timeout | 30 minutes via refresh-token expiry (implemented); shorter clinical-workstation lock in a later phase |
+| Absolute session | 12 hours (implemented) |
+| Shared workstation mode | Quick lock + PIN re-entry (planned with the first clinical screens, Phase 09) |
 | Concurrent sessions | Visible to user; admin can revoke |
 | Logout | Server-side revocation of refresh token |
 
@@ -164,3 +164,9 @@ Withdrawal is recorded (not deleted) and enforced prospectively.
     licence), LOINC, drug database licences.
 11. Data processing agreements and customer contract terms (data ownership, exit, retention).
 12. Data residency commitments and sub-processor list.
+
+## 14. Hosting note (Phase 04)
+
+The free-tier hosting plan (ADR-0017, proposed) is for development, staging, demonstrations and pilots with synthetic
+data. It does not meet the availability, backup and disaster-recovery targets above. Storing real patient data
+requires an approved production hosting plan (decision D-18).

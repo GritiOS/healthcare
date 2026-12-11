@@ -14,8 +14,9 @@ linking to the generated reference.
 
 | API | Base path | Consumers | Authentication |
 |---|---|---|---|
-| Application API | `/api/v1` | Staff web app, admin console, booking page | Bearer access token (user) |
-| Platform API | `/api/v1/platform` | Super Admin console | Bearer access token (platform realm) + MFA |
+| Authentication | `/api/v1/auth` | All web apps | Public (login, MFA, refresh, password, invitations) or any access token (own account) |
+| Application API | `/api/v1` | Staff web app, booking page | Bearer access token, tenant workplace |
+| Platform API | `/api/v1/platform` | Admin console | Bearer access token, platform workplace (MFA mandatory) |
 | Patient API | `/api/v1/patient` | Booking page / portal | Bearer access token (patient realm) |
 | Public integration API | `/api/ext/v1` | Enterprise integrations (Phase 16) | OAuth 2.0 client credentials |
 | FHIR API | `/fhir/r4` | ABDM, external health apps (Phase 16) | OAuth 2.0 / ABDM gateway auth |
@@ -23,11 +24,6 @@ linking to the generated reference.
 | Device connector | `/api/connector/v1` | On-premise connector (Phase 12/16) | Connector credential |
 
 ## 3. Tenant, branch and user context
-
-> **Phase 03 bootstrap exception (ADJ-02, BR-14):** while `AUTH_MODE=bootstrap` (local/test/dev only), requests
-> authenticate with `Authorization: Bootstrap <token>` and tenant APIs name the tenant in `X-Tenant-Id`. Both are
-> removed when token authentication arrives in Phase 04; the API refuses to start in bootstrap mode in staging or
-> production.
 
 - The **tenant** is taken only from the access token (`tid` claim). It is never accepted from a URL, body or
   header for tenant-realm APIs.
@@ -116,8 +112,13 @@ Error messages never contain PHI beyond what the caller submitted.
 
 ## 9. Security conventions
 
-- TLS only; HSTS. Bearer tokens in `Authorization` header. Refresh token in an `HttpOnly; Secure; SameSite=Strict`
-  cookie scoped to the refresh path, with CSRF protection on that endpoint.
+- TLS only; HSTS. Access tokens (JWT HS256, 10 minutes) in the `Authorization: Bearer` header; they carry the user,
+  session and selected workplace (tenant and membership) but no permissions, so revocation and role changes apply
+  immediately. Refresh token in an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/api/v1/auth`, rotated on
+  every use with reuse detection. Cookie-authenticated endpoints (`/auth/refresh`, `/auth/logout`) require the header
+  `X-HMS-CSRF: 1` and an allowed `Origin` (ADR-0018).
+- Workplace flow: `POST /auth/login` (→ MFA steps if required) returns an identity token; `POST /auth/workplace`
+  returns a workplace-scoped token. Tenant endpoints refuse identity and platform tokens.
 - Every endpoint declares its required permission and (where relevant) feature entitlement in code; the generated
   OpenAPI shows them as `x-permission` and `x-entitlement` extensions.
 - Object-level authorization on every record access.
@@ -171,4 +172,29 @@ Generated per phase into [`openapi/openapi.json`](openapi/openapi.json) (OpenAPI
 
 ### Phase 04
 
-Pending.
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` · `/mfa/verify` · `/mfa/enroll` | Public | Returns the next step or an identity token; rate-limited |
+| POST | `/api/v1/auth/refresh` · `/logout` | Refresh cookie + `X-HMS-CSRF` | Rotation, reuse detection |
+| POST | `/api/v1/auth/password/forgot` · `/password/reset` | Public | Always 202 for forgot; single-use links |
+| POST | `/api/v1/auth/invitations/inspect` · `/invitations/accept` | Public | Token in body |
+| GET / PATCH | `/api/v1/auth/me` | Any session | User, workplace, permissions with scopes |
+| GET / POST | `/api/v1/auth/workplaces` · `/auth/workplace` | Any session | List; select or switch |
+| POST | `/api/v1/auth/password/change` | Any session | Signs out other sessions |
+| POST | `/api/v1/auth/mfa/totp/setup` · `/confirm` · `/disable` | Any session | Disable refused where MFA is required |
+| GET / DELETE | `/api/v1/auth/sessions` · `/sessions/{id}` | Any session | Own sessions |
+| GET | `/api/v1/auth/login-events` | Any session | Own sign-in activity |
+| GET / POST / PATCH | `/api/v1/departments`, `/departments/{id}`, `/activate`, `/deactivate` | `department:*` | Scope-checked |
+| GET | `/api/v1/users`, `/users/{id}` | `user:view` | Scope-filtered |
+| POST | `/api/v1/users/invitations` · `/users/{id}/invitations` | `user:create` | Escalation-checked |
+| PATCH | `/api/v1/users/{id}` | `user:edit` | `If-Match` |
+| POST | `/api/v1/users/{id}/suspend` · `/reactivate` | `user:edit` | Reason, `If-Match`; suspension revokes sessions |
+| POST / DELETE | `/api/v1/users/{id}/role-assignments[/{assignmentId}]` | `user:edit` | Owner and last-owner rules |
+| GET | `/api/v1/permissions`, `/roles`, `/roles/{id}` | `role:view` | |
+| POST / PATCH / DELETE | `/api/v1/roles[/{id}]` | `role:create` / `role:edit` / `role:delete` | Custom roles only |
+| GET / POST | `/api/v1/support-access`, `/{id}/approve` · `/reject` · `/revoke` | `support_access:approve` | Organization-wide |
+| GET | `/api/v1/audit-events` | `audit:view` | Scope-filtered, newest first |
+| GET / POST / PATCH | `/api/v1/platform/users[/{userId}]` | `platform.user:*` | Last Super Admin protected |
+| POST | `/api/v1/platform/tenants/{tenantId}/support-access` | `platform.support:request` | 15–480 minutes |
+| GET | `/api/v1/platform/support-access` | `platform.support:request` | Own requests |
+| GET | `/api/v1/platform/audit/events` · `/audit/integrity` | `platform.audit:view` | Chain verification |

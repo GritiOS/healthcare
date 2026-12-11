@@ -43,15 +43,16 @@ healthcare/
 │   │   └── test/                 # Cross-module integration and isolation suites
 │   ├── web/                      # Staff app (React + Vite)
 │   ├── admin/                    # Platform console (React + Vite)
-│   └── booking/                  # Public booking page; later patient portal
+│   └── booking/                  # Public booking page (Phase 08); later patient portal
 ├── packages/
 │   ├── contracts/                # Zod schemas, API types, enums shared by API and apps
 │   ├── permissions/              # Permission catalogue and role templates (single source)
-│   ├── ui/                       # Design system components
+│   ├── ui/                       # Shared React components, API client, auth provider, sign-in pages
 │   ├── i18n/                     # Translation keys and English messages
+├── e2e/                          # Playwright browser tests (local stack + Mailpit)
 ├── infra/
-│   ├── terraform/                # Environments and modules
-│   └── docker/                   # Dockerfiles, compose for local development
+│   ├── deploy/                   # Single-VM deployment (free-tier plan, ADR-0017)
+│   └── docker/                   # Dockerfile, compose for local development
 ├── docs/                         # Source of truth (this folder)
 │   ├── phases/                   # Per-phase implementation instructions and reviews
 │   └── openapi/                  # Generated OpenAPI specification
@@ -101,7 +102,15 @@ pnpm build
 (cd apps/api && set -a && . ./.env && pnpm db:migrate && pnpm db:local-roles)
 (cd apps/api && set -a && . ./.env && pnpm start:http)   # and pnpm start:worker
 pnpm test                                    # needs PostgreSQL and Redis running
+(cd apps/api && set -a && . ./.env && node dist/src/cli.js create-super-admin you@example.com "Your Name")
+pnpm --filter @hms/admin dev                 # http://localhost:5174 (proxies /api to :3000)
+pnpm --filter @hms/web dev                   # http://localhost:5173
+pnpm test:e2e                                # browser tests; needs Mailpit (docker run -p 1025:1025 -p 8025:8025 axllent/mailpit)
 ```
+
+The API `.env` for local development additionally needs `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `COOKIE_SECURE=false`,
+`CORS_ORIGINS=http://localhost:5173,http://localhost:5174` and either `MAIL_TRANSPORT=log` (links printed to the
+log) or `MAIL_TRANSPORT=smtp` with `SMTP_URL=smtp://localhost:1025` (Mailpit).
 
 ## 5. Frontend rules
 
@@ -121,7 +130,7 @@ pnpm test                                    # needs PostgreSQL and Redis runnin
 | Unit | Domain rules, state machines, calculations (billing, limits): high coverage (target ≥ 90% for `domain/`) |
 | Integration | Each endpoint: happy path, validation, permission denied, entitlement denied, not-found across tenant |
 | Tenant isolation | Mandatory suite: data of tenant A never readable/writable from tenant B for every table and endpoint |
-| Workflow (E2E) | Each phase's workflows end-to-end in Playwright against a seeded environment |
+| Workflow (E2E) | Each phase's workflows end-to-end in Playwright (`e2e/`) against the local stack; emails read from Mailpit |
 | Migrations | Up-migration tested on a copy of the previous schema with seed data |
 | Test data | Synthetic only. Real patient data is never used outside production. |
 

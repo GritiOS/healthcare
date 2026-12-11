@@ -40,14 +40,12 @@ export class SessionsService {
       await db
         .insert(sessions)
         .values({ id, userId, expiresAt, ip: meta.ip ?? null, userAgent: meta.userAgent ?? null });
-      await db
-        .insert(refreshTokens)
-        .values({
-          id: newId(),
-          sessionId: id,
-          tokenHash: hashToken(refreshToken),
-          expiresAt: refreshExpiresAt,
-        });
+      await db.insert(refreshTokens).values({
+        id: newId(),
+        sessionId: id,
+        tokenHash: hashToken(refreshToken),
+        expiresAt: refreshExpiresAt,
+      });
     });
     return { sessionId: id, refreshToken, refreshExpiresAt };
   }
@@ -76,14 +74,12 @@ export class SessionsService {
       await db.update(refreshTokens).set({ usedAt: new Date() }).where(eq(refreshTokens.id, rt.id));
       const refreshToken = randomToken();
       const refreshExpiresAt = new Date(Math.min(now + SESSION_IDLE_MS, s.expiresAt.getTime()));
-      await db
-        .insert(refreshTokens)
-        .values({
-          id: newId(),
-          sessionId: s.id,
-          tokenHash: hashToken(refreshToken),
-          expiresAt: refreshExpiresAt,
-        });
+      await db.insert(refreshTokens).values({
+        id: newId(),
+        sessionId: s.id,
+        tokenHash: hashToken(refreshToken),
+        expiresAt: refreshExpiresAt,
+      });
       await db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, s.id));
       return { ok: true, session: s, refreshToken, refreshExpiresAt };
     });

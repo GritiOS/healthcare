@@ -102,25 +102,34 @@ helper), `app.prevent_finalized_mutation()` (immutability template, ADR-0014), `
 Departments and units moved to Phase 06 (department master); the `identity` schema is created in Phase 04.
 Migration bookkeeping lives in `migrations.applied` (version, checksum).
 
-### 6.2 Identity and access (Phase 04)
+### 6.2 Identity and access (Phase 04 — implemented in `migrations/0002_identity_access.sql`)
 
-| Table | Key columns | Notes |
+| Table | Key columns | Access |
 |---|---|---|
-| `identity.users` | id, email (unique, nullable), mobile (unique, nullable), name, status, professional_registrations jsonb (council, number), created_at | Global staff identity (ADR-0008) |
-| `identity.credentials` | user_id, password_hash (argon2id), password_changed_at, failed_attempts, locked_until | |
-| `identity.mfa_factors` | id, user_id, type (`totp`), secret_encrypted, verified_at | |
-| `identity.sessions` | id, user_id, tenant_id (selected workplace), device, ip, created_at, last_seen_at, revoked_at | |
-| `identity.refresh_tokens` | id, session_id, token_hash, expires_at, rotated_from, revoked_at | Rotation with reuse detection |
-| `identity.otp_challenges` | id, purpose, destination_hash, code_hash, expires_at, attempts | |
-| `app.memberships` | id, tenant_id, user_id, status (`invited`, `active`, `suspended`, `left`), is_prescriber, staff_profile fields (designation, employee_code, signature_document_id) | User's presence in a tenant; counted for limits |
-| `app.roles` | id, tenant_id, key, name, is_template_copy, is_system | Templates copied per tenant at provisioning |
-| `app.role_permissions` | tenant_id, role_id, permission_key | Permission keys from code catalogue |
-| `app.role_assignments` | id, tenant_id, membership_id, role_id, scope_type, scope_id, valid_from, valid_to | |
-| `app.patient_accounts` | id, tenant_id, patient_id, mobile_hash, status | Patient realm login (per tenant) |
-| `app.support_access_grants` | id, tenant_id, platform_user_id, scope, reason, approved_by, starts_at, ends_at | |
+| `identity.users` | id, email (unique, lower-case), name, phone, status (`active`, `disabled`) | Global staff identity (ADR-0008). RLS: `app_user` sees only members of the current tenant; `platform_user` sees all |
+| `identity.credentials` | user_id, password_hash (argon2id), password_changed_at, failed_attempts, locked_until | `platform_user` only |
+| `identity.mfa_totp` | user_id, secret_enc (AES-256-GCM), confirmed_at, last_used_step (replay protection) | `platform_user` only |
+| `identity.sessions` | id, user_id, realm, tenant_id, membership_id, support_grant_id, expires_at (12 h), revoked_at, ip, user_agent | `platform_user` only |
+| `identity.refresh_tokens` | id, session_id, token_hash (unique), expires_at (idle 30 min), used_at | Rotation with reuse detection |
+| `identity.action_tokens` | id, user_id, purpose (`password_reset`, `mfa_challenge`, `mfa_enrollment`, `password_setup`), token_hash, attempts, expires_at, used_at | Single-use |
+| `identity.login_events` | id, user_id, event, outcome, reason, ip, user_agent, occurred_at | User-visible sign-in history |
+| `platform.platform_members` | user_id, role (`super_admin`, `support_admin`), status | Platform staff |
+| `platform.audit_seals` | tenant_key, sequence, from/to occurred, last_event_id, event_count, prev_chain_hash, chain_hash | Hash-chain checkpoints (AR-11) |
+| `app.departments` | id, tenant_id, branch_id (composite FK), code (unique per branch), name, is_active | Minimal; extended by Phase 06 |
+| `app.memberships` | id, tenant_id, user_id (unique per tenant), status (`invited`, `active`, `suspended`), is_prescriber, designation, employee_code, joined_at | Policy `identity_lookup` lets the authentication service read the signing-in user's memberships |
+| `app.roles` | id, tenant_id, key (unique per tenant), name, description, is_system | System roles synced from `@hms/permissions` templates |
+| `app.role_permissions` | (tenant_id, role_id, permission) | Permission keys from the catalogue |
+| `app.role_assignments` | id, tenant_id, membership_id, role_id, scope_type (`organization`, `hospital`, `branch`, `department`), scope_id | Unique per member/role/scope |
+| `app.membership_invitations` | id, tenant_id, membership_id, token_hash (unique), expires_at (7 days), accepted_at, revoked_at | Policy `token_lookup` binds look-up to `app.lookup_token` |
+| `app.support_access_grants` | id, tenant_id, platform_user_id, reason, duration_minutes (15–480), status, decided_by/at, starts_at, ends_at | Tenant approves; platform user sees own grants |
 
-`identity` functions exposed to `app_user`: `identity.list_memberships(user_id)` (security definer, returns tenant
-ids and names for workplace selection), credential verification functions. No direct table access.
+Helpers: `app.current_user_id()`, `app.current_lookup_token()` (context-bound look-up policies, so no superuser
+function is needed on managed PostgreSQL), `identity.ensure_user(email, name)` (security definer, find-or-create by
+email without revealing other data). New entitlement defaults: `limit.doctors`, `limit.staff_users`,
+`feature.custom_roles`.
+
+Foreign keys from tenant tables to global tables (`identity.users`) are allowed by the schema lint; foreign keys
+between tenant tables must include `tenant_id`.
 
 ### 6.3 Subscription (Phase 05)
 
@@ -134,5 +143,5 @@ ids and names for workplace selection), credential verification functions. No di
 | Phase | Tables added/changed | Status |
 |---|---|---|
 | 03 | §6.1 | **Implemented** (`0001_foundation.sql`) |
-| 04 | §6.2 | Designed |
+| 04 | §6.2 | **Implemented** (`0002_identity_access.sql`) |
 | 05 | §6.3 | Outline |

@@ -1,3 +1,6 @@
+export * from './scopes';
+import type { ScopeType } from './scopes';
+
 /**
  * Permission catalogue: the single source of permission keys (ROLE_PERMISSION_MATRIX.md §10).
  * Keys are `resource:action`. Tenants cannot invent permissions; they combine them into roles.
@@ -53,8 +56,6 @@ export const isTenantPermission = (value: string): value is TenantPermission => 
 
 /** Read-only subset granted during approved platform support access (AR-10). */
 export const SUPPORT_ACCESS_PERMISSIONS = ALL_TENANT_PERMISSIONS.filter((p) => p.endsWith(':view'));
-
-export type ScopeType = 'organization' | 'hospital' | 'branch' | 'department';
 
 export interface RoleTemplate {
   name: string;

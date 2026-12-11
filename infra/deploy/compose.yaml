@@ -1,0 +1,96 @@
+# Single-VM deployment for the free-tier plan (ADR-0017, PROPOSED): API, worker, PostgreSQL, Redis and Caddy
+# (automatic HTTPS) on one always-free VM in an Indian region. At this scale the API's own connection pools replace
+# PgBouncer (ADR-0016 applies once a separate pooler is introduced). Web apps are served separately as static sites.
+# Usage on the VM:  cp .env.example .env  # fill secrets
+#                   docker compose up -d
+name: hms
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hms
+      POSTGRES_USER: hms_migrator
+      POSTGRES_PASSWORD: ${MIGRATOR_DB_PASSWORD:?required}
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U hms_migrator -d hms']
+      interval: 5s
+      retries: 20
+
+  migrate:
+    image: ${API_IMAGE:-hms-api:latest}
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      MIGRATION_DATABASE_URL: postgres://hms_migrator:${MIGRATOR_DB_PASSWORD}@postgres:5432/hms
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?required}
+      PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:?required}
+    command:
+      [
+        'sh',
+        '-c',
+        'node dist/src/platform/database/migrate.cli.js && node dist/src/platform/database/provision-roles.cli.js',
+      ]
+    restart: 'no'
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?required}']
+    volumes: ['redisdata:/data']
+
+  api: &app
+    image: ${API_IMAGE:-hms-api:latest}
+    restart: unless-stopped
+    depends_on:
+      { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
+    environment: &appenv
+      APP_ENV: ${APP_ENV:-staging}
+      DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD}@postgres:5432/hms
+      PLATFORM_DATABASE_URL: postgres://platform_user:${PLATFORM_DB_PASSWORD}@postgres:5432/hms
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:?required}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?required}
+      WEB_APP_URL: ${WEB_APP_URL:?required}
+      ADMIN_APP_URL: ${ADMIN_APP_URL:?required}
+      CORS_ORIGINS: ${WEB_APP_URL},${ADMIN_APP_URL}
+      COOKIE_SECURE: 'true'
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-none}
+      MAIL_TRANSPORT: smtp
+      SMTP_URL: ${SMTP_URL:?required}
+      MAIL_FROM: ${MAIL_FROM:?required}
+      LOG_LEVEL: info
+
+  worker:
+    <<: *app
+    command: ['node', 'dist/src/main.worker.js']
+    # The image health check probes the HTTP port, which the worker does not serve.
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ['80:80', '443:443']
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?required}
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddydata:/data']
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      PGPASSWORD: ${MIGRATOR_DB_PASSWORD}
+    volumes: ['backups:/backups']
+    # Nightly compressed dump kept 14 days on the VM. Copy /backups off the VM (see DEPLOYMENT_STRATEGY.md §3a).
+    command: >-
+      sh -c 'while true; do pg_dump -h postgres -U hms_migrator -d hms -Fc -f /backups/hms-$$(date +%Y%m%d-%H%M).dump &&
+      find /backups -name "hms-*.dump" -mtime +14 -delete; sleep 86400; done'
+
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:
+  backups:

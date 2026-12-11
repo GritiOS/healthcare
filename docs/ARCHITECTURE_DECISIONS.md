@@ -16,13 +16,15 @@ the product owner. Status values: **Accepted**, **Superseded by ADR-NNNN**.
 | 0007 | REST + OpenAPI as application API; FHIR R4 as interoperability API | Accepted |
 | 0008 | In-house authentication; global staff identity, per-tenant patient identity | Accepted |
 | 0009 | Redis + BullMQ jobs with transactional outbox | Accepted |
-| 0010 | AWS Mumbai (primary) and Hyderabad (DR); ECS Fargate; Terraform | Accepted |
+| 0010 | AWS Mumbai (primary) and Hyderabad (DR); ECS Fargate; Terraform | Superseded by ADR-0017 |
 | 0011 | pnpm + Turborepo monorepo | Accepted |
 | 0012 | Patient record shared across an organization's hospitals, restrictable | Accepted |
 | 0013 | Online-only application with resilient drafts (no offline mode initially) | Accepted |
 | 0014 | Clinical and financial records are immutable once finalized | Accepted |
 | 0015 | Shared services own cross-cutting capabilities (encounter, orders, charges, stock, scheduling, notifications, documents) | Accepted |
 | 0016 | Transaction-mode connection pooling with transaction-local tenant context | Accepted (Phase 03) |
+| 0017 | Free-tier hosting: single always-free VM in India + static web hosting | **Proposed** (Phase 04) |
+| 0018 | Web authentication: in-memory access token, HttpOnly refresh cookie, CSRF header | Accepted (Phase 04) |
 
 ---
 
@@ -119,7 +121,7 @@ can enforce stricter policies (MFA, IP ranges) that are checked when a user ente
 **Decision.** Redis (ElastiCache) + BullMQ for background jobs; transactional outbox table for domain events;
 outbox relay publishes to queues. All job handlers idempotent and tenant-scoped.
 
-## ADR-0010 AWS India
+## ADR-0010 AWS India — superseded by ADR-0017 (product owner instruction 2026-12-11: use free tiers instead of AWS)
 
 **Decision.** AWS ap-south-1 (Mumbai) primary; ap-south-2 (Hyderabad) for backups and disaster recovery
 (product owner decision). ECS Fargate for API and worker; S3 + CloudFront for web apps; RDS PostgreSQL; ElastiCache;
@@ -168,3 +170,40 @@ and 60 clients sharing 20 server connections, zero cross-tenant rows). Amazon RD
 after the same spike passes on AWS without connection pinning.
 
 **Consequences.** All data access goes through `DatabaseService.tenantTransaction` / `platformTransaction`.
+
+## ADR-0017 Free-tier hosting (PROPOSED)
+
+**Context.** Product owner instruction (2026-12-11): do not use AWS; use free tiers. Requirements that still apply:
+production data stays in India (A-02), the worker must run continuously (outbox, audit sealing), Redis is used by
+BullMQ (many commands), and real patient data needs backups and disaster recovery (SECURITY_COMPLIANCE.md §9).
+
+**Options evaluated** (free-tier terms change often; verify before signing up):
+
+| Option | Components | India region | Fit |
+|---|---|---|---|
+| **A. One always-free VM (recommended)** | Oracle Cloud Always Free Ampere VM (Mumbai or Hyderabad) running the API, worker, PostgreSQL, Redis and Caddy with Docker Compose (`infra/deploy`); web apps on Cloudflare Pages; email through a free SMTP tier (e.g. Brevo or Resend) | Yes | Runs everything continuously, data in India, no sleeping; self-managed database and backups; single machine |
+| B. Managed free services | Supabase free Postgres (Mumbai), Upstash free Redis, a free container host (Render/Koyeb), Cloudflare Pages | Partly (container hosts lack India regions) | Free containers sleep and give no background worker; BullMQ can exceed the free Redis command quota; databases pause when idle |
+| C. Google Cloud Run free tier + managed DB | Cloud Run (asia-south1) + external free Postgres | Partly | Scale-to-zero breaks the always-on worker; still needs a free database elsewhere |
+
+**Decision (proposed).** Option A for development, staging, demonstrations and pilots with **synthetic data**.
+Frontends as static sites (Cloudflare Pages or similar). The container image and code stay cloud-neutral, so moving
+to paid hosting later needs no code change.
+
+**Consequences and limits — must be accepted explicitly (D-18).**
+- Free tiers carry no SLA; providers may reclaim idle resources and change terms. NFR-01…NFR-04 (availability,
+  RPO 15 min, RTO 4 h) **cannot be met** on a single free VM.
+- Backups: nightly `pg_dump` on the VM (14 days) is included; off-VM copies (free object storage in the same
+  region) must be set up before any real data is stored.
+- **Real patient data must not be stored on free tiers** until the product owner approves a production hosting
+  plan with managed backups, encryption-at-rest evidence, monitoring and DR (Phase 16 production readiness).
+- Single-VM scale replaces PgBouncer with the API's connection pools; ADR-0016 applies again when a pooler is added.
+
+## ADR-0018 Web authentication pattern
+
+**Decision.** The web apps keep the access token only in memory and restore sessions through the refresh cookie
+(`HttpOnly`, `Secure`, `SameSite=Strict` by default, path `/api/v1/auth`). Cookie-authenticated endpoints (refresh,
+logout) require the `X-HMS-CSRF: 1` header and an allowed `Origin`. When the web apps and API cannot share a
+registrable domain (some free hosts), `COOKIE_SAMESITE=none` is allowed only with `Secure` cookies.
+
+**Consequences.** No token in `localStorage`; a page reload costs one refresh call. Same-site domains are recommended
+(e.g. `app.example.in`, `admin.example.in`, `api.example.in`).

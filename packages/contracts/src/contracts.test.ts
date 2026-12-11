@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addressSchema, entityCodeSchema, gstinSchema } from './common';
+import { z } from 'zod';
+import { addressSchema, emailSchema, entityCodeSchema, gstinSchema, nameSchema } from './common';
+import { friendlyErrors } from './messages';
 import { SETTING_DEFINITIONS } from './settings';
 import { registerTenantSchema, tenantSlugSchema, updateTenantSchema } from './tenants';
 
@@ -46,5 +48,19 @@ describe('setting definitions', () => {
   it('keys are unique', () => {
     const keys = SETTING_DEFINITIONS.map((d) => d.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('friendly validation messages', () => {
+  const msg = (schema: z.ZodType, value: unknown) =>
+    schema.safeParse(value, { error: friendlyErrors }).error?.issues[0]?.message;
+  it('explains rules in plain language', () => {
+    expect(msg(nameSchema, 'A')).toBe('Enter at least 2 characters.');
+    expect(msg(nameSchema, undefined)).toBe('This field is required.');
+    expect(msg(emailSchema, 'nope')).toBe('Enter a valid email address.');
+    expect(msg(z.enum(['a', 'b']), 'c')).toBe('Choose one of the listed options.');
+  });
+  it('keeps schema-specific messages', () => {
+    expect(msg(gstinSchema, 'X')).toBe('Invalid GSTIN format.');
   });
 });

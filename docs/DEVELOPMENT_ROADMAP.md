@@ -29,9 +29,9 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 |---|---|---|---|
 | 00 | Initial master instruction | Governance | Done |
 | 01 | Product discovery & architecture | Documentation | Done (accepted 2026-12-11) |
-| 02 | Architecture validation | Documentation | In review |
-| 03 | SaaS foundation | Implementation | Not started |
-| 04 | Authentication & RBAC | Implementation | Not started |
+| 02 | Architecture validation | Documentation | Done (approved 2026-12-11) |
+| 03 | SaaS foundation | Implementation | Done (approved 2026-12-11) |
+| 04 | Authentication & RBAC | Implementation | In review |
 | 05 | Subscription management | Implementation | Not started |
 | 06 | Master data management | Implementation | Not started |
 | 07 | Patient management | Implementation | Not started |
@@ -92,6 +92,7 @@ moves a minimal foundation earlier or assigns an unplaced item.
 | ADJ-14 | Asset, equipment and maintenance management (Phase 15) are three overlapping items. | One asset register with maintenance records, used by equipment and biomedical maintenance. |
 | ADJ-15 | Medical Records Department (AF) and Doctor Revenue Share (AG) are not placed. | AF in Phase 14 (discharge file completeness); AG in Phase 13 (built on billing). Both optional by plan. |
 | ADJ-16 | Hospital Owner role (Phase 01 matrix) is missing from the Phase 04 role list. | Keep Hospital Owner as a role template in Phase 04 (needed for the last-owner and subscription purchase rules). |
+| ADJ-17 | Department-based access (Phase 04) needs departments, which the roadmap builds in Phase 06. | Minimal department entity in Phase 04; Phase 06 extends the same table as the department master. |
 
 ## 5. Definition of done (every implementation phase)
 

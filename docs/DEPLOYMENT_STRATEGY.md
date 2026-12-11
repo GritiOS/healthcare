@@ -1,36 +1,35 @@
 # Deployment Strategy
 
-Status: **DECIDED in Phase 02** · Built from Phase 03 (adjustment ADJ-01) · Last updated: 2026-12-11
+Status: **Hosting changed in Phase 04** — AWS (ADR-0010) superseded by the free-tier plan (ADR-0017, **proposed**). CI/CD, migrations and release sections remain decided. Last updated: 2026-12-11
 
 ## 1. Environments
 
-| Environment | Purpose | Data | AWS account | Deployed from |
+| Environment | Purpose | Data | Hosting | Deployed from |
 |---|---|---|---|---|
-| Local | Development | Synthetic seeds | — (Docker Compose) | Developer machine |
-| Dev | Integration of merged work | Synthetic | Non-production | Every merge to `main` |
-| Staging | Release candidate, UAT, performance tests | Synthetic (production-like volumes) | Non-production | Release candidate tag |
-| Production | Customers | Real | Production (separate account) | Approved release tag |
+| Local | Development | Synthetic seeds | Docker Compose (`infra/docker`) | Developer machine |
+| Dev | Integration of merged work | Synthetic | Free-tier VM (ADR-0017) | Every merge to `main` |
+| Staging | Release candidate, UAT | Synthetic | Free-tier VM (ADR-0017) | Release candidate tag |
+| Production | Customers | Real | **Not decided** — requires a hosting plan that meets backups/DR (D-18) | Approved release tag |
 
 Real patient data never leaves production. Support reproduction uses synthetic data.
 
-## 2. AWS topology (production)
+## 2. Hosting topology (free-tier plan, ADR-0017 — proposed)
 
-| Component | Service | Notes |
+| Component | Where | Notes |
 |---|---|---|
-| Web apps (`web`, `admin`, `booking`) | S3 + CloudFront | Separate domains; `admin` restricted (IP allowlist + MFA) |
-| Edge security | AWS WAF, Shield Standard | Managed rule sets, rate limiting |
-| API | ECS Fargate service behind Application Load Balancer | ≥ 2 tasks across AZs, autoscaling on CPU/latency |
-| Worker | ECS Fargate service | Scales on queue depth |
-| Database | RDS PostgreSQL 17 Multi-AZ | Encrypted (KMS), PITR 35 days; read replica from Phase 16 |
-| Connection pooling | PgBouncer in transaction mode (validated, ADR-0016); RDS Proxy only after the spike passes on AWS | Tenant context is transaction-local |
-| Cache / queues | ElastiCache Redis (cluster mode off, Multi-AZ) | TLS, auth token |
-| Files | S3 (SSE-KMS, versioning, block public access, object lock for issued documents) | Pre-signed URLs only |
-| Secrets | Secrets Manager + KMS | Rotated |
-| Email | Amazon SES | Domain authentication (SPF, DKIM, DMARC) |
-| Observability | CloudWatch logs/metrics + OpenTelemetry traces; error tracking with PHI scrubbing | Log retention ≥ 180 days in India region |
-| DR | ap-south-2 (Hyderabad): cross-region snapshot copies, S3 replication, Terraform to rebuild | |
-| Network | VPC with private subnets for compute and data; NAT for egress; VPC endpoints for S3/Secrets | No public database access |
-| Access | AWS IAM Identity Center; no long-lived keys; production access just-in-time and audited | |
+| Staff web app, admin console | Static hosting (e.g. Cloudflare Pages) | `pnpm --filter @hms/web build`, `VITE_API_URL=https://api.<domain>` |
+| API + worker | One always-free VM in Mumbai or Hyderabad, Docker Compose (`infra/deploy/compose.yaml`) | Same image, two services |
+| PostgreSQL 17 | Same VM (container, persistent volume) | Migrations and role passwords applied by the `migrate` service |
+| Redis 7 | Same VM (container, append-only file, password) | BullMQ queues, rate limits, caches |
+| TLS | Caddy on the VM (automatic certificates) | Only the API domain is exposed |
+| Email | Free SMTP tier | `SMTP_URL`, `MAIL_FROM` |
+| Backups | `backup` service: nightly `pg_dump`, 14 days on the VM | Off-VM copy required before real data (§3a) |
+
+Verified locally on 2026-12-11: the stack boots, migrations and role provisioning run, the API answers over HTTPS
+through Caddy, the worker runs, and the first backup file is written.
+
+Previous AWS topology (ECS, RDS, ElastiCache, multi-region DR) is retained in git history as the reference for a
+future paid production tier.
 
 ## 2a. Container image
 
@@ -38,9 +37,20 @@ One image (`infra/docker/api.Dockerfile`) runs the API (`node dist/src/main.http
 (`node dist/src/main.worker.js`) and migrations (`node dist/src/platform/database/migrate.cli.js`). It runs as a
 non-root user and has a health check.
 
-## 3. Infrastructure as code
+## 3. Infrastructure
 
-> Status: blocked until AWS accounts exist. CI already builds and tests the image (`.github/workflows/ci.yml`).
+Single-VM set-up (once per environment):
+
+1. Create the VM (Ubuntu, Docker Engine + Compose plugin), open ports 80/443 only, enable automatic security updates.
+2. Point `API_DOMAIN` DNS to the VM.
+3. Copy `infra/deploy/` to the VM, create `.env` from `.env.example` with generated secrets.
+4. Load or pull the API image (`API_IMAGE`), then `docker compose up -d`.
+5. Create the first Super Admin: `docker compose exec api node dist/src/cli.js create-super-admin <email> <name>`.
+
+### 3a. Backups before real data (required)
+
+Copy `/backups` to object storage in the same Indian region daily (for example with `rclone`), encrypt the copies,
+and test a restore. Until then the environment may hold synthetic data only.
 
 
 - Terraform modules in `infra/terraform/modules`; environment roots in `infra/terraform/envs/{dev,staging,prod}`.
@@ -53,7 +63,7 @@ non-root user and has a health check.
 flowchart LR
     PR[Pull request] --> CI[Lint · type-check · unit · integration · isolation · boundary · SAST · dependency & secret scan · build]
     CI --> MERGE[Merge to main]
-    MERGE --> IMG[Build images · scan · push to ECR]
+    MERGE --> IMG[Build images · scan · push to registry]
     IMG --> DEV[Deploy dev · migrate · smoke tests]
     DEV --> RC[Release candidate tag]
     RC --> STG[Deploy staging · migrate · E2E · DAST · performance]

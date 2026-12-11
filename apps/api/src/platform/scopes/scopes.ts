@@ -1,15 +1,11 @@
 import type { Db } from '../database/database.service';
 
-export type ScopeType = 'organization' | 'hospital' | 'branch' | 'department';
+import type { ScopeChain as SharedChain, ScopeType as SharedType } from '@hms/permissions';
 
-/** Ancestry of a scope inside the tenant. */
-export interface ScopeChain {
-  organizationId: string;
-  hospitalId?: string;
-  branchId?: string;
-  departmentId?: string;
-}
+export type ScopeType = SharedType;
+export type ScopeChain = SharedChain;
 
+/** An assignment scope with its resolved ancestry (always present on the server). */
 export interface ScopeRef {
   type: ScopeType;
   id: string;
@@ -36,35 +32,4 @@ export interface ScopeResolver {
 
 export const SCOPE_RESOLVER = Symbol('SCOPE_RESOLVER');
 
-export const levelId = (chain: ScopeChain, type: ScopeType): string | undefined =>
-  type === 'organization'
-    ? chain.organizationId
-    : type === 'hospital'
-      ? chain.hospitalId
-      : type === 'branch'
-        ? chain.branchId
-        : chain.departmentId;
-
-const DEPTH: Record<ScopeType, number> = { organization: 0, hospital: 1, branch: 2, department: 3 };
-
-export const targetType = (chain: ScopeChain): ScopeType =>
-  chain.departmentId
-    ? 'department'
-    : chain.branchId
-      ? 'branch'
-      : chain.hospitalId
-        ? 'hospital'
-        : 'organization';
-
-/**
- * Whether an assignment at `ref` covers `target` (ROLE_PERMISSION_MATRIX.md §1):
- * - downwards: the target lies inside the assigned scope;
- * - upwards, for view permissions only: the target is an ancestor of the assigned scope (read context).
- */
-export function covers(ref: ScopeRef, target: ScopeChain, viewPermission: boolean): boolean {
-  if (ref.type === 'organization') return true;
-  if (levelId(target, ref.type) === ref.id) return true;
-  if (!viewPermission) return false;
-  const t = targetType(target);
-  return DEPTH[t] < DEPTH[ref.type] && levelId(ref.chain, t) === levelId(target, t);
-}
+export { covers, levelId, targetType } from '@hms/permissions';
