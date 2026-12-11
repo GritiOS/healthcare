@@ -1,6 +1,7 @@
 import { DynamicModule, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessModule, AccessResolver } from './modules/access';
+import { MastersModule } from './modules/masters';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { SubscriptionsModule } from './modules/subscriptions';
 import { TenantsModule } from './modules/tenants';
@@ -42,6 +43,7 @@ export class AppModule implements NestModule {
         SubscriptionsModule,
         TenantsModule,
         SettingsModule,
+        MastersModule,
       ],
       controllers: [HealthController, AuditController, PlatformAuditController],
       providers: [

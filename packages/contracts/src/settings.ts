@@ -1,4 +1,23 @@
 import { z } from 'zod';
+import { DocumentType, NumberingFormat, numberingFormatSchema } from './master-data';
+
+/** Default number formats per document type (Phase 06); organizations change them in Settings. */
+const NUMBERING_DEFAULTS: [
+  DocumentType,
+  string,
+  string,
+  NumberingFormat['reset'],
+  NumberingFormat['series'],
+][] = [
+  ['patient', 'patient IDs (UHID)', 'UHID{SEQ:7}', 'never', 'organization'],
+  ['appointment', 'appointments', '{BRANCH}/AP/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
+  ['visit', 'visits', '{BRANCH}/OP/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
+  ['prescription', 'prescriptions', '{BRANCH}/RX/{YY}/{SEQ:6}', 'yearly', 'branch'],
+  ['lab_order', 'lab orders', '{BRANCH}/LAB/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
+  ['bill', 'bills', '{HOSPITAL}/BL/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['receipt', 'receipts', '{HOSPITAL}/RC/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['admission', 'admissions', '{HOSPITAL}/IP/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+];
 
 export const settingScopeTypeSchema = z.enum(['organization', 'hospital', 'branch']);
 export type SettingScopeType = z.infer<typeof settingScopeTypeSchema>;
@@ -77,6 +96,15 @@ export const SETTING_DEFINITIONS = [
     schema: z.boolean(),
     defaultValue: false,
   }),
+  ...NUMBERING_DEFAULTS.map(([type, label, template, reset, series]) =>
+    define({
+      key: `numbering.${type}` as const,
+      description: `Number format for ${label}. Placeholders: {SEQ:n}, {YYYY}, {YY}, {MM}, {FY}, {HOSPITAL}, {BRANCH}.`,
+      scopes: ['organization', 'hospital', 'branch'],
+      schema: numberingFormatSchema,
+      defaultValue: { template, reset, series } as NumberingFormat,
+    }),
+  ),
 ] as const;
 
 export type SettingKey = (typeof SETTING_DEFINITIONS)[number]['key'];

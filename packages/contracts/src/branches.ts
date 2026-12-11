@@ -34,9 +34,11 @@ export const updateBranchSchema = z
     contactEmail: emailSchema.nullable(),
     contactPhone: phoneSchema.nullable(),
     address: addressSchema.nullable(),
+    /** Required when the branch type changes (decision 2026-12-11). */
+    reason: z.string().trim().min(3).max(500),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Provide at least one field.');
+  .refine((v) => Object.keys(v).some((k) => k !== 'reason'), 'Provide at least one field.');
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>;
 
 export const branchSchema = z

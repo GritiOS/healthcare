@@ -89,6 +89,9 @@ export const toDepartment = (r: import('./schema').DepartmentRow): import('@hms/
   branchId: r.branchId,
   code: r.code,
   name: r.name,
+  kind: r.kind as import('@hms/contracts').Department['kind'],
+  specialtyId: r.specialtyId,
+  description: r.description,
   isActive: r.isActive,
   ...stamps(r),
 });

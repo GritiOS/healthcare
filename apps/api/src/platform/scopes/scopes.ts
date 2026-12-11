@@ -28,6 +28,8 @@ export interface ScopeResolver {
   expand(db: Db, refs: ScopeRef[]): Promise<CoveredIds>;
   /** Display name of a scope. */
   names(db: Db, refs: { type: ScopeType; id: string }[]): Promise<Map<string, string>>;
+  /** Business codes of a branch and its hospital (document numbering). */
+  codes(db: Db, branchId: string): Promise<{ hospitalCode: string; branchCode: string } | null>;
 }
 
 export const SCOPE_RESOLVER = Symbol('SCOPE_RESOLVER');

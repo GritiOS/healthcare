@@ -71,6 +71,9 @@ export const departments = app.table('departments', {
   branchId: uuid('branch_id').notNull(),
   code: text('code').notNull(),
   name: text('name').notNull(),
+  kind: text('kind').notNull().default('clinical'),
+  specialtyId: uuid('specialty_id'),
+  description: text('description'),
   isActive: boolean('is_active').notNull().default(true),
   ...standardColumns(),
 });

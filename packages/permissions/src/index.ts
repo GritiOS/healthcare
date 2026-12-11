@@ -30,6 +30,11 @@ export const TENANT_PERMISSIONS = {
   'support_access:approve': 'Approve or revoke platform support access',
   'subscription:view': 'View the subscription, usage and invoices',
   'subscription:manage': 'Change plan, buy add-ons or cancel the subscription',
+  'master:view': 'View master data (services, tariffs, medicines, templates, schedules)',
+  'master:edit': 'Create, edit and deactivate organization master data',
+  'tariff:edit': 'Set service tariffs for the organization, a hospital or a branch',
+  'schedule:edit': 'Set working hours, holidays and doctor availability',
+  'clinical_template:edit': 'Create and publish clinical templates',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -48,6 +53,7 @@ export const PLATFORM_PERMISSIONS = {
   'platform.subscription:edit': 'Change tenant subscriptions, trials and overrides',
   'platform.payment:record': 'Record payments and void invoices',
   'platform.settings:edit': 'Edit platform billing settings',
+  'platform.terminology:edit': 'Import and publish terminology code systems (ICD-10, drug reference)',
 } as const;
 
 export const PERMISSIONS = { ...TENANT_PERMISSIONS, ...PLATFORM_PERMISSIONS } as const;
@@ -79,6 +85,7 @@ const BASE_VIEW: TenantPermission[] = [
   'branch:view',
   'department:view',
   'settings:view',
+  'master:view',
 ];
 
 /**
@@ -113,13 +120,15 @@ export const ROLE_TEMPLATES = {
       'user:edit',
       'role:view',
       'audit:view',
+      'tariff:edit',
+      'schedule:edit',
     ],
   },
   department_head: {
     name: 'Department Head',
     description: 'Leads a department.',
     defaultScope: 'department',
-    permissions: [...BASE_VIEW, 'department:edit', 'user:view', 'role:view'],
+    permissions: [...BASE_VIEW, 'department:edit', 'user:view', 'role:view', 'clinical_template:edit'],
   },
   receptionist: {
     name: 'Receptionist',

@@ -130,15 +130,29 @@ export class BranchesService {
 
   async update(db: Db, tenantId: string, id: string, input: UpdateBranchInput, expectedVersion: number) {
     const before = await this.get(db, id, 'branch:edit');
-    return this.write(db, tenantId, before, expectedVersion, 'branch.updated', {
-      ...(input.name !== undefined && { name: input.name }),
-      ...(input.type !== undefined && { type: input.type }),
-      ...(input.registrationNumber !== undefined && { registrationNumber: input.registrationNumber }),
-      ...(input.hfrId !== undefined && { hfrId: input.hfrId }),
-      ...(input.contactEmail !== undefined && { contactEmail: input.contactEmail }),
-      ...(input.contactPhone !== undefined && { contactPhone: input.contactPhone }),
-      ...(input.address !== undefined && addressToColumns(input.address)),
-    });
+    const typeChanges = input.type !== undefined && input.type !== before.type;
+    // Decision 2026-12-11: the type may change after use, with a reason; visits keep the type they had.
+    if (typeChanges && !input.reason)
+      throw Errors.validation([
+        { field: 'reason', code: 'required', message: 'Give a reason for changing the branch type.' },
+      ]);
+    return this.write(
+      db,
+      tenantId,
+      before,
+      expectedVersion,
+      typeChanges ? 'branch.type_changed' : 'branch.updated',
+      {
+        ...(input.name !== undefined && { name: input.name }),
+        ...(input.type !== undefined && { type: input.type }),
+        ...(input.registrationNumber !== undefined && { registrationNumber: input.registrationNumber }),
+        ...(input.hfrId !== undefined && { hfrId: input.hfrId }),
+        ...(input.contactEmail !== undefined && { contactEmail: input.contactEmail }),
+        ...(input.contactPhone !== undefined && { contactPhone: input.contactPhone }),
+        ...(input.address !== undefined && addressToColumns(input.address)),
+      },
+      input.reason,
+    );
   }
 
   async setActive(

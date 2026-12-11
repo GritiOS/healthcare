@@ -47,6 +47,18 @@ export class DepartmentsService {
     return toDepartment(row!);
   }
 
+  /** Specialties are an organization master (Phase 06); inactive ones cannot be chosen (MD-04). */
+  private async assertSpecialty(db: Db, specialtyId: string | null | undefined) {
+    if (!specialtyId) return;
+    const { rows } = await db.execute<{ is_active: boolean }>(
+      sql`SELECT is_active FROM app.specialties WHERE id = ${specialtyId}`,
+    );
+    if (!rows[0]?.is_active)
+      throw Errors.validation([
+        { field: 'specialtyId', code: 'not_found', message: 'Specialty not found or inactive.' },
+      ]);
+  }
+
   async create(db: Db, tenantId: string, input: CreateDepartmentInput): Promise<Department> {
     const chain = await this.access.chain(db, 'branch', input.branchId);
     if (!chain)
@@ -58,6 +70,7 @@ export class DepartmentsService {
       .where(eq(branches.id, input.branchId));
     if (!branch?.isActive)
       throw Errors.invalidTransition('Departments can only be added to an active branch.');
+    await this.assertSpecialty(db, input.specialtyId);
     const actorId = RequestContextStore.get()?.actor?.id ?? null;
     const [row] = await db
       .insert(departments)
@@ -67,6 +80,9 @@ export class DepartmentsService {
         branchId: input.branchId,
         code: input.code,
         name: input.name,
+        kind: input.kind,
+        specialtyId: input.specialtyId ?? null,
+        description: input.description ?? null,
         createdBy: actorId,
         updatedBy: actorId,
       })
@@ -96,8 +112,13 @@ export class DepartmentsService {
 
   async update(db: Db, tenantId: string, id: string, input: UpdateDepartmentInput, expectedVersion: number) {
     const before = await this.get(db, id, 'department:edit');
+    if (input.specialtyId && input.specialtyId !== before.specialtyId)
+      await this.assertSpecialty(db, input.specialtyId);
     return this.write(db, tenantId, before, expectedVersion, 'department.updated', {
       ...(input.name !== undefined && { name: input.name }),
+      ...(input.kind !== undefined && { kind: input.kind }),
+      ...(input.specialtyId !== undefined && { specialtyId: input.specialtyId }),
+      ...(input.description !== undefined && { description: input.description }),
     });
   }
 
@@ -151,7 +172,7 @@ export class DepartmentsService {
       resourceId: after.id,
       branchId: after.branchId,
       reason,
-      changes: diffChanges(before, after, ['name', 'isActive']),
+      changes: diffChanges(before, after, ['name', 'kind', 'specialtyId', 'description', 'isActive']),
     });
     await this.outbox.add(db, {
       tenantId,

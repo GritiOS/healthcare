@@ -16,6 +16,7 @@ import { PlatformUsersService } from './application/platform-users.service';
 import { AccessProvisioningService } from './application/provisioning.service';
 import { RolesService } from './application/roles.service';
 import { SessionsService } from './application/sessions.service';
+import { StaffDirectory } from './application/staff-directory';
 import { SupportAccessService } from './application/support-access.service';
 import { RoleTemplateSyncJob } from './application/template-sync.job';
 
@@ -43,8 +44,10 @@ import { RoleTemplateSyncJob } from './application/template-sync.job';
     AccessProvisioningService,
     MailTemplates,
     RoleTemplateSyncJob,
+    StaffDirectory,
   ],
   exports: [
+    StaffDirectory,
     AccessResolver,
     AccessProvisioningService,
     PlatformUsersService,

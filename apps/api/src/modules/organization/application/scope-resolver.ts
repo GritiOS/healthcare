@@ -76,6 +76,15 @@ export class OrganizationScopeResolver implements ScopeResolver {
     return out;
   }
 
+  async codes(db: Db, branchId: string): Promise<{ hospitalCode: string; branchCode: string } | null> {
+    const [row] = await db
+      .select({ hospitalCode: hospitals.code, branchCode: branches.code })
+      .from(branches)
+      .innerJoin(hospitals, eq(hospitals.id, branches.hospitalId))
+      .where(eq(branches.id, branchId));
+    return row ?? null;
+  }
+
   async names(db: Db, refs: { type: ScopeType; id: string }[]): Promise<Map<string, string>> {
     const out = new Map<string, string>();
     const ids = (t: ScopeType) => [...new Set(refs.filter((r) => r.type === t).map((r) => r.id))];
