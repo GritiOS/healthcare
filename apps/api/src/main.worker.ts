@@ -1,0 +1,22 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { Logger } from 'nestjs-pino';
+import { OutboxRelay } from './platform/events';
+import { MaintenanceJobs } from './platform/jobs/maintenance';
+import { loadEnv } from './platform/config';
+import { WorkerModule } from './worker.module';
+
+async function main(): Promise<void> {
+  const env = loadEnv();
+  const app = await NestFactory.createApplicationContext(WorkerModule.forRoot(env), { bufferLogs: true });
+  app.useLogger(app.get(Logger));
+  app.enableShutdownHooks();
+  await app.get(MaintenanceJobs).start();
+  app.get(OutboxRelay).start();
+}
+
+main().catch((err: Error) => {
+  // eslint-disable-next-line no-console
+  console.error(`Start-up failed: ${err.message}`);
+  process.exit(1);
+});

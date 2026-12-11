@@ -8,13 +8,14 @@ Applies to all code written by Cursor, Claude or people. Reviews check against t
 
 | Tool | Version policy |
 |---|---|
-| Node.js | 24 LTS (pinned in `.nvmrc` and `engines`) |
+| Node.js | 24 LTS in CI and images (`.nvmrc`); `engines` allows ≥ 22.12 for local development |
 | Package manager | pnpm (pinned via `packageManager` field) |
 | Build orchestration | Turborepo |
-| Language | TypeScript, `strict: true`, `noUncheckedIndexedAccess: true` |
+| Language | TypeScript 6, `strict: true`, `noUncheckedIndexedAccess: true`, `module: nodenext` |
+| Backend framework | NestJS 12 (ADR-0004) |
 | Lint / format | ESLint (with module-boundary rules) + Prettier |
-| Tests | Vitest (unit/integration), Testcontainers PostgreSQL + Redis (integration), Playwright (end-to-end) |
-| Local services | Docker Compose: PostgreSQL 17, Redis, MinIO (S3-compatible), Mailpit |
+| Tests | Vitest 5 with SWC (unit/integration) against a disposable database created per run on a PostgreSQL service (Docker Compose locally, service container in CI); Playwright (end-to-end, from the first UI phase) |
+| Local services | Docker Compose (`infra/docker/compose.yaml`): PostgreSQL 17, PgBouncer, Redis; MinIO and Mailpit added when documents and email arrive |
 
 ## 2. Repository structure
 
@@ -48,7 +49,6 @@ healthcare/
 │   ├── permissions/              # Permission catalogue and role templates (single source)
 │   ├── ui/                       # Design system components
 │   ├── i18n/                     # Translation keys and English messages
-│   └── config/                   # Shared tsconfig, eslint, prettier presets
 ├── infra/
 │   ├── terraform/                # Environments and modules
 │   └── docker/                   # Dockerfiles, compose for local development
@@ -57,7 +57,7 @@ healthcare/
 │   └── openapi/                  # Generated OpenAPI specification
 ├── .github/workflows/            # CI/CD
 ├── AGENTS.md / CLAUDE.md         # Rules for AI assistants (point to docs)
-└── turbo.json, pnpm-workspace.yaml, package.json
+└── turbo.json, pnpm-workspace.yaml, package.json, tsconfig.base.json, eslint.config.mjs, .prettierrc.json
 ```
 
 Frontend app structure (`apps/web/src`): `app/` (routing, providers), `features/<module>/` (screens, hooks,
@@ -90,6 +90,18 @@ and their own folder.
 | Configuration | Through Config service and settings tables; no hard-coded tenant behaviour; no plan names in code. |
 | Clinical content | No clinical rules, thresholds or recommendations in code; only tenant-configured data. |
 | Dependencies | New third-party package requires justification in the PR; licence must be permissive and compatible. |
+
+## 4a. Local development
+
+```bash
+pnpm install
+pnpm db:up                                   # PostgreSQL, PgBouncer, Redis
+cp apps/api/.env.example apps/api/.env       # then set BOOTSTRAP_TOKEN
+pnpm build
+(cd apps/api && set -a && . ./.env && pnpm db:migrate && pnpm db:local-roles)
+(cd apps/api && set -a && . ./.env && pnpm start:http)   # and pnpm start:worker
+pnpm test                                    # needs PostgreSQL and Redis running
+```
 
 ## 5. Frontend rules
 

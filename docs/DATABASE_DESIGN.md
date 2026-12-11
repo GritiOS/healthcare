@@ -1,6 +1,6 @@
 # Database Design
 
-Status: **Conventions and foundation design DECIDED in Phase 02** · Table-level detail added phase by phase
+Status: **Conventions DECIDED in Phase 02** · Phase 03 tables implemented · Table-level detail added phase by phase
 Last updated: 2026-12-11
 
 Conforms to [DATABASE_ARCHITECTURE.md](DATABASE_ARCHITECTURE.md). Each implementation phase adds its tables here
@@ -10,16 +10,16 @@ before Cursor writes migrations.
 
 | Schema | Contents | RLS | Accessed by |
 |---|---|---|---|
-| `platform` | Tenant registry, plans, plan versions, prices, add-ons, reference code systems (ICD-10 etc.), platform users, platform audit | No (not tenant data) | Platform role only; read-only views for reference data |
+| `platform` | Tenant registry, entitlement defaults, outbox; later plans, prices, add-ons, reference code systems, platform users | No (not tenant data) | Platform role; `app_user` only through security-definer functions and outbox INSERT |
 | `identity` | Global staff identities, credentials, MFA factors, sessions, refresh tokens, login history | No; narrow access functions | Identity module only |
 | `app` | All tenant-owned data (organizations, memberships, patients, encounters, billing, …) | **Yes, forced** | Application role |
-| `audit` | Tenant audit events and access logs (append-only, partitioned) | Yes | Insert-only application role; read via audit module |
+| `audit` | Audit events (tenant and platform-level) and, from Phase 04, access logs; append-only, partitioned | Yes | INSERT + RLS-filtered SELECT for application roles; no UPDATE/DELETE for anyone |
 
 Database roles:
 
 | Role | Rights |
 |---|---|
-| `migrator` | Owns schemas; runs migrations (CI/CD only) |
+| `migrator` | Owns schemas; runs migrations (CI/CD only). Locally the `postgres` superuser |
 | `app_user` | DML on `app`, insert on `audit`, execute on whitelisted `identity` functions; **no BYPASSRLS** |
 | `platform_user` | Platform console operations on `platform`; tenant data only through audited functions |
 | `readonly_reporting` | Read replica access with RLS (Phase 16) |
@@ -61,12 +61,13 @@ Branch-scoped operational tables add `branch_id uuid not null`. Records that can
 alter table app.<table> enable row level security;
 alter table app.<table> force row level security;
 create policy tenant_isolation on app.<table>
-  using (tenant_id = current_setting('app.tenant_id', true)::uuid)
-  with check (tenant_id = current_setting('app.tenant_id', true)::uuid);
+  using (tenant_id = (select app.current_tenant_id()))
+  with check (tenant_id = (select app.current_tenant_id()));
+-- In migrations: SELECT app.enable_tenant_rls('app.<table>');
 ```
 
-- Context set once per transaction by the request pipeline: `select set_config('app.tenant_id', $1, true)`.
-- Missing context → `current_setting` returns null → no rows (fail closed).
+- Context set once per transaction by `DatabaseService`: `select set_config('app.tenant_id', $1, true)` (ADR-0016).
+- Policies call `app.current_tenant_id()`, which maps an unset or empty setting to null → no rows (fail closed).
 - Composite foreign keys `(tenant_id, x_id)` → `(tenant_id, id)` with a matching unique index on parents.
 - CI schema lint fails if an `app` table lacks `tenant_id`, RLS enabled/forced, or the policy.
 
@@ -79,20 +80,27 @@ cancellation inserts a credit note and sets a separate cancellation record.
 
 ## 6. Foundation entities (Phases 03–05)
 
-### 6.1 Tenant hierarchy (Phase 03)
+### 6.1 Tenant hierarchy and platform core (Phase 03 — implemented in `migrations/0001_foundation.sql`)
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `platform.tenants` | id, slug, display_name, status (`provisioning`, `active`, `suspended`, `deactivated`, `archived`), customer_category, database_cluster, created_at | Tenant registry; `id` equals the organization id |
-| `app.organizations` | id (= tenant_id), tenant_id, legal_name, display_name, registration details, contact, settings refs, `patient_history_visibility` (`organization` / `hospital`) | One row per tenant |
-| `app.hospitals` | id, tenant_id, name, legal_entity_name, gstin, registration numbers, is_default, is_active | Separate legal entity details per hospital (D-14 supported) |
-| `app.branches` | id, tenant_id, hospital_id, code, name, type (`clinic`, `hospital`, `diagnostic_centre`, …), address, time_zone, hfr_id, is_default, is_active | Clinic registration = branch of type clinic |
-| `app.departments` | id, tenant_id, branch_id, specialty_code, name, is_default, is_active | Specialty master from Phase 06 |
-| `app.units` | id, tenant_id, branch_id, department_id?, type (`opd_room`, `ward`, `lab`, `store`, `counter`, `ot`), name | |
-| `app.settings` | id, tenant_id, scope_type (`organization`, `hospital`, `branch`), scope_id, key, value jsonb, | Setting resolution branch → hospital → organization → platform default |
-| `app.number_sequences` | tenant_id, scope (branch/hospital), document_type, period, prefix/format, next_value | Locked row increment in transaction |
-| `app.outbox_events` | id, tenant_id, type, payload, created_at, published_at | Transactional outbox |
-| `audit.events` | id, tenant_id, occurred_at, actor_type, actor_id, action, resource_type, resource_id, branch_id, request_id, ip, user_agent, reason, changes, prev_hash, hash | Partitioned monthly; insert-only |
+| `platform.tenants` | id, slug (unique), display_name, customer_category, status (`active`, `suspended`, `deactivated`), status_reason, status_changed_at, database_cluster, version | Tenant registry; `id` equals the organization id. `platform_user` only |
+| `platform.entitlement_defaults` | key (`feature.*` / `limit.*`), value jsonb, description | Configurable defaults until Phase 05 (ADJ-04); seeded `limit.hospitals`, `limit.branches` = unlimited |
+| `platform.outbox_events` | id, tenant_id, event_type, aggregate_type, aggregate_id, payload, request_id, occurred_at, published_at, attempts | `app_user` may only INSERT; trigger enforces tenant_id = transaction tenant |
+| `app.organizations` | id (= tenant_id), legal_name, display_name, contact_email, contact_phone, website, address columns (required) | One row per tenant |
+| `app.hospitals` | id, tenant_id, code (unique per tenant, case-insensitive), name, legal_entity_name, gstin (format CHECK), registration_number, contacts, address columns (all-or-none CHECK), is_default (one per tenant), is_active | Separate legal entity per hospital (D-14 confirmed) |
+| `app.branches` | id, tenant_id, hospital_id (composite FK `(tenant_id, hospital_id)`), code, name, type (`clinic`, `hospital`, `diagnostic_centre`, `pharmacy`, `day_care`), registration_number, hfr_id, contacts, address, is_default, is_active | Clinic registration = branch of type `clinic` |
+| `app.settings` | id, tenant_id, scope_type, scope_id, key, value jsonb, version | Unique (tenant, scope_type, scope_id, key); values validated by the registry in `packages/contracts` |
+| `app.number_sequences` | PK (tenant_id, scope_type, scope_id, document_type, period), next_value | Gap-free counters (row lock in caller's transaction) |
+| `audit.events` | id, tenant_id (null = platform-level event), occurred_at, actor_type/id/label, action, resource_type/id, branch_id, request_id, ip, user_agent, reason, changes, content_hash | Partitioned monthly (`audit.ensure_partitions`), default partition, append-only trigger; tenants read own rows, `platform_user` reads all |
+
+Functions: `app.current_tenant_id()` (null when unset, fail closed), `app.enable_tenant_rls(regclass)` (migration
+helper), `app.prevent_finalized_mutation()` (immutability template, ADR-0014), `platform.tenant_status(uuid)` and
+`platform.entitlement_value(uuid, text)` (security definer, answer only for the current tenant),
+`platform.enforce_row_tenant()`, `audit.ensure_partitions(int)`, `audit.reject_mutation()`.
+
+Departments and units moved to Phase 06 (department master); the `identity` schema is created in Phase 04.
+Migration bookkeeping lives in `migrations.applied` (version, checksum).
 
 ### 6.2 Identity and access (Phase 04)
 
@@ -125,6 +133,6 @@ ids and names for workplace selection), credential verification functions. No di
 
 | Phase | Tables added/changed | Status |
 |---|---|---|
-| 03 | §6.1 | Designed (to be detailed in Phase 03 instructions) |
+| 03 | §6.1 | **Implemented** (`0001_foundation.sql`) |
 | 04 | §6.2 | Designed |
 | 05 | §6.3 | Outline |

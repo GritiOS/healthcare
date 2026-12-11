@@ -24,6 +24,11 @@ linking to the generated reference.
 
 ## 3. Tenant, branch and user context
 
+> **Phase 03 bootstrap exception (ADJ-02, BR-14):** while `AUTH_MODE=bootstrap` (local/test/dev only), requests
+> authenticate with `Authorization: Bootstrap <token>` and tenant APIs name the tenant in `X-Tenant-Id`. Both are
+> removed when token authentication arrives in Phase 04; the API refuses to start in bootstrap mode in staging or
+> production.
+
 - The **tenant** is taken only from the access token (`tid` claim). It is never accepted from a URL, body or
   header for tenant-realm APIs.
 - The **active branch** is sent in the `X-Branch-Id` header for branch-scoped operations; the server verifies the
@@ -73,7 +78,7 @@ HTTP methods: `GET` read, `POST` create or action, `PATCH` partial update of edi
 
 ```json
 {
-  "type": "https://docs.<platform-domain>/problems/validation-failed",
+  "type": "/problems/validation-failed",
   "title": "Validation failed",
   "status": 422,
   "detail": "One or more fields are invalid.",
@@ -89,7 +94,8 @@ HTTP methods: `GET` read, `POST` create or action, `PATCH` partial update of edi
 | 401 | `unauthenticated` | Missing/expired token |
 | 403 | `permission-denied` | Role/scope/record policy denies |
 | 403 | `entitlement-required` | Tenant plan lacks the module/feature (includes `module` / `feature`) |
-| 403 | `subscription-restricted` | Subscription state blocks new work |
+| 403 | `subscription-restricted` | Subscription state blocks new work (Phase 05) |
+| 403 | `tenant-inactive` | Tenant is suspended, deactivated or unknown |
 | 404 | `not-found` | Not found **or** not visible to the caller (never reveal existence across tenants/scopes) |
 | 409 | `conflict` / `invalid-state-transition` | Duplicate, business rule or illegal transition |
 | 409 | `limit-exceeded` | Usage limit reached (includes `metric`, `limit`, `current`) |
@@ -135,9 +141,34 @@ entitlement, idempotency requirement, possible problem types, audit behaviour.
 
 ## 12. Endpoint reference
 
-Generated per phase. No endpoints exist yet.
+Generated per phase into [`openapi/openapi.json`](openapi/openapi.json) (OpenAPI 3.1; each operation carries
+`x-permission`). CI fails if the committed file is out of date. Problem `type` values are relative URIs
+`/problems/<type>`.
 
-| Phase | Area | Reference |
-|---|---|---|
-| 03 | Tenants, organizations, hospitals, branches, settings | Pending |
-| 04 | Auth, users, roles, permissions, sessions, audit | Pending |
+### Phase 03
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/api/v1/platform/tenants` | `platform.tenant:create` | Registers tenant + organization + default hospital + default branch; `Idempotency-Key` supported |
+| GET | `/api/v1/platform/tenants` | `platform.tenant:view` | `status`, `search`, cursor pagination |
+| GET | `/api/v1/platform/tenants/{tenantId}` | `platform.tenant:view` | |
+| PATCH | `/api/v1/platform/tenants/{tenantId}` | `platform.tenant:edit` | `If-Match` required |
+| POST | `/api/v1/platform/tenants/{tenantId}/suspend` · `/reactivate` · `/deactivate` | `platform.tenant:status` | `reason` and `If-Match` required |
+| GET | `/api/v1/organization` | `organization:view` | |
+| PATCH | `/api/v1/organization` | `organization:edit` | `If-Match` required |
+| GET | `/api/v1/hospitals` | `hospital:view` | `isActive`, cursor pagination |
+| POST | `/api/v1/hospitals` | `hospital:create` | Limit `hospitals` enforced |
+| GET / PATCH | `/api/v1/hospitals/{id}` | `hospital:view` / `hospital:edit` | |
+| POST | `/api/v1/hospitals/{id}/activate` · `/deactivate` | `hospital:edit` | Deactivate requires `reason` |
+| GET | `/api/v1/branches` | `branch:view` | `hospitalId`, `isActive`, cursor pagination |
+| POST | `/api/v1/branches` | `branch:create` | Limit `branches` enforced |
+| GET / PATCH | `/api/v1/branches/{id}` | `branch:view` / `branch:edit` | `hospitalId` cannot change |
+| POST | `/api/v1/branches/{id}/activate` · `/deactivate` | `branch:edit` | Deactivate requires `reason` |
+| GET | `/api/v1/settings?scopeType=&scopeId=` | `settings:view` | Effective values with source |
+| PUT | `/api/v1/settings/{key}` | `settings:edit` | `If-Match` required when an override exists |
+| DELETE | `/api/v1/settings/{key}?scopeType=&scopeId=` | `settings:edit` | Removes override; `If-Match` required |
+| GET | `/health/live`, `/health/ready` | Public | |
+
+### Phase 04
+
+Pending.

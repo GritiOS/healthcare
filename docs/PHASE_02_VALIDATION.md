@@ -1,6 +1,6 @@
 # Phase 02 – Architecture Validation Report
 
-Status: **AWAITING APPROVAL** · Date: 2026-12-11
+Status: **APPROVED 2026-12-11** · Date: 2026-12-11
 
 ## 1. Inputs
 
@@ -69,7 +69,7 @@ Status: **AWAITING APPROVAL** · Date: 2026-12-11
 | D-11 | Pricing and limit values | Open – needed by Phase 05 (values are configuration; engine can be built before final numbers) |
 | D-12 | Usage metric definition | **Decided**: monthly patient visits |
 | D-13 | Trial plan and duration | Open – needed by Phase 05 |
-| D-14 | Separate legal entities per hospital | **Designed in** (hospital-level legal name, GSTIN, invoice series); confirm |
+| D-14 | Separate legal entities per hospital | **Decided 2026-12-11**: yes, per hospital |
 | D-15 | SMS/WhatsApp sender model | Open – needed by Phase 08 |
 | D-16 | Team size and skills | Open – does not block Phase 03; needed for estimates |
 | D-17 | Early pilot release after Phase 11 | Open – new, see DEVELOPMENT_ROADMAP.md §6 |

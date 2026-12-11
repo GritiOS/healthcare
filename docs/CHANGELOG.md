@@ -2,6 +2,31 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-11 – Phase 03: SaaS Foundation (in review)
+
+### Added
+- Monorepo (pnpm, Turborepo, TypeScript 6), shared packages `@hms/contracts` (Zod contracts, settings registry) and
+  `@hms/permissions` (permission catalogue).
+- API application (NestJS 12) with HTTP and worker processes.
+- Migration `0001_foundation`: roles, schemas, forced RLS, composite tenant foreign keys, tenant registry, organization,
+  hospitals, branches, settings, numbering counters, outbox, partitioned append-only audit, immutability trigger template.
+- Platform API: tenant registration (organization + default hospital + default branch), list, view, edit, suspend,
+  reactivate, deactivate.
+- Tenant API: organization profile, hospitals, branches (clinics as branches), settings with inheritance.
+- Platform services: tenant guard, permission guard, problem-details errors, optimistic locking (ETag/If-Match),
+  idempotency keys, audit core, outbox relay, numbering, entitlement service with configurable defaults.
+- Tests: 86 (unit, integration, cross-tenant isolation across all tables, schema lint, Drizzle drift, module boundaries).
+- Spike S-01: PgBouncer transaction pooling validated (ADR-0016).
+- CI workflow, API container image, generated OpenAPI 3.1 (`docs/openapi/openapi.json`).
+
+### Changed
+- ADR-0004: NestJS 12. ADR-0006: hand-written SQL migrations with drift test. Development standards updated.
+- Departments and units moved to Phase 06 (department master).
+
+### Decided
+- D-14: hospitals within one organization may be separate legal entities with their own GSTIN and invoice series.
+- Phase 03 implemented by Claude Code at the product owner's request (instead of Cursor).
+
 ## 2026-12-11 – Phase 02: Architecture Validation
 
 ### Decided

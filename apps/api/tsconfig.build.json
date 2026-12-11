@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "test/spikes"],
+  "exclude": ["**/*.test.ts", "test/fixtures"]
+}

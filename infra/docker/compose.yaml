@@ -1,0 +1,25 @@
+# Local development services. Synthetic data only.
+name: hms
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: hms
+    ports: ['5432:5432']
+    volumes: ['pgdata:/var/lib/postgresql/data']
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    environment:
+      DATABASE_URL: postgres://app_user:app_user@postgres:5432/hms
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: '500'
+      DEFAULT_POOL_SIZE: '20'
+    ports: ['6432:5432']
+    depends_on: [postgres]
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+volumes:
+  pgdata:

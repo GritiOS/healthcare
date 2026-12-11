@@ -22,7 +22,7 @@ Real patient data never leaves production. Support reproduction uses synthetic d
 | API | ECS Fargate service behind Application Load Balancer | ≥ 2 tasks across AZs, autoscaling on CPU/latency |
 | Worker | ECS Fargate service | Scales on queue depth |
 | Database | RDS PostgreSQL 17 Multi-AZ | Encrypted (KMS), PITR 35 days; read replica from Phase 16 |
-| Connection pooling | Decided by Phase 03 spike (RDS Proxy or PgBouncer sidecar) | Must preserve per-transaction tenant context |
+| Connection pooling | PgBouncer in transaction mode (validated, ADR-0016); RDS Proxy only after the spike passes on AWS | Tenant context is transaction-local |
 | Cache / queues | ElastiCache Redis (cluster mode off, Multi-AZ) | TLS, auth token |
 | Files | S3 (SSE-KMS, versioning, block public access, object lock for issued documents) | Pre-signed URLs only |
 | Secrets | Secrets Manager + KMS | Rotated |
@@ -32,7 +32,16 @@ Real patient data never leaves production. Support reproduction uses synthetic d
 | Network | VPC with private subnets for compute and data; NAT for egress; VPC endpoints for S3/Secrets | No public database access |
 | Access | AWS IAM Identity Center; no long-lived keys; production access just-in-time and audited | |
 
+## 2a. Container image
+
+One image (`infra/docker/api.Dockerfile`) runs the API (`node dist/src/main.http.js`), the worker
+(`node dist/src/main.worker.js`) and migrations (`node dist/src/platform/database/migrate.cli.js`). It runs as a
+non-root user and has a health check.
+
 ## 3. Infrastructure as code
+
+> Status: blocked until AWS accounts exist. CI already builds and tests the image (`.github/workflows/ci.yml`).
+
 
 - Terraform modules in `infra/terraform/modules`; environment roots in `infra/terraform/envs/{dev,staging,prod}`.
 - Remote state in S3 with locking; plan on pull request, apply via pipeline with approval for production.

@@ -83,8 +83,8 @@ flowchart TB
 
 | Module | Hard dependencies | Soft dependencies (optional, degrade gracefully) | Publishes events (examples) |
 |---|---|---|---|
-| A SaaS Admin | Core | X, payment gateway | `tenant.created`, `subscription.changed` |
-| B Organization | Core, A (entitlements) | AE (HFR) | `branch.created` |
+| A SaaS Admin | Core, B (provisioning interface) | X, payment gateway | `tenant.registered`, `tenant.status_changed`, `subscription.changed` |
+| B Organization | Core (entitlements, audit, outbox, settings) | AE (HFR) | `organization.updated`, `hospital.*`, `branch.*` |
 | C Users & Access | Core, B | U, AE (HPR) | `user.activated`, `user.deactivated` |
 | D Patient | Core, B | AE, AB | `patient.registered`, `patient.merged` |
 | E Appointments | D, C, Scheduling | N, X, V, W | `appointment.booked/cancelled/checked_in` |
@@ -126,7 +126,7 @@ flowchart TB
 | Entitlements & Usage | All | Module/feature/limit checks and counters | Plan names hard-coded in modules |
 | Audit | All | Append-only audit and access log | Module-specific audit tables |
 | Numbering | D, N, K, M, P, T… | Document numbers per scope and format | Duplicate/colliding sequences |
-| Config & Policies | All | Settings and workflow policies with inheritance | Hidden per-module settings |
+| Config & Policies | All | Settings and workflow policies with inheritance; scope ancestry supplied by module B through the `ScopeResolver` interface (dependency inversion) | Hidden per-module settings |
 | Master Data & Terminology | G, I, J, K, L, M, N, T | Codes, catalogues, templates, versions | Separate masters per module |
 | Documents & Consent | D, G, K, L, P, S, O, AB | Storage, PDF rendering, consent capture | Files stored ad hoc |
 | Notifications | All | Channel delivery, templates, quotas | Direct SMS/email calls |

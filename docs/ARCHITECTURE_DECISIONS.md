@@ -22,6 +22,7 @@ the product owner. Status values: **Accepted**, **Superseded by ADR-NNNN**.
 | 0013 | Online-only application with resilient drafts (no offline mode initially) | Accepted |
 | 0014 | Clinical and financial records are immutable once finalized | Accepted |
 | 0015 | Shared services own cross-cutting capabilities (encounter, orders, charges, stock, scheduling, notifications, documents) | Accepted |
+| 0016 | Transaction-mode connection pooling with transaction-local tenant context | Accepted (Phase 03) |
 
 ---
 
@@ -61,8 +62,10 @@ an in-repo accessible component library built on Radix primitives. PWA support f
 
 ## ADR-0004 NestJS
 
-**Decision.** Node.js 24 LTS + NestJS 11. Guards for authentication, tenant context, permissions and entitlements;
-interceptors for audit and transactions; one Nest module per domain module.
+**Decision.** Node.js 24 LTS + NestJS 12 (amended in Phase 03: NestJS 12 became the current major after Phase 02).
+Guards for authentication, tenant context, permissions and entitlements; interceptors for idempotency and ETags;
+one Nest module per domain module. NestJS 12 ships as ES modules; the API compiles to CommonJS with TypeScript 6
+(`module: nodenext`) and loads them through Node's `require(esm)` support (Node ≥ 22.12).
 
 **Alternatives.** Spring Boot, .NET, Django/FastAPI, Go.
 
@@ -79,13 +82,15 @@ mode) with `set_config(..., true)`.
 
 ## ADR-0006 Drizzle ORM
 
-**Decision.** Drizzle ORM for typed queries and schema definitions; migrations generated, reviewed and committed
-as SQL; RLS policies, triggers and grants written in SQL migrations.
+**Decision** (amended in Phase 03). Drizzle ORM for typed queries only. Migrations are **hand-written, reviewed
+SQL files** (`apps/api/migrations/NNNN_name.sql`) applied by an in-repo runner with checksums and an advisory lock,
+because tenant isolation (RLS policies, composite foreign keys, grants, triggers, partitioning) is mostly outside
+what generators express. A test fails if a Drizzle table definition drifts from the migrated schema.
 
 **Alternatives.** Prisma (heavier abstraction over transactions and session settings), Kysely (no schema
 management), TypeORM (weaker typing).
 
-**Consequences.** Developers write explicit SQL-shaped queries. Every migration is reviewed.
+**Consequences.** Developers write explicit SQL-shaped queries. Every migration is reviewed; applied migrations are never edited (checksum check).
 
 ## ADR-0007 REST + OpenAPI; FHIR R4 for interoperability
 
@@ -151,3 +156,15 @@ note, cancellation). Enforced in the domain layer **and** by database triggers.
 **Decision.** One implementation each of: Encounter core, Order service, Charge service, Stock core,
 procurement core, Scheduling service, Notification service, Documents service, Numbering, Template engine,
 Audit, Entitlements. Modules must use them. See [MODULE_DEPENDENCIES.md](MODULE_DEPENDENCIES.md) §4–5.
+
+## ADR-0016 Connection pooling and tenant context
+
+**Context.** Phase 02 spike S-01: confirm Row-Level Security tenant context survives transaction-mode pooling.
+
+**Decision.** The tenant context is set only with `set_config('app.tenant_id', <id>, true)` inside an explicit
+transaction (transaction-local). Session-level `SET` is forbidden. Production uses a transaction-mode pooler:
+PgBouncer is validated (S-01: 9,000 tenant transactions and 1,000 context-free queries interleaved across 50 tenants
+and 60 clients sharing 20 server connections, zero cross-tenant rows). Amazon RDS Proxy may be used instead only
+after the same spike passes on AWS without connection pinning.
+
+**Consequences.** All data access goes through `DatabaseService.tenantTransaction` / `platformTransaction`.
