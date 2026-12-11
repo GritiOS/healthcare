@@ -13,3 +13,4 @@ export * from './audit';
 export * from './support';
 export * from './platform-users';
 export * from './messages';
+export * from './subscriptions';

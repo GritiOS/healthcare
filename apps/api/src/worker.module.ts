@@ -1,5 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { AccessModule } from './modules/access';
+import { SubscriptionsModule } from './modules/subscriptions';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { ConfigModule, Env } from './platform/config';
 import { PlatformCoreModule } from './platform/core.module';
@@ -24,6 +25,7 @@ export class WorkerModule {
         ScopesModule.register({ imports: [OrganizationModule], resolver: OrganizationScopeResolver }),
         PlatformCoreModule,
         AccessModule,
+        SubscriptionsModule,
       ],
       providers: [OutboxRelay, MaintenanceJobs],
     };

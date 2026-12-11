@@ -99,6 +99,8 @@ export const meSchema = z.object({
   /** Permission → scopes where it is held. `organization` scope means everywhere in the tenant. */
   permissions: z.record(z.string(), z.array(scopeRefSchema)),
   readOnly: z.boolean(),
+  /** Subscription status of the selected tenant (null outside a tenant); drives the read-only banner. */
+  subscriptionStatus: z.string().nullable(),
 });
 export type Me = z.infer<typeof meSchema>;
 export type ScopeRef = z.infer<typeof scopeRefSchema>;

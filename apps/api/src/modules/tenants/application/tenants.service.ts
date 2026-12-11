@@ -7,6 +7,7 @@ import { OutboxService } from '../../../platform/events';
 import { Cursor, Errors, page } from '../../../platform/http';
 import { AccessProvisioningService } from '../../access';
 import { OrganizationProvisioningService } from '../../organization';
+import { SubscriptionsService } from '../../subscriptions';
 import { MailService } from '../../../platform/mail';
 import { TenantStatusCache } from '../../../platform/tenancy';
 import { nextTenantStatus, TenantStatusAction } from '../domain/tenant-status';
@@ -36,6 +37,7 @@ export class TenantsService {
     private readonly outbox: OutboxService,
     private readonly mail: MailService,
     private readonly statusCache: TenantStatusCache,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   /** BR-01: registry entry, organization, default hospital and branch in one transaction. */
@@ -59,6 +61,7 @@ export class TenantsService {
       if (!row) throw Errors.conflict(`Tenant slug ${input.slug} is already in use.`, { field: 'slug' });
       const structure = await this.provisioning.provision(db, tenantId, input);
       const access = await this.accessProvisioning.provision(db, tenantId, input.owner);
+      await this.subscriptions.startTrial(db, tenantId);
       await this.audit.record(db, {
         tenantId,
         action: 'tenant.registered',

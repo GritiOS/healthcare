@@ -6,6 +6,7 @@ export const PROBLEM_TYPES = [
   'permission-denied',
   'entitlement-required',
   'tenant-inactive',
+  'subscription-restricted',
   'not-found',
   'conflict',
   'invalid-state-transition',

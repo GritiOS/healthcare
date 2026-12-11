@@ -256,7 +256,18 @@ Rules:
    every read.
 4. Background jobs and integrations check entitlements too (for example, no ABDM sync if the module lapsed).
 
-## 9. Decisions needed
+## 9. Decisions
 
-See [PHASE_01_VALIDATION.md](PHASE_01_VALIDATION.md): D-10 (data after cancellation), D-11 (pricing and
-limits), D-13 (trial plan and duration).
+- D-10 (data after cancellation): **decided** — read-only and export for 90 days, then archived; never deleted.
+- D-13 (trial): **decided** — 30-day Professional, no card; configurable in platform settings.
+- D-11 (pricing and limits): **open** — no prices are seeded; Super Admin enters them in the admin console. The limits
+  in §3.2 are seeded as placeholders and change through new plan versions.
+
+## 10. Implementation (Phase 05)
+
+- Catalogue keys live in `@hms/contracts` (`ENTITLEMENT_CATALOGUE`); values live only in the database.
+- Payments are recorded manually by platform staff; an online gateway plugs in behind the `PaymentGateway` interface.
+- Statuses: trialing, active, past_due, restricted, expired, suspended, cancelled, archived. Read-only: expired,
+  restricted, suspended, cancelled. Archived organizations cannot sign in to their workplace; their data is kept.
+- Details: [DATABASE_DESIGN.md §6.3](DATABASE_DESIGN.md), [API_DOCUMENTATION.md](API_DOCUMENTATION.md) (Phase 05),
+  [phases/PHASE_05_REVIEW.md](phases/PHASE_05_REVIEW.md).

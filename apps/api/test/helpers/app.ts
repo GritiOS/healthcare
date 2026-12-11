@@ -247,12 +247,40 @@ export async function withAdmin<T>(fn: (c: Client) => Promise<T>): Promise<T> {
   }
 }
 
-export async function setLimit(metric: string, limit: number | null): Promise<void> {
+/** Per-organization limit through an entitlement override (null removes the override). */
+export async function setLimit(tenantId: string, metric: string, limit: number | null): Promise<void> {
+  await withAdmin(async (c) => {
+    await c.query(
+      `UPDATE platform.entitlement_overrides SET revoked_at = now() WHERE tenant_id = $1 AND key = $2 AND revoked_at IS NULL`,
+      [tenantId, `limit.${metric}`],
+    );
+    if (limit !== null) {
+      await c.query(
+        `INSERT INTO platform.entitlement_overrides (id, tenant_id, key, value, reason, approved_by) VALUES (gen_random_uuid(), $1, $2, $3, 'test', gen_random_uuid())`,
+        [tenantId, `limit.${metric}`, JSON.stringify({ limit })],
+      );
+    }
+  });
+}
+
+/** Platform default limit (applies when no subscription or plan value exists). */
+export async function setDefaultLimit(metric: string, limit: number | null): Promise<void> {
   await withAdmin((c) =>
     c.query('UPDATE platform.entitlement_defaults SET value = $1 WHERE key = $2', [
       JSON.stringify({ limit }),
       `limit.${metric}`,
     ]),
+  );
+}
+
+/** Changes a limit on a plan's published version (affects every organization on that plan). */
+export async function setPlanLimit(planCode: string, metric: string, limit: number | null): Promise<void> {
+  await withAdmin((c) =>
+    c.query(
+      `UPDATE platform.plan_entitlements e SET value = $3 FROM platform.plan_versions v JOIN platform.plans p ON p.id = v.plan_id
+       WHERE e.plan_version_id = v.id AND v.status = 'published' AND p.code = $1 AND e.key = $2`,
+      [planCode, `limit.${metric}`, JSON.stringify({ limit })],
+    ),
   );
 }
 

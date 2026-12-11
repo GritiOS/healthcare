@@ -23,7 +23,11 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import { z } from 'zod';
+import { AddonsPage } from './pages/addons';
 import { PlatformAuditPage } from './pages/audit';
+import { BillingSettingsPage } from './pages/billing-settings';
+import { InvoicesPage } from './pages/invoices';
+import { PlanDetailPage, PlansPage } from './pages/plans';
 import { MySupportAccessPage } from './pages/support';
 import { TenantDetailPage, TenantsPage } from './pages/tenants';
 import { PlatformUsersPage } from './pages/users';
@@ -46,6 +50,10 @@ function Shell() {
   const access = useAccess();
   const nav: NavItem[] = [
     { label: 'Tenants', to: '/', visible: access.has('platform.tenant:view') },
+    { label: 'Invoices', to: '/invoices', visible: access.has('platform.subscription:view') },
+    { label: 'Plans', to: '/plans', visible: access.has('platform.plan:view') },
+    { label: 'Add-ons', to: '/addons', visible: access.has('platform.plan:view') },
+    { label: 'Billing settings', to: '/billing-settings', visible: access.has('platform.subscription:view') },
     { label: 'Platform staff', to: '/users', visible: access.has('platform.user:view') },
     { label: 'My support access', to: '/support-access', visible: access.has('platform.support:request') },
     { label: 'Audit log', to: '/audit', visible: access.has('platform.audit:view') },
@@ -132,6 +140,18 @@ const routes = [
       return <TenantDetailPage id={id} />;
     },
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/invoices', component: InvoicesPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/plans', component: PlansPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/plans/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <PlanDetailPage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/addons', component: AddonsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/billing-settings', component: BillingSettingsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/users', component: PlatformUsersPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/support-access', component: MySupportAccessPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/audit', component: PlatformAuditPage }),

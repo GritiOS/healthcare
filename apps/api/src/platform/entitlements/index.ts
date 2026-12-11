@@ -1,6 +1,6 @@
 export {
   EntitlementService,
   ENTITLEMENT_PROVIDER,
-  DefaultsEntitlementProvider,
+  SubscriptionEntitlementProvider,
   type EntitlementProvider,
 } from './entitlement.service';

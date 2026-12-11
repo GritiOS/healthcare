@@ -27,6 +27,13 @@ export default async function setup(project: TestProject) {
   url.pathname = `/${name}`;
   await migrate(url.toString(), MIGRATIONS_DIR);
   await enableLocalRoleLogins(url.toString());
+  // Tests start organizations on an unlimited trial; limit tests set per-organization overrides explicitly.
+  const c = new Client({ connectionString: url.toString() });
+  await c.connect();
+  await c.query(
+    `UPDATE platform.platform_settings SET value = '{"planCode": "enterprise", "days": 30}' WHERE key = 'trial'`,
+  );
+  await c.end();
   // Rate-limit counters from earlier runs would otherwise leak into this run (shared local Redis).
   const redis = new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
   const keys = await redis.keys('rl:*');

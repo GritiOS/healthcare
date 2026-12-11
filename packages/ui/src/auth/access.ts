@@ -1,6 +1,10 @@
 import type { Me } from '@hms/contracts';
 import { covers, type ScopeChain } from '@hms/permissions';
 
+/** Mirrors the API's RealmGuard: in these states only reads and the subscription screens accept changes. */
+const READ_ONLY_STATES = ['expired', 'restricted', 'suspended', 'cancelled', 'archived'];
+const ALLOWED_WHEN_READ_ONLY = ['subscription:manage'];
+
 /**
  * Frontend permission checks from /auth/me. They hide navigation and actions the user cannot use; the API
  * enforces every rule regardless (AC-09).
@@ -10,19 +14,38 @@ export class Access {
 
   /** Permission held at any scope. */
   has(permission: string): boolean {
-    return (this.me?.permissions[permission]?.length ?? 0) > 0;
+    return this.usable(permission) && (this.me?.permissions[permission]?.length ?? 0) > 0;
   }
 
   /** Permission held at a scope covering the target (downward coverage). */
   can(permission: string, target: ScopeChain): boolean {
-    return (this.me?.permissions[permission] ?? []).some((ref) => covers(ref, target, false));
+    return (
+      this.usable(permission) &&
+      (this.me?.permissions[permission] ?? []).some((ref) => covers(ref, target, false))
+    );
   }
 
   organizationWide(permission: string): boolean {
-    return (this.me?.permissions[permission] ?? []).some((r) => r.type === 'organization');
+    return (
+      this.usable(permission) &&
+      (this.me?.permissions[permission] ?? []).some((r) => r.type === 'organization')
+    );
   }
 
   get readOnly(): boolean {
     return this.me?.readOnly ?? false;
+  }
+
+  /** The subscription is in a read-only state (expired, unpaid, suspended or cancelled). */
+  get subscriptionReadOnly(): boolean {
+    return READ_ONLY_STATES.includes(this.me?.subscriptionStatus ?? '');
+  }
+
+  private usable(permission: string): boolean {
+    return (
+      !this.subscriptionReadOnly ||
+      permission.endsWith(':view') ||
+      ALLOWED_WHEN_READ_ONLY.includes(permission)
+    );
   }
 }

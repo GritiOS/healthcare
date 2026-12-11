@@ -31,8 +31,8 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 01 | Product discovery & architecture | Documentation | Done (accepted 2026-12-11) |
 | 02 | Architecture validation | Documentation | Done (approved 2026-12-11) |
 | 03 | SaaS foundation | Implementation | Done (approved 2026-12-11) |
-| 04 | Authentication & RBAC | Implementation | In review |
-| 05 | Subscription management | Implementation | Not started |
+| 04 | Authentication & RBAC | Implementation | Done |
+| 05 | Subscription management | Implementation | In review |
 | 06 | Master data management | Implementation | Not started |
 | 07 | Patient management | Implementation | Not started |
 | 08 | Appointment management | Implementation | Not started |

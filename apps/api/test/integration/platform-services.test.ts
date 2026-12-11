@@ -25,10 +25,11 @@ describe('AC-08 audit and outbox', () => {
       ),
     );
     const actions = audit.rows.map((r) => r.action);
-    expect(actions.slice(0, 4)).toEqual([
+    expect(actions.slice(0, 5)).toEqual([
       'hospital.created',
       'branch.created',
       'user.invited',
+      'subscription.trial_started',
       'tenant.registered',
     ]);
     expect(actions).toEqual(expect.arrayContaining(['user.invitation_accepted', 'auth.workplace_entered']));
@@ -45,10 +46,11 @@ describe('AC-08 audit and outbox', () => {
       ]),
     );
     const events = outbox.rows.map((r) => r.event_type);
-    expect(events.slice(0, 4)).toEqual([
+    expect(events.slice(0, 5)).toEqual([
       'hospital.created',
       'branch.created',
       'user.invited',
+      'subscription.trial_started',
       'tenant.registered',
     ]);
     expect(events).toContain('user.activated');
@@ -125,7 +127,7 @@ describe('AC-08 audit and outbox', () => {
 describe('AC-09 configurable, race-safe limits (BR-07)', () => {
   it('enforces the configured branch limit and reports the metric', async () => {
     const tenant = await registerTenant(t);
-    await setLimit('branches', 2);
+    await setLimit(tenant.id, 'branches', 2);
     try {
       const api = t.tenant(tenant.id);
       expect(
@@ -146,13 +148,13 @@ describe('AC-09 configurable, race-safe limits (BR-07)', () => {
         current: 2,
       });
     } finally {
-      await setLimit('branches', null);
+      await setLimit(tenant.id, 'branches', null);
     }
   });
 
   it('concurrent creations never exceed the limit', async () => {
     const tenant = await registerTenant(t);
-    await setLimit('hospitals', 3);
+    await setLimit(tenant.id, 'hospitals', 3);
     try {
       const api = t.tenant(tenant.id);
       const results = await Promise.all(
@@ -163,7 +165,7 @@ describe('AC-09 configurable, race-safe limits (BR-07)', () => {
       expect(results.filter((r) => r.status === 201)).toHaveLength(2);
       expect(results.filter((r) => r.status === 409)).toHaveLength(6);
     } finally {
-      await setLimit('hospitals', null);
+      await setLimit(tenant.id, 'hospitals', null);
     }
   });
 
@@ -172,12 +174,12 @@ describe('AC-09 configurable, race-safe limits (BR-07)', () => {
     const api = t.tenant(tenant.id);
     const h2 = (await api.post('/api/v1/hospitals').send({ code: 'H2', name: 'Second' })).body;
     await api.post(`/api/v1/hospitals/${h2.id}/deactivate`).set(ifMatch(1)).send({ reason: 'Closing' });
-    await setLimit('hospitals', 1);
+    await setLimit(tenant.id, 'hospitals', 1);
     try {
       const res = await api.post(`/api/v1/hospitals/${h2.id}/activate`).set(ifMatch(2)).send({});
       expect(res.status).toBe(409);
     } finally {
-      await setLimit('hospitals', null);
+      await setLimit(tenant.id, 'hospitals', null);
     }
   });
 });

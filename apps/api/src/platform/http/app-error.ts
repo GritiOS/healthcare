@@ -12,6 +12,7 @@ const STATUS: Record<ProblemType, number> = {
   'permission-denied': 403,
   'entitlement-required': 403,
   'tenant-inactive': 403,
+  'subscription-restricted': 403,
   'not-found': 404,
   conflict: 409,
   'invalid-state-transition': 409,
@@ -29,6 +30,7 @@ const TITLES: Record<ProblemType, string> = {
   'permission-denied': 'Permission denied',
   'entitlement-required': 'Not included in subscription',
   'tenant-inactive': 'Organization is not active',
+  'subscription-restricted': 'Subscription is read-only',
   'not-found': 'Not found',
   conflict: 'Conflict',
   'invalid-state-transition': 'Action not allowed in the current state',
@@ -80,5 +82,12 @@ export const Errors = {
   unauthenticated: () => new AppError('unauthenticated'),
   permissionDenied: () => new AppError('permission-denied', 'You do not have permission for this action.'),
   tenantInactive: () => new AppError('tenant-inactive', 'This organization is not available.'),
+  subscriptionRestricted: (status: string) =>
+    new AppError(
+      'subscription-restricted',
+      'The subscription is read-only. Records can be viewed but not created or changed until the subscription is renewed.',
+      undefined,
+      { subscriptionStatus: status },
+    ),
   badRequest: (detail: string) => new AppError('bad-request', detail),
 };

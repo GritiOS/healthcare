@@ -209,3 +209,13 @@ Platform roles are never members of a tenant. Support access creates a temporary
   permissions the creator holds organization-wide.
 - Support access: read-only (`*:view`) in one tenant for the approved window; write methods are refused; every
   session start is audited with the platform actor.
+
+## 12. Implementation status (Phase 05)
+
+- New tenant keys: `subscription:view` (Hospital Owner, Hospital Admin, Accountant) and `subscription:manage`
+  (Hospital Owner only by default; can be granted through a custom role). Hospital Admin holds every other tenant
+  permission.
+- New platform keys: `platform.plan:view` / `edit`, `platform.subscription:view` / `edit`, `platform.payment:record`,
+  `platform.settings:edit`. Super Admin holds all; Support Admin gets `plan:view` and `subscription:view`.
+- Subscription entitlements are separate from permissions (§8 of [SUBSCRIPTION_MATRIX.md](SUBSCRIPTION_MATRIX.md)): in
+  read-only subscription states the API refuses writes whatever the user's permissions, except subscription actions.

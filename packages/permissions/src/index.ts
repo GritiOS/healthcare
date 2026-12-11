@@ -28,6 +28,8 @@ export const TENANT_PERMISSIONS = {
   'role:delete': 'Delete unused custom roles',
   'audit:view': 'View the audit log',
   'support_access:approve': 'Approve or revoke platform support access',
+  'subscription:view': 'View the subscription, usage and invoices',
+  'subscription:manage': 'Change plan, buy add-ons or cancel the subscription',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -40,6 +42,12 @@ export const PLATFORM_PERMISSIONS = {
   'platform.user:edit': 'Change platform staff roles and status',
   'platform.audit:view': 'View the platform audit log',
   'platform.support:request': 'Request support access to a tenant',
+  'platform.plan:view': 'View plans, add-ons and prices',
+  'platform.plan:edit': 'Create and publish plans, add-ons and prices',
+  'platform.subscription:view': 'View tenant subscriptions and invoices',
+  'platform.subscription:edit': 'Change tenant subscriptions, trials and overrides',
+  'platform.payment:record': 'Record payments and void invoices',
+  'platform.settings:edit': 'Edit platform billing settings',
 } as const;
 
 export const PERMISSIONS = { ...TENANT_PERMISSIONS, ...PLATFORM_PERMISSIONS } as const;
@@ -86,9 +94,9 @@ export const ROLE_TEMPLATES = {
   },
   hospital_admin: {
     name: 'Hospital Admin',
-    description: 'Administers the organization or a hospital.',
+    description: 'Administers the organization or a hospital. Views but does not change the subscription.',
     defaultScope: 'organization',
-    permissions: ALL_TENANT_PERMISSIONS,
+    permissions: ALL_TENANT_PERMISSIONS.filter((p) => p !== 'subscription:manage'),
   },
   branch_admin: {
     name: 'Branch Admin',
@@ -154,7 +162,7 @@ export const ROLE_TEMPLATES = {
     name: 'Accountant',
     description: 'Finance and accounts.',
     defaultScope: 'hospital',
-    permissions: BASE_VIEW,
+    permissions: [...BASE_VIEW, 'subscription:view'],
   },
   inventory_manager: {
     name: 'Inventory Manager',
@@ -185,6 +193,11 @@ export const PLATFORM_ROLES: Record<
   },
   support_admin: {
     name: 'SaaS Support Admin',
-    permissions: ['platform.tenant:view', 'platform.support:request'],
+    permissions: [
+      'platform.tenant:view',
+      'platform.support:request',
+      'platform.plan:view',
+      'platform.subscription:view',
+    ],
   },
 };

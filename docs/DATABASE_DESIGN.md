@@ -131,12 +131,28 @@ email without revealing other data). New entitlement defaults: `limit.doctors`, 
 Foreign keys from tenant tables to global tables (`identity.users`) are allowed by the schema lint; foreign keys
 between tenant tables must include `tenant_id`.
 
-### 6.3 Subscription (Phase 05)
+### 6.3 Subscription (Phase 05 — implemented in `migrations/0003_subscriptions.sql`)
 
-`platform.modules`, `platform.features`, `platform.limit_metrics`, `platform.plans`, `platform.plan_versions`,
-`platform.plan_entitlements`, `platform.addons`, `platform.price_books`, `platform.prices`,
-`platform.subscriptions`, `platform.subscription_items`, `platform.entitlement_overrides`,
-`platform.usage_counters`, `platform.saas_invoices`, `platform.saas_payments`. Detailed in Phase 05 instructions.
+All tables are in the `platform` schema (operated by platform staff); tenants read their own subscription only
+through the API and two security-definer functions that answer for the current tenant only.
+
+| Table | Purpose and key rules |
+|---|---|
+| `plans` | Code, name, public flag, sort order, active/retired |
+| `plan_versions` | Numbered versions; one draft per plan; published versions immutable (SR-01); grace and restriction days |
+| `plan_entitlements` | Entitlement key → value (`{limit}` or `{enabled}`) per version |
+| `addons`, `addon_entitlements` | Module, quantity or consumable add-ons; grants (`{add}` or `{enabled}`) frozen once sold |
+| `prices` | Append-only; owner is a plan version or add-on; cycle, amount in paise, GST in basis points, `effective_from` |
+| `subscriptions` | One current row per tenant (`status <> 'archived'`); plan version, trial, cycle, agreed price snapshot (SR-03), period, cancellation, pending change |
+| `subscription_addons` | Add-on, quantity, agreed price, period |
+| `entitlement_overrides` | Per-tenant value, reason, expiry, revocation; highest precedence (SR-02) |
+| `usage_counters` | Metered usage per tenant, metric and period |
+| `saas_invoice_sequences`, `saas_invoices` | Gap-free `SAAS/{FY}/{SEQ:5}` numbers; issuer/customer snapshots; lines with GST; never edited, only voided (SR-10) |
+| `saas_payments` | Method, reference, date, recorded by; over-payment refused (SR-11) |
+| `platform_settings` | Trial, issuer, payment instructions, invoice due days, exit read-only days |
+
+Functions: `platform.subscription_entitlement(tenant, key)` resolves override → plan + add-ons → default;
+`platform.subscription_status(tenant)` feeds the read-only guard.
 
 ## 7. Phase log
 
@@ -144,4 +160,4 @@ between tenant tables must include `tenant_id`.
 |---|---|---|
 | 03 | §6.1 | **Implemented** (`0001_foundation.sql`) |
 | 04 | §6.2 | **Implemented** (`0002_identity_access.sql`) |
-| 05 | §6.3 | Outline |
+| 05 | §6.3 | **Implemented** (`0003_subscriptions.sql`) |

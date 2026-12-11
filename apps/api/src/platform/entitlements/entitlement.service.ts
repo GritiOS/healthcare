@@ -10,12 +10,15 @@ export interface EntitlementProvider {
 
 export const ENTITLEMENT_PROVIDER = Symbol('ENTITLEMENT_PROVIDER');
 
-/** Reads `platform.entitlement_defaults` through the tenant-checked security-definer function (ADJ-04). */
+/**
+ * Subscription engine (Phase 05): override → plan version + add-ons → platform default, resolved by the
+ * tenant-checked security-definer function `platform.subscription_entitlement` (SR-02).
+ */
 @Injectable()
-export class DefaultsEntitlementProvider implements EntitlementProvider {
+export class SubscriptionEntitlementProvider implements EntitlementProvider {
   async getValue(db: Db, tenantId: string, key: string): Promise<unknown> {
     const result = await db.execute<{ value: unknown }>(
-      sql`SELECT platform.entitlement_value(${tenantId}::uuid, ${key}) AS value`,
+      sql`SELECT platform.subscription_entitlement(${tenantId}::uuid, ${key}) AS value`,
     );
     return result.rows[0]?.value ?? undefined;
   }

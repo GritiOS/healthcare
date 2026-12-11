@@ -198,3 +198,28 @@ Generated per phase into [`openapi/openapi.json`](openapi/openapi.json) (OpenAPI
 | POST | `/api/v1/platform/tenants/{tenantId}/support-access` | `platform.support:request` | 15–480 minutes |
 | GET | `/api/v1/platform/support-access` | `platform.support:request` | Own requests |
 | GET | `/api/v1/platform/audit/events` · `/audit/integrity` | `platform.audit:view` | Chain verification |
+
+### Phase 05
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/signup` | Public | Starts a trial; owner gets an invitation; rate-limited per IP and email; 202 |
+| GET | `/api/v1/subscription` · `/subscription/plans` | `subscription:view` | Plan, status, usage, features, outstanding, payment instructions; purchasable plans and add-ons |
+| POST | `/api/v1/subscription/change` | `subscription:manage` | Convert, upgrade (now, prorated invoice) or downgrade (period end); `If-Match`; 409 lists usage violations |
+| POST | `/api/v1/subscription/addons` | `subscription:manage` | Prorated add-on invoice |
+| POST | `/api/v1/subscription/cancel` · `/undo-cancel` | `subscription:manage` | At period end; `If-Match` |
+| GET | `/api/v1/subscription/invoices[/{id}]` | `subscription:view` | Own invoices only |
+| GET / POST / PATCH | `/api/v1/platform/plans[/{id}]`, `/plans/{id}/versions` | `platform.plan:view` / `edit` | One draft per plan |
+| PATCH / PUT / POST | `/api/v1/platform/plan-versions/{id}`, `/entitlements`, `/publish`, `/prices` | `platform.plan:edit` | Drafts only, except prices; publish needs `If-Match` |
+| GET / POST / PATCH / PUT | `/api/v1/platform/addons[/{id}]`, `/entitlements`, `/prices` | `platform.plan:view` / `edit` | Grants frozen once sold |
+| GET | `/api/v1/platform/tenants/{tenantId}/subscription` | `platform.subscription:view` | Subscription, overrides, invoices |
+| POST | `/api/v1/platform/tenants/{tenantId}/subscription/change` · `/extend-trial` · `/cancel` | `platform.subscription:edit` | Reason required for trial/cancel; change may skip the invoice |
+| POST | `/api/v1/platform/tenants/{tenantId}/overrides` · `/platform/overrides/{id}/revoke` | `platform.subscription:edit` | Reason required |
+| GET | `/api/v1/platform/invoices[/{id}]` | `platform.subscription:view` | Filter by status, tenant |
+| POST | `/api/v1/platform/invoices/{id}/payments` · `/void` | `platform.payment:record` | `If-Match`; over-payment refused |
+| POST | `/api/v1/platform/subscriptions/run-lifecycle` | `platform.subscription:edit` | Runs the hourly job now |
+| GET / PUT | `/api/v1/platform/settings[/{key}]` | `platform.subscription:view` / `platform.settings:edit` | Trial, issuer, payment instructions, due days, exit period |
+
+In read-only subscription states every other tenant write returns `403` with type `/problems/subscription-restricted`
+and `subscriptionStatus`. `/auth/me` includes `subscriptionStatus`.
+

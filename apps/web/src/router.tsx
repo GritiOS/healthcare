@@ -1,5 +1,6 @@
 import {
   AcceptInvitationPage,
+  Alert,
   AccountPage,
   AppShell,
   ForgotPasswordPage,
@@ -34,10 +35,12 @@ import { HospitalDetailPage, HospitalsPage } from './pages/hospitals';
 import { OrganizationPage } from './pages/organization';
 import { RoleDetailPage, RolesPage } from './pages/roles';
 import { SettingsPage } from './pages/settings';
+import { subscriptionNotice, SubscriptionPage } from './pages/subscription';
+import { SignupPage } from './pages/signup';
 import { SupportAccessPage } from './pages/support';
 import { UserDetailPage, UsersPage } from './pages/users';
 
-const PUBLIC = ['/login', '/forgot-password', '/reset-password', '/accept-invitation'];
+const PUBLIC = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation'];
 
 /** Gate: public pages, sign-in, workplace choice, then the application shell. */
 function Root() {
@@ -66,6 +69,7 @@ function Root() {
 
 function Shell({ onSwitch }: { onSwitch: () => void }) {
   const access = useAccess();
+  const { me } = useAuth();
   const nav: NavItem[] = [
     { label: 'Overview', to: '/', visible: true },
     { label: 'Organization', to: '/organization', visible: access.has('organization:view') },
@@ -76,6 +80,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Users', to: '/users', visible: access.has('user:view') },
     { label: 'Roles', to: '/roles', visible: access.has('role:view') },
     { label: 'Audit log', to: '/audit', visible: access.has('audit:view') },
+    { label: 'Subscription', to: '/subscription', visible: access.has('subscription:view') },
     {
       label: 'Support access',
       to: '/support-access',
@@ -88,6 +93,12 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       product="Hospital Platform"
       nav={nav}
       onSwitchWorkplace={onSwitch}
+      banner={
+        <SubscriptionBanner
+          status={me?.subscriptionStatus ?? null}
+          canView={access.has('subscription:view')}
+        />
+      }
       renderLink={(n) => (
         <Link
           to={n.to}
@@ -104,6 +115,35 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
   );
 }
 
+/** Every user sees why changes are refused; people who can view the subscription get a link to it. */
+function SubscriptionBanner({ status, canView }: { status: string | null; canView: boolean }) {
+  if (!status || !['past_due', 'expired', 'restricted', 'suspended', 'cancelled'].includes(status))
+    return null;
+  const notice = subscriptionNotice({
+    status: status as never,
+    trialEndsAt: null,
+    readOnlyUntil: null,
+    outstandingMinor: 0,
+  });
+  if (!notice) return null;
+  const text =
+    status === 'past_due'
+      ? 'A subscription payment is overdue. Ask your organization owner to pay it to avoid read-only mode.'
+      : status === 'cancelled'
+        ? 'The subscription has ended. Records can be viewed and exported, but not changed.'
+        : notice.text;
+  return (
+    <Alert tone={notice.tone}>
+      {text}{' '}
+      {canView && (
+        <Link to="/subscription" className="font-medium underline">
+          View subscription
+        </Link>
+      )}
+    </Alert>
+  );
+}
+
 const rootRoute = createRootRoute({ component: Root });
 const tokenSearch = z.object({ token: z.string().catch('') });
 
@@ -113,9 +153,14 @@ function LoginRoute() {
     <LoginFlow
       onAuthenticated={() => void navigate({ to: '/' })}
       links={
-        <Link to="/forgot-password" className="text-teal-700 hover:underline">
-          Forgot your password?
-        </Link>
+        <span className="flex flex-col gap-1">
+          <Link to="/forgot-password" className="text-teal-700 hover:underline">
+            Forgot your password?
+          </Link>
+          <Link to="/signup" className="text-teal-700 hover:underline">
+            New here? Start a free trial
+          </Link>
+        </span>
       }
     />
   );
@@ -123,6 +168,7 @@ function LoginRoute() {
 
 const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginRoute }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignupPage }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/forgot-password',
@@ -198,6 +244,7 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/audit', component: AuditPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/support-access', component: SupportAccessPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/subscription', component: SubscriptionPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/account', component: AccountPage }),
 ] as const;
 

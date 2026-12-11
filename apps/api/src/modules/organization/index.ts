@@ -5,3 +5,4 @@ export {
   type ProvisionedStructure,
 } from './application/provisioning.service';
 export { OrganizationScopeResolver } from './application/scope-resolver';
+export { OrganizationDirectory, type BillingProfile } from './application/directory';

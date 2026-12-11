@@ -11,7 +11,7 @@ import { DatabaseService, Db, newId } from '../../../platform/database';
 import { AppError, Errors, RateLimitService } from '../../../platform/http';
 import { MailService } from '../../../platform/mail';
 import { SettingsService } from '../../../platform/settings';
-import { TenantStatusCache } from '../../../platform/tenancy';
+import { SubscriptionStatusCache, TenantStatusCache } from '../../../platform/tenancy';
 import { assertPasswordAllowed } from '../domain/password-policy';
 import {
   actionTokens,
@@ -57,6 +57,7 @@ export class AuthService {
     private readonly rateLimit: RateLimitService,
     private readonly settings: SettingsService,
     private readonly tenantStatus: TenantStatusCache,
+    private readonly subscriptionStatus: SubscriptionStatusCache,
     private readonly resolver: AccessResolver,
     private readonly audit: AuditService,
     private readonly mail: MailService,
@@ -351,6 +352,7 @@ export class AuthService {
       workplace,
       permissions: (access ? access.toJSON() : {}) as Me['permissions'],
       readOnly: !!ctx.readOnly,
+      subscriptionStatus: ctx.tenantId ? await this.subscriptionStatus.status(ctx.tenantId) : null,
     };
   }
 

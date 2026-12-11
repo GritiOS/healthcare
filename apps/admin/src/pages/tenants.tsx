@@ -21,6 +21,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { TenantSubscriptionPanel } from './tenant-subscription';
 
 const statusTone = { active: 'success', suspended: 'warning', deactivated: 'neutral' } as const;
 const label = (s: string) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -290,6 +291,7 @@ export function TenantDetailPage({ id }: { id: string }) {
             ]}
           />
         </Card>
+        {access.has('platform.subscription:view') && <TenantSubscriptionPanel tenantId={t.id} />}
         {access.has('platform.tenant:status') && (
           <Card title="Status">
             <div className="grid max-w-xl gap-3">

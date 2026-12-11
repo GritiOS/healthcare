@@ -2,7 +2,36 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-11 – Phase 04: Authentication & RBAC (in review)
+## 2026-12-11 – Phase 05: Subscription Management (in review)
+
+### Added
+- Migration `0003_subscriptions`: plans, immutable plan versions, entitlements, add-ons, append-only prices,
+  subscriptions with agreed-price snapshot, overrides, usage counters, gap-free SaaS invoices, payments, platform
+  settings.
+- Subscription engine behind the Phase 03 entitlement interface (override → plan version + add-ons → default); usage
+  registry fed by the owning modules.
+- Trials on registration and self-service sign-up (`POST /api/v1/signup`, rate-limited); 30-day Professional trial
+  configurable in platform settings.
+- Plan conversion, prorated upgrades, scheduled downgrades with usage pre-check, add-ons, cancellation and undo,
+  platform plan changes, trial extensions and overrides.
+- Hourly lifecycle job: trial expiry, renewals, overdue grace → restricted → suspended, cancellation → archived after
+  90 days. Data is never deleted.
+- Read-only enforcement for expired, restricted, suspended and cancelled subscriptions (`subscription-restricted`
+  problem type); subscription status in `/auth/me`.
+- SaaS invoices with GST, manual payment recording, void; payment-gateway interface.
+- Web: Subscription page, read-only banner, sign-up page. Admin: Plans, Add-ons, Invoices, Billing settings, tenant
+  subscription panel.
+- Permissions `subscription:view`, `subscription:manage` and six platform billing permissions.
+
+### Changed
+- `DefaultsEntitlementProvider` replaced by `SubscriptionEntitlementProvider`.
+- Hospital administrators can view but not manage the subscription; accountants can view it.
+
+### Decided
+- Phase 04 approved. Payments: manual with gateway-ready interface. Trial: 30-day Professional without card. After
+  exit: read-only and export for 90 days, then archived, never deleted (product owner, 2026-12-11).
+
+## 2026-12-11 – Phase 04: Authentication & RBAC (approved)
 
 ### Added
 - Migration `0002_identity_access`: global identities, credentials, MFA, sessions, refresh and action tokens, sign-in

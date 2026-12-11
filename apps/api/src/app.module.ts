@@ -2,6 +2,7 @@ import { DynamicModule, MiddlewareConsumer, Module, NestModule } from '@nestjs/c
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessModule, AccessResolver } from './modules/access';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
+import { SubscriptionsModule } from './modules/subscriptions';
 import { TenantsModule } from './modules/tenants';
 import { AuditController, PlatformAuditController } from './platform/audit';
 import { AuthenticationGuard } from './platform/auth';
@@ -38,6 +39,7 @@ export class AppModule implements NestModule {
         PlatformCoreModule,
         OrganizationModule,
         AccessModule,
+        SubscriptionsModule,
         TenantsModule,
         SettingsModule,
       ],

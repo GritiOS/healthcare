@@ -7,9 +7,11 @@ import { SessionRevocations } from './auth/session-revocations';
 import { AccessService } from './authorization/access.service';
 import { RateLimitService } from './http/rate-limit.service';
 import { MailService } from './mail/mail.service';
+import { SubscriptionStatusCache } from './tenancy/subscription-status.cache';
 import { TenantStatusCache } from './tenancy/tenant-status.cache';
+import { UsageRegistry, UsageService } from './usage/usage.service';
 import {
-  DefaultsEntitlementProvider,
+  SubscriptionEntitlementProvider,
   ENTITLEMENT_PROVIDER,
   EntitlementService,
 } from './entitlements/entitlement.service';
@@ -34,7 +36,10 @@ import { NumberingService } from './numbering/numbering.service';
     EventHandlerRegistry,
     NumberingService,
     EntitlementService,
-    { provide: ENTITLEMENT_PROVIDER, useClass: DefaultsEntitlementProvider },
+    { provide: ENTITLEMENT_PROVIDER, useClass: SubscriptionEntitlementProvider },
+    UsageRegistry,
+    UsageService,
+    SubscriptionStatusCache,
   ],
   exports: [
     AuditService,
@@ -50,6 +55,9 @@ import { NumberingService } from './numbering/numbering.service';
     RateLimitService,
     MailService,
     TenantStatusCache,
+    SubscriptionStatusCache,
+    UsageRegistry,
+    UsageService,
   ],
 })
 export class PlatformCoreModule {}

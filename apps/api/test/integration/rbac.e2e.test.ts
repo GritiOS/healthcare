@@ -191,9 +191,18 @@ describe('user management and escalation prevention (AC-03, AC-06)', () => {
   });
 
   it('only owners grant the owner role, and the last owner cannot be removed or suspended', async () => {
-    const { agent: hospitalAdmin } = await addUser(t, tenant.id, [
+    // A hospital admin who also holds every owner permission (via a custom role) is still not an owner.
+    const extra = await t
+      .tenant(tenant.id)
+      .post('/api/v1/roles')
+      .send({ name: 'Billing Manager', permissions: ['subscription:manage'] });
+    const { membershipId: adminId, agent: hospitalAdmin } = await addUser(t, tenant.id, [
       { roleKey: 'hospital_admin', scopeType: 'organization' },
     ]);
+    await t
+      .tenant(tenant.id)
+      .post(`/api/v1/users/${adminId}/role-assignments`)
+      .send({ roleId: extra.body.id, scopeType: 'organization' });
     const r = await hospitalAdmin.post('/api/v1/users/invitations').send({
       email: uniqueEmail('o'),
       name: 'Wannabe Owner',
@@ -248,13 +257,13 @@ describe('user management and escalation prevention (AC-03, AC-06)', () => {
 
   it('enforces doctor limits when an invitation is accepted (AR-08)', async () => {
     const other = await registerTenant(t);
-    await setLimit('doctors', 0);
+    await setLimit(other.id, 'doctors', 0);
     try {
       await expect(
         addUser(t, other.id, [{ roleKey: 'doctor', scopeType: 'organization' }], { isPrescriber: true }),
       ).rejects.toThrow(/limit-exceeded/);
     } finally {
-      await setLimit('doctors', null);
+      await setLimit(other.id, 'doctors', null);
     }
   });
 

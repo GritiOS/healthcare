@@ -6,7 +6,7 @@ import {
   ifMatch,
   joinTenant,
   registerTenant,
-  setLimit,
+  setDefaultLimit,
   tenantInput,
   TestApp,
   withAdmin,
@@ -53,13 +53,13 @@ describe('AC-01 tenant management (platform API)', () => {
 
   it('rolls back the registry entry if provisioning fails part-way (BR-01)', async () => {
     const input = tenantInput();
-    await setLimit('branches', 0); // the default branch insert will now fail after tenant + organization + hospital
+    await setDefaultLimit('branches', 0); // no subscription exists yet during provisioning, so defaults apply
     try {
       const res = await t.platform().post('/api/v1/platform/tenants').send(input);
       expect(res.status).toBe(409);
       expect(res.body.type).toBe('/problems/limit-exceeded');
     } finally {
-      await setLimit('branches', null);
+      await setDefaultLimit('branches', null);
     }
     const rows = await withAdmin((c) =>
       c.query('SELECT count(*)::int AS n FROM platform.tenants WHERE slug = $1', [input.slug]),

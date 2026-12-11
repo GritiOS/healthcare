@@ -47,6 +47,11 @@ test.describe.serial('Phase 04: sign-in, workplaces and scoped access', () => {
     await dialog.getByRole('button', { name: 'Register' }).click();
     await expect(page.getByRole('heading', { name: orgName })).toBeVisible();
     await expect(page.getByText('active', { exact: true })).toBeVisible();
+    // The trial plan allows one hospital; this organization negotiated more (Phase 05 override).
+    await page.getByLabel('Entitlement').selectOption({ label: 'Hospitals' });
+    await page.getByLabel('Reason', { exact: true }).fill('Multi-hospital pilot');
+    await page.getByRole('button', { name: 'Add override' }).click();
+    await expect(page.getByText('Override added.')).toBeVisible();
     await capture(page, '1-admin-tenant-detail');
   });
 

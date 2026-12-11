@@ -14,12 +14,15 @@ export function AppShell({
   nav,
   renderLink,
   onSwitchWorkplace,
+  banner,
   children,
 }: {
   product: string;
   nav: NavItem[];
   renderLink: (item: NavItem) => ReactNode;
   onSwitchWorkplace?: () => void;
+  /** Shown above the page content on every screen (e.g. subscription warnings). */
+  banner?: ReactNode;
   children: ReactNode;
 }) {
   const { me, logout, workplaces } = useAuth();
@@ -66,6 +69,7 @@ export function AppShell({
           </Button>
         </header>
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+          {banner && <div className="mb-6">{banner}</div>}
           {children}
         </main>
       </div>
