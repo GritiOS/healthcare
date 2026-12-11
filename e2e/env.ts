@@ -18,6 +18,7 @@ export const API_ENV: Record<string, string> = {
   COOKIE_SECURE: 'false',
   AUTH_IP_LIMIT_FACTOR: '1000',
   LOG_LEVEL: 'warn',
+  STORAGE_DIR: '/tmp/hms-e2e-files',
 };
 
 export const MAILPIT = 'http://localhost:8025';

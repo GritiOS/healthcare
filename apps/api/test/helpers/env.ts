@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { inject } from 'vitest';
 import { Env, loadEnv } from '../../src/platform/config';
 
@@ -20,6 +22,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     WEB_APP_URL: WEB_ORIGIN,
     ADMIN_APP_URL: 'http://localhost:5174',
     AUTH_IP_LIMIT_FACTOR: '10000',
+    STORAGE_DIR: join(tmpdir(), 'hms-test-files'),
     ...overrides,
   });
 }

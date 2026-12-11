@@ -23,7 +23,7 @@ the product owner. Status values: **Accepted**, **Superseded by ADR-NNNN**.
 | 0014 | Clinical and financial records are immutable once finalized | Accepted |
 | 0015 | Shared services own cross-cutting capabilities (encounter, orders, charges, stock, scheduling, notifications, documents) | Accepted |
 | 0016 | Transaction-mode connection pooling with transaction-local tenant context | Accepted (Phase 03) |
-| 0017 | Free-tier hosting: single always-free VM in India + static web hosting | **Proposed** (Phase 04) |
+| 0017 | Free-tier hosting: single always-free VM in India + static web hosting | Accepted 2026-12-11 |
 | 0018 | Web authentication: in-memory access token, HttpOnly refresh cookie, CSRF header | Accepted (Phase 04) |
 
 ---
@@ -171,7 +171,7 @@ after the same spike passes on AWS without connection pinning.
 
 **Consequences.** All data access goes through `DatabaseService.tenantTransaction` / `platformTransaction`.
 
-## ADR-0017 Free-tier hosting (PROPOSED)
+## ADR-0017 Free-tier hosting (ACCEPTED 2026-12-11)
 
 **Context.** Product owner instruction (2026-12-11): do not use AWS; use free tiers. Requirements that still apply:
 production data stays in India (A-02), the worker must run continuously (outbox, audit sealing), Redis is used by
@@ -185,7 +185,7 @@ BullMQ (many commands), and real patient data needs backups and disaster recover
 | B. Managed free services | Supabase free Postgres (Mumbai), Upstash free Redis, a free container host (Render/Koyeb), Cloudflare Pages | Partly (container hosts lack India regions) | Free containers sleep and give no background worker; BullMQ can exceed the free Redis command quota; databases pause when idle |
 | C. Google Cloud Run free tier + managed DB | Cloud Run (asia-south1) + external free Postgres | Partly | Scale-to-zero breaks the always-on worker; still needs a free database elsewhere |
 
-**Decision (proposed).** Option A for development, staging, demonstrations and pilots with **synthetic data**.
+**Decision** (approved by the product owner 2026-12-11). Option A for development, staging, demonstrations and pilots with **synthetic data**.
 Frontends as static sites (Cloudflare Pages or similar). The container image and code stay cloud-neutral, so moving
 to paid hosting later needs no code change.
 

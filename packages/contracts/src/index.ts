@@ -15,3 +15,4 @@ export * from './platform-users';
 export * from './messages';
 export * from './subscriptions';
 export * from './master-data';
+export * from './patients';

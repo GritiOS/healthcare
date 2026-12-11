@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessModule, AccessResolver } from './modules/access';
 import { MastersModule } from './modules/masters';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
+import { PatientsModule } from './modules/patients';
 import { SubscriptionsModule } from './modules/subscriptions';
 import { TenantsModule } from './modules/tenants';
 import { AuditController, PlatformAuditController } from './platform/audit';
@@ -20,6 +21,7 @@ import { loggingModule } from './platform/logging';
 import { RedisModule } from './platform/redis';
 import { ScopesModule } from './platform/scopes';
 import { SettingsModule } from './platform/settings';
+import { StorageModule } from './platform/storage';
 import { RealmGuard } from './platform/tenancy';
 
 /**
@@ -38,12 +40,14 @@ export class AppModule implements NestModule {
         RedisModule,
         ScopesModule.register({ imports: [OrganizationModule], resolver: OrganizationScopeResolver }),
         PlatformCoreModule,
+        StorageModule,
         OrganizationModule,
         AccessModule,
         SubscriptionsModule,
         TenantsModule,
         SettingsModule,
         MastersModule,
+        PatientsModule,
       ],
       controllers: [HealthController, AuditController, PlatformAuditController],
       providers: [

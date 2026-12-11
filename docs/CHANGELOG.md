@@ -2,7 +2,7 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-11 – Phase 06: Master Data Management (in review)
+## 2026-12-11 – Phase 06: Master Data Management (approved)
 
 ### Added
 - Migration `0004_master_data`: platform code systems, versions and codes (no codes shipped); specialties, service

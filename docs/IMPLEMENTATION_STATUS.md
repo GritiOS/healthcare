@@ -14,7 +14,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 03 | SaaS foundation | Done | Approved 2026-12-11 |
 | 04 | Authentication & RBAC | Done | Approved 2026-12-11 |
 | 05 | Subscription management | Done | Approved 2026-12-11 |
-| 06 | Master data management | In review | Pending — see phases/PHASE_06_REVIEW.md |
+| 06 | Master data management | Done | Approved 2026-12-11 |
 | 07 | Patient management | Not started | — |
 | 08 | Appointment management | Not started | — |
 | 09 | OPD & consultation | Not started | — |
@@ -43,5 +43,5 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | C User & Access Management – authentication, MFA, sessions, users, roles, scoped access | Done (Phase 04) | SSO: Phase 16; patient login: Phase 07/08 |
 | AA Master data – specialties, services, tariffs, tax codes, patient categories, visit types, medicines, diagnosis terms, doctors, availability, clinical templates, terminology, imports | Done (Phase 06) | No clinical or terminology data shipped (D-08, MD-11) |
 | Staff web app and admin console | Done (Phases 04–06) | Screens for Phases 03–06 features, self-service sign-up |
-| Hosting | Proposed (ADR-0017) | Free-tier single-VM deployment verified locally; D-18 accepted 2026-12-11: no real patient data on free tiers; production hosting plan still to choose |
+| Hosting | Accepted (ADR-0017, 2026-12-11) | Free-tier single-VM deployment verified locally; D-18 accepted 2026-12-11: no real patient data on free tiers; production hosting plan still to choose |
 | All other modules | Not started | See roadmap |

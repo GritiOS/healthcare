@@ -18,6 +18,8 @@ FROM node:24-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out ./
+# Document storage directory (STORAGE_DRIVER=local); a named volume mounted here keeps this ownership.
+RUN mkdir -p /data/files && chown node:node /data/files && chmod 700 /data/files
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/health/live || exit 1

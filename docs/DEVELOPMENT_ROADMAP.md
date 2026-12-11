@@ -33,7 +33,7 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 03 | SaaS foundation | Implementation | Done (approved 2026-12-11) |
 | 04 | Authentication & RBAC | Implementation | Done (approved 2026-12-11) |
 | 05 | Subscription management | Implementation | Done (approved 2026-12-11) |
-| 06 | Master data management | Implementation | In review |
+| 06 | Master data management | Implementation | Done (approved 2026-12-11) |
 | 07 | Patient management | Implementation | Not started |
 | 08 | Appointment management | Implementation | Not started |
 | 09 | OPD & consultation | Implementation | Not started |

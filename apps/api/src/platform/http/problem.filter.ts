@@ -49,6 +49,11 @@ export class ProblemFilter implements ExceptionFilter {
     if (exception instanceof AppError) return exception;
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
+      // Multer's upload size limit (FileInterceptor) is a field error for the user, not a transport error.
+      if (status === 413 && exception.message === 'File too large')
+        return new AppError('validation-failed', 'One or more fields are invalid.', [
+          { field: 'file', code: 'too_large', message: 'The file is too large.' },
+        ]);
       const type = HTTP_TO_TYPE[status] ?? (status >= 500 ? 'internal-error' : 'bad-request');
       const detail = status === 404 ? 'Not found.' : status < 500 ? exception.message : undefined;
       return new AppError(type, detail);

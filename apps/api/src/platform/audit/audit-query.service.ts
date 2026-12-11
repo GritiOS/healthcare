@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AuditEvent, AuditQuery } from '@hms/contracts';
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, SQL } from 'drizzle-orm';
 import { AccessService } from '../authorization/access.service';
 import type { Db } from '../database/database.service';
 import { Errors } from '../http/app-error';
@@ -58,6 +58,28 @@ export class AuditQueryService {
         ? isNull(auditEvents.tenantId)
         : undefined;
     return this.query(db, q, scope);
+  }
+
+  /**
+   * History of specific resources for a module that has already checked its own view permission (for example the
+   * patient timeline). Runs in the tenant transaction, so only the tenant's events are visible.
+   */
+  async forResources(
+    db: Db,
+    resourceType: string,
+    resourceIds: string[],
+    q: { cursor?: string; limit: number },
+    excludeActions: string[] = [],
+  ) {
+    return this.query(
+      db,
+      q as AuditQuery,
+      and(
+        eq(auditEvents.resourceType, resourceType),
+        inArray(auditEvents.resourceId, resourceIds),
+        excludeActions.length ? notInArray(auditEvents.action, excludeActions) : undefined,
+      ),
+    );
   }
 
   private async query(db: Db, q: AuditQuery, scope?: SQL) {

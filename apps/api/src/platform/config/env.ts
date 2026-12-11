@@ -41,6 +41,15 @@ export const envSchema = z
     MAIL_FROM: z.string().default('Hospital Platform <no-reply@localhost>'),
     /** Multiplier for per-IP limits on authentication endpoints (1 in production; raised for automated tests). */
     AUTH_IP_LIMIT_FACTOR: z.coerce.number().int().min(1).max(100000).default(1),
+    /** Patient documents (ADR-0017, P7-1): encrypted files on the VM disk, or an S3-compatible bucket (e.g. R2). */
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_DIR: z.string().default('./data/files'),
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_BUCKET: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_FORCE_PATH_STYLE: bool.default(false),
   })
   .superRefine((env, ctx) => {
     const local = (LOCAL_ENVS as readonly string[]).includes(env.APP_ENV);
@@ -60,6 +69,11 @@ export const envSchema = z
         path: ['COOKIE_SECURE'],
         message: 'Cookies must be Secure outside local/test/dev.',
       });
+    }
+    if (env.STORAGE_DRIVER === 's3') {
+      for (const key of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const)
+        if (!env[key])
+          ctx.addIssue({ code: 'custom', path: [key], message: 'Required when STORAGE_DRIVER=s3.' });
     }
     if (env.COOKIE_SAMESITE === 'none' && !env.COOKIE_SECURE) {
       ctx.addIssue({
