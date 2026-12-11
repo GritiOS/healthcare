@@ -29,7 +29,7 @@ history at a glance. Follow-up reminders.
 - Consultation fee is often collected after consultation; sometimes no bill is issued. Receipt generation is a
   policy, not a mandatory step.
 - Doctor practising at several clinics: either one tenant with multiple branches (doctor-owned) or memberships
-  in several tenants (clinic-owned). See **OPEN D-03** (global user identity).
+  in several tenants (clinic-owned). Decided: one global login with a membership per tenant (ADR-0008).
 - Mobile-first consultation screen is essential.
 
 ---
@@ -111,7 +111,7 @@ states. Thousands of users. In-house IT team. Existing systems (PACS, ERP, HRMS)
 **Operational differences**
 
 - Central masters (tariffs, drugs, templates) with hospital- or branch-level overrides.
-- Patient identity shared across all hospitals in the group (**OPEN D-02**).
+- Patient identity and history shared across all hospitals in the group, restrictable per hospital (ADR-0012).
 - Group-level users (CXO, central purchase, central quality) see across hospitals; local users see their own.
 - Procurement centrally negotiated, stock held per hospital store, inter-unit transfers.
 - Contractual requirements: SSO, security assessments, audit access, data residency, dedicated infrastructure,

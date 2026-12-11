@@ -100,7 +100,7 @@ Enterprise is quote-based: a custom plan version or overrides.
 | Branches | 1 | 2 | 3 | Contract |
 | Hospitals | 1 | 1 | 1 | Contract |
 | Beds | 0 | 10 (with IPD add-on) | 200 | Contract |
-| Monthly patients (definition **OPEN D-12**) | 1,500 | 8,000 | 40,000 | Contract |
+| Monthly patient visits (encounters; emergency visits exempt) | 1,500 | 8,000 | 40,000 | Contract |
 | Storage | 10 GB | 100 GB | 1 TB | Contract |
 | API calls / month | — | — | 100k (with add-on) | Contract |
 | SMS / month | 500 | 3,000 | 15,000 | Contract |
@@ -115,7 +115,7 @@ Enterprise is quote-based: a custom plan version or overrides.
 | Metric | Enforcement | Behaviour at limit |
 |---|---|---|
 | Doctors, staff users, branches, beds | **Hard** | Cannot activate one more; existing ones unaffected |
-| Monthly patients | **Soft** | Warn at 80% and 100%; allow continued registration up to a configured buffer; then block *new non-emergency* registrations only |
+| Monthly patient visits | **Soft** | Warn at 80% and 100%; allow continued visits up to a configured buffer; then block *new non-emergency* visits only |
 | Storage | Soft → hard | Warn; then block new uploads (never generated clinical PDFs) |
 | SMS/WhatsApp/email | Hard per pack | Stop non-critical messages; OTP and critical messages use reserve; prompt top-up |
 | API calls | Rate limit + monthly quota | HTTP 429 with headers |
@@ -217,7 +217,7 @@ storage packs can be one-time (consumable) or recurring.
 |---|---|
 | Doctors / staff | Count of active users with prescriber flag / other active users, evaluated on activation |
 | Branches, beds | Count of active records, evaluated on activation |
-| Monthly patients | Counter incremented by an event (definition **OPEN D-12**: new registrations vs unique patients with an encounter) |
+| Monthly patient visits | Counter incremented when a non-emergency encounter is created (decided in Phase 02, D-12) |
 | Storage | Sum of object sizes per tenant, updated on upload/delete, reconciled nightly |
 | Messages | Counter per channel incremented on provider acceptance |
 | API calls | Gateway counter per API client |
@@ -259,4 +259,4 @@ Rules:
 ## 9. Decisions needed
 
 See [PHASE_01_VALIDATION.md](PHASE_01_VALIDATION.md): D-10 (data after cancellation), D-11 (pricing and
-limits), D-12 (definition of monthly patients), D-13 (trial plan and duration).
+limits), D-13 (trial plan and duration).

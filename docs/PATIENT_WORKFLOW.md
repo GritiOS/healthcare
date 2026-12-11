@@ -291,7 +291,7 @@ disposition according to policy.
 | Medico-legal case | MLC flag; restricted access and amendment; police intimation details recorded; extended retention |
 | Readmission | New inpatient encounter linked to previous; readmission interval report |
 | Subscription lapsed | Clinical read access and ER never blocked; new non-emergency registrations may be restricted (see SUBSCRIPTION_MATRIX.md) |
-| Network outage at clinic | **OPEN D-04** (offline capability) |
+| Network outage at clinic | No offline mode (ADR-0013); drafts auto-saved, requests retried idempotently on reconnect, connection status shown |
 
 ## 8. Responsibility summary
 

@@ -73,7 +73,7 @@ belong to a **branch** (and therefore a hospital and organization).
 
 | Concern | Approach |
 |---|---|
-| Patient identity | One patient per organization across all hospitals (UHID organization-wide). Visibility across hospitals governed by **OPEN D-02** (shared vs per-hospital with explicit sharing). |
+| Patient identity | One patient per organization across all hospitals (UHID organization-wide). History is shared across the organization's hospitals by default and can be restricted per hospital (ADR-0012). |
 | Masters | Defined at organization level; overridable at hospital/branch (for example tariffs per branch, formulary per hospital). Resolution order: branch → hospital → organization → platform. |
 | Numbering | Formats per branch per document type (for example `BLR1/OP/2026-27/000123`). |
 | Stock | Stores per branch; central store at organization or hospital; inter-store transfers are ledger transactions. |

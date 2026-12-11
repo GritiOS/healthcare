@@ -1,0 +1,143 @@
+# API Documentation
+
+Status: **Standards DECIDED in Phase 02** · Endpoint reference: generated from code from Phase 03 onwards
+Last updated: 2026-12-11
+
+## 1. Scope
+
+This document defines the conventions every API endpoint must follow. The endpoint reference is the OpenAPI 3.1
+specification generated from the code (`/api/docs` in non-production environments; committed as
+`docs/openapi/openapi.json` on every change). A module's phase document lists its endpoints in a summary table,
+linking to the generated reference.
+
+## 2. API families
+
+| API | Base path | Consumers | Authentication |
+|---|---|---|---|
+| Application API | `/api/v1` | Staff web app, admin console, booking page | Bearer access token (user) |
+| Platform API | `/api/v1/platform` | Super Admin console | Bearer access token (platform realm) + MFA |
+| Patient API | `/api/v1/patient` | Booking page / portal | Bearer access token (patient realm) |
+| Public integration API | `/api/ext/v1` | Enterprise integrations (Phase 16) | OAuth 2.0 client credentials |
+| FHIR API | `/fhir/r4` | ABDM, external health apps (Phase 16) | OAuth 2.0 / ABDM gateway auth |
+| Webhooks inbound | `/hooks/{provider}` | Payment gateways, messaging, ABDM callbacks | Provider signature verification |
+| Device connector | `/api/connector/v1` | On-premise connector (Phase 12/16) | Connector credential |
+
+## 3. Tenant, branch and user context
+
+- The **tenant** is taken only from the access token (`tid` claim). It is never accepted from a URL, body or
+  header for tenant-realm APIs.
+- The **active branch** is sent in the `X-Branch-Id` header for branch-scoped operations; the server verifies the
+  user has a role assignment covering that branch. Endpoints that are organization-wide ignore it.
+- Platform APIs act on a tenant named in the path (`/platform/tenants/{tenantId}`) and are separately authorized
+  and audited.
+
+## 4. Resource design
+
+| Rule | Example |
+|---|---|
+| Plural nouns, kebab-case | `/api/v1/patients`, `/api/v1/appointment-types` |
+| Nested only for strong ownership, max one level | `/api/v1/patients/{patientId}/allergies` |
+| IDs are UUIDs; business numbers are fields | `{"id": "0193…", "uhid": "HSP-000123"}` |
+| State transitions are **action endpoints**, not status patches | `POST /api/v1/encounters/{id}/check-in`, `POST /api/v1/clinical-documents/{id}/finalize` |
+| Amendments are explicit | `POST /api/v1/clinical-documents/{id}/amendments` with `reason` |
+| Cancellations are explicit with reason | `POST /api/v1/invoices/{id}/cancel` |
+| Search with filters | `GET /api/v1/patients?query=ravi&mobile=98…` |
+| Long-running work returns a job | `202 Accepted` + `Location: /api/v1/jobs/{jobId}` |
+
+HTTP methods: `GET` read, `POST` create or action, `PATCH` partial update of editable (draft) resources,
+`PUT` only for full replacement of settings documents, `DELETE` only where the delete policy allows
+(ROLE_PERMISSION_MATRIX.md §9).
+
+## 5. Data formats
+
+| Item | Convention |
+|---|---|
+| JSON field names | camelCase |
+| Enum values | lower_snake_case strings (`in_progress`) |
+| Timestamps | ISO 8601 UTC with `Z` (`2026-12-11T09:30:00Z`); clinical times carry both `effectiveAt` and `recordedAt` |
+| Dates without time | `YYYY-MM-DD` (date of birth, holidays) |
+| Money | `{ "amountMinor": 50000, "currency": "INR" }` — never floating point |
+| Coded values | `{ "system": "icd-10", "version": "2019", "code": "J06.9", "display": "…" }` |
+| Nulls | Omit unknown optional fields or send `null`; never empty string for "unknown" |
+| Localized text | API returns codes and keys; display text localized by the client except stored clinical text |
+
+## 6. Responses
+
+- Single resource: the resource object (no envelope).
+- Collections: `{ "data": [...], "page": { "nextCursor": "…", "limit": 50 } }`.
+- Pagination: cursor-based (`?cursor=…&limit=50`, max 200). Offset pagination only for admin reports.
+- Sorting: `?sort=createdAt` / `?sort=-createdAt`. Allowed fields documented per endpoint.
+- Every response carries `X-Request-Id`; editable resources return `ETag` (version).
+
+## 7. Errors (RFC 9457 problem details)
+
+```json
+{
+  "type": "https://docs.<platform-domain>/problems/validation-failed",
+  "title": "Validation failed",
+  "status": 422,
+  "detail": "One or more fields are invalid.",
+  "instance": "/api/v1/patients",
+  "requestId": "01J…",
+  "errors": [{ "field": "mobile", "code": "invalid_format", "message": "Mobile number must have 10 digits." }]
+}
+```
+
+| Status | Problem type | When |
+|---|---|---|
+| 400 | `bad-request` | Malformed request |
+| 401 | `unauthenticated` | Missing/expired token |
+| 403 | `permission-denied` | Role/scope/record policy denies |
+| 403 | `entitlement-required` | Tenant plan lacks the module/feature (includes `module` / `feature`) |
+| 403 | `subscription-restricted` | Subscription state blocks new work |
+| 404 | `not-found` | Not found **or** not visible to the caller (never reveal existence across tenants/scopes) |
+| 409 | `conflict` / `invalid-state-transition` | Duplicate, business rule or illegal transition |
+| 409 | `limit-exceeded` | Usage limit reached (includes `metric`, `limit`, `current`) |
+| 412 | `version-mismatch` | `If-Match` does not match current version |
+| 422 | `validation-failed` | Field validation |
+| 428 | `precondition-required` | Missing `If-Match` or `Idempotency-Key` where required |
+| 429 | `rate-limited` | Rate limit; `Retry-After` header |
+| 500 | `internal-error` | Unexpected; no internal details exposed |
+
+Error messages never contain PHI beyond what the caller submitted.
+
+## 8. Concurrency and idempotency
+
+- Updates and actions on editable resources require `If-Match: "<version>"`; mismatch → 412.
+- All `POST` creates and payment/financial actions accept `Idempotency-Key` (UUID); required for payments,
+  invoice finalization, dispensing and any call from the booking page. Keys retained 24 hours per tenant.
+- Inbound webhooks de-duplicated by provider event ID.
+
+## 9. Security conventions
+
+- TLS only; HSTS. Bearer tokens in `Authorization` header. Refresh token in an `HttpOnly; Secure; SameSite=Strict`
+  cookie scoped to the refresh path, with CSRF protection on that endpoint.
+- Every endpoint declares its required permission and (where relevant) feature entitlement in code; the generated
+  OpenAPI shows them as `x-permission` and `x-entitlement` extensions.
+- Object-level authorization on every record access.
+- Rate limits per user, tenant and client; response headers `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`.
+- No PHI in URLs or query strings except opaque IDs and search terms sent over POST search endpoints when the
+  term is an identifier (`POST /api/v1/patients/search`).
+- Sensitive actions (amend, cancel, refund, break-glass, export) require a `reason` field and are audited.
+
+## 10. Versioning and deprecation
+
+- Major version in the path (`/v1`). Additive changes (new fields, endpoints, enum values documented as
+  extensible) do not change the version.
+- Breaking changes require a new version; old version supported at least 6 months for external APIs, with
+  `Deprecation` and `Sunset` headers.
+- Internal frontends are deployed with the API and may move in lock-step, but must not rely on undocumented fields.
+
+## 11. Documentation requirements per endpoint
+
+Summary, description, request/response schemas with examples (synthetic data only), required permission,
+entitlement, idempotency requirement, possible problem types, audit behaviour.
+
+## 12. Endpoint reference
+
+Generated per phase. No endpoints exist yet.
+
+| Phase | Area | Reference |
+|---|---|---|
+| 03 | Tenants, organizations, hospitals, branches, settings | Pending |
+| 04 | Auth, users, roles, permissions, sessions, audit | Pending |

@@ -1,6 +1,8 @@
 # Phase 01 Validation
 
-Phase 01 · Status: **AWAITING APPROVAL** · Last updated: 2026-12-11
+Phase 01 · Status: **ACCEPTED 2026-12-11** · Last updated: 2026-12-11
+
+> Decisions taken after Phase 01 (D-02, D-03, D-04, D-12, cloud) and the current status of every open decision are tracked in [PHASE_02_VALIDATION.md](PHASE_02_VALIDATION.md) §5. The roadmap was replaced by the product owner's 16-phase roadmap.
 
 ## 1. Validation checks
 

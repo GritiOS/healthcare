@@ -170,7 +170,7 @@ Platform roles are never members of a tenant. Support access creates a temporary
 | Patient-restricted records | Patient may request restriction of specific records (subject to legal review). |
 | Draft ownership | Only the author edits a draft; others see drafts only if policy allows. |
 | Finalized records | No edit; amendment only, by author or approved user. |
-| Branch boundary | Users see patients' encounters at their branch; cross-branch history follows **OPEN D-02**. |
+| Branch boundary | Operational work (check-in, billing, dispensing) is limited to the user's branches. Clinical users can view the patient's organization-wide history unless the organization restricts it per hospital (ADR-0012). |
 | Portal release | Patients see only record types the tenant releases (for example prescriptions and verified reports). |
 | Platform staff | No access to PHI except through approved, time-bound, audited support grants. |
 

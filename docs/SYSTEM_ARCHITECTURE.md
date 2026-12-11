@@ -1,6 +1,6 @@
 # System Architecture
 
-Phase 01 · Status: **PROPOSED** (stack to be confirmed at Phase 02 kick-off) · Last updated: 2026-12-11
+Phase 01 · Status: **Finalized in Phase 02** — binding decisions are recorded in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md); where this document and an ADR differ, the ADR wins · Last updated: 2026-12-11
 
 ## 1. Architecture drivers
 
@@ -165,7 +165,7 @@ SMS (DLT-compliant Indian provider), WhatsApp (Meta Cloud API or BSP), push (Fir
 
 Compute: containers on **AWS ECS Fargate** at launch (less ops than Kubernetes); move to EKS only if needed.
 Database: Amazon RDS / Aurora PostgreSQL Multi-AZ. Cache/queue: ElastiCache Redis. CDN + WAF: CloudFront + AWS
-WAF. Secrets: Secrets Manager + KMS. Infrastructure as code: **Terraform**. (**ASSUMPTION A-03**: AWS acceptable.)
+WAF. Secrets: Secrets Manager + KMS. Infrastructure as code: **Terraform**. (AWS confirmed by product owner, ADR-0010.)
 
 ### 3.11 Monitoring and observability
 
@@ -290,7 +290,7 @@ Environments: `dev` (shared, synthetic data), `staging` (production-like, synthe
 | Validation | Zod schemas shared between frontend and backend; domain rules in backend only |
 | Printing | Server-generated PDFs (immutable copy stored) + browser print for thermal tokens/labels; label/barcode printers through browser or on-prem connector |
 | Localization | i18n framework from day one (English); content and print templates per language later (**OPEN D-09**) |
-| Offline | Not offline-first in initial releases; resilient UI with retry and draft autosave (**OPEN D-04**) |
+| Offline | No offline mode in initial releases; resilient UI with retry and draft autosave (ADR-0013) |
 | Feature flags | Separate from entitlements; used for rollout and kill switches only |
 | Clinical content | Product ships empty/neutral templates; no embedded clinical protocols |
 

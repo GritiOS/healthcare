@@ -110,7 +110,7 @@ Phase 01 · Status: **PROPOSED** · Last updated: 2026-12-11
 | Functions | Quick registration (name, sex, age/DOB, mobile) and full registration; UHID generation; duplicate detection and merge (with audit and unmerge); family linking (guardian, dependants); photo and ID documents; ABHA creation/linking; patient category (general, staff, corporate, scheme); alerts (allergy, infection control, VIP, MLC); communication preferences and consents; patient search by name, mobile, UHID, ABHA |
 | Screens | Patient search; Quick register; Full registration; Patient profile (summary banner used everywhere); Merge duplicates; Patient documents |
 | Dependencies | Hard: B, C, platform core. Soft: AE (ABHA), AB (consent, documents) |
-| Business rules | Patient identity is organization-wide (**OPEN D-02** for cross-hospital sharing in Enterprise). Mobile number is not unique (families share phones). Merging never deletes the losing record; it is marked merged and redirects. Unknown/unidentified emergency patients can be registered with a temporary identity and updated later. Aadhaar number is not stored (see SECURITY_COMPLIANCE.md §8). |
+| Business rules | Patient identity is organization-wide; history shared across the organization's hospitals by default, restrictable per hospital (ADR-0012). Mobile number is not unique (families share phones). Merging never deletes the losing record; it is marked merged and redirects. Unknown/unidentified emergency patients can be registered with a temporary identity and updated later. Aadhaar number is not stored (see SECURITY_COMPLIANCE.md §8). |
 | Subscription | All plans; monthly patient limits per plan |
 | Integrations | ABDM (ABHA, Scan & Share), SMS/WhatsApp for OTP verification |
 
@@ -344,7 +344,7 @@ Phase 01 · Status: **PROPOSED** · Last updated: 2026-12-11
 | Functions | OTP login; book/reschedule/cancel appointments; pay bills; view prescriptions, reports, invoices; download documents; family profiles; consents and communication preferences; join tele-consultation; access log of own record (later) |
 | Screens | Mobile web: Home, Appointments, Records, Bills, Family, Profile |
 | Dependencies | Hard: D, E, platform identity (patient realm). Soft: N, H, W, AE |
-| Business rules | A patient sees only records the tenant has released to the portal (configurable per record type). Patient identity is per tenant (**OPEN D-03**). |
+| Business rules | A patient sees only records the tenant has released to the portal (configurable per record type). Patient identity is per tenant (ADR-0008). |
 | Subscription | S/P/H ○, E ✓ |
 | Integrations | Payment gateway, SMS/WhatsApp OTP, ABDM PHR apps |
 

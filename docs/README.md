@@ -28,17 +28,31 @@ If code and documentation disagree, the disagreement is a defect: fix one of the
 | 9 | [MODULE_DEPENDENCIES.md](MODULE_DEPENDENCIES.md) | Dependency map, shared services, duplication guards |
 | 10 | [INTEGRATION_ARCHITECTURE.md](INTEGRATION_ARCHITECTURE.md) | External integrations: core vs optional, patterns |
 | 11 | [SECURITY_COMPLIANCE.md](SECURITY_COMPLIANCE.md) | Security architecture, Indian regulatory landscape, validation needs |
-| 12 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Sequential phases, releases, exit criteria |
+| 12 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Replaced in Phase 02 by the product owner's 16-phase roadmap |
 | — | [PHASE_01_VALIDATION.md](PHASE_01_VALIDATION.md) | Final validation, assumptions, open decisions, risks, Phase 02 readiness |
+
+## Phase 02 deliverables (Architecture Validation)
+
+| Document | Purpose |
+|---|---|
+| [PHASE_02_VALIDATION.md](PHASE_02_VALIDATION.md) | Validation results, finalized blueprint, spikes, decision status, Phase 03 readiness |
+| [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) | Binding architecture decision records (ADR-0001…0015) |
+| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | API standards; endpoint reference added per phase |
+| [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Schemas, conventions, RLS and immutability templates, foundation tables |
+| [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md) | Folder structure, coding, testing, git, review, Claude↔Cursor handoff |
+| [DEPLOYMENT_STRATEGY.md](DEPLOYMENT_STRATEGY.md) | Environments, AWS topology, CI/CD, migrations, release, monitoring |
+| [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Product owner's 16-phase roadmap with Phase 02 adjustments |
+
+Repository-root rules for AI assistants: [`AGENTS.md`](../AGENTS.md) and [`CLAUDE.md`](../CLAUDE.md).
 
 ## Living documents
 
-| Document | Created in | Notes |
-|---|---|---|
-| [CHANGELOG.md](CHANGELOG.md) | Phase 01 | Every documentation or code change that alters behaviour |
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Phase 01 | Module-by-module build status |
-| `DATABASE_DESIGN.md` | Phase 02 | Table-level design. Extends, never contradicts, `DATABASE_ARCHITECTURE.md` |
-| `API_DOCUMENTATION.md` | Phase 02 | API conventions plus generated OpenAPI reference |
+| Document | Notes |
+|---|---|
+| [CHANGELOG.md](CHANGELOG.md) | Every documentation or code change that alters behaviour |
+| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Phase and module status, approvals |
+| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) / [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Extended in every implementation phase |
+| `phases/` | Per-phase implementation instructions and review reports (from Phase 03) |
 
 ## Rules for every change
 
