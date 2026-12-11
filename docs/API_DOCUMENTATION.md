@@ -253,3 +253,33 @@ and `subscriptionStatus`. `/auth/me` includes `subscriptionStatus`.
 Changed: department create/update accept `kind`, `specialtyId`, `description`; branch PATCH requires `reason` when the
 type changes (audited as `branch.type_changed`); settings gain `numbering.<documentType>`.
 
+### Phase 07
+
+Patient data is PHI: identifiers never appear in URLs (search is a `POST`), file downloads are sent with
+`Cache-Control: no-store`, and every record or document view is audited.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/patients` | `patient:create` at the branch | UHID from `numbering.patient`; minimal fields; age or birth date; unknown-patient registration; `409 possible_duplicate` with candidates unless `confirmNotDuplicate` (override audited) |
+| POST | `/api/v1/patients/search` | `patient:view` | UHID (a merged UHID returns the surviving record), mobile, identifier or name (trigram); visible hospitals only |
+| POST | `/api/v1/patients/duplicate-check` | `patient:view` | Candidates with score and reasons (identifier, mobile, similar name, birth year, sex) |
+| GET / PATCH | `/api/v1/patients/{id}` | `patient:view` / `patient:edit` | GET audited as `patient.viewed`; PATCH needs `If-Match`; completing an unknown patient is audited as `patient.identified`; UHID and registration branch never change |
+| POST | `/api/v1/patients/{id}/identifiers` · `/identifiers/{identifierId}/deactivate` | `patient:edit` | ABHA number/address, passport, PAN, voter ID, driving licence, other; **Aadhaar refused**; active value unique per organization |
+| POST / PATCH | `/api/v1/patients/{id}/contacts[/{contactId}]` · `/coverages[/{coverageId}]` | `patient:edit` | Emergency contacts, guardians; insurance or scheme details (claims: Phase 13) |
+| GET | `/api/v1/patients/{id}/summary` | `patient:view` | Allergy status (unknown / none known / has allergies), allergies, medications, histories |
+| PUT | `/api/v1/patients/{id}/summary/allergy-status` | `patient_summary:edit` | "No known allergies" refused while active allergies exist |
+| POST / PATCH | `/api/v1/patients/{id}/summary/{kind}[/{entryId}]` | `patient_summary:edit` | `kind`: `allergies`, `medications`, `history`; `If-Match` on PATCH |
+| POST | `/api/v1/patients/{id}/summary/{kind}/{entryId}/entered-in-error` | `patient_summary:edit` | Reason required; entry kept and shown struck through |
+| GET / POST | `/api/v1/patients/{id}/documents` | `patient:view` / `patient_document:create` | Multipart, 10 MB, PDF/JPEG/PNG/WebP checked by content; storage limit enforced (warning at 90 %); stored encrypted |
+| GET | `/api/v1/patients/{id}/documents/{documentId}/content` | `patient:view` | Audited as `patient.document_viewed`; `no-store` |
+| POST | `/api/v1/patients/{id}/documents/{documentId}/entered-in-error` | Uploader, or `patient:merge` at the document's branch | File kept |
+| GET / POST | `/api/v1/patients/{id}/consents` | `patient:view` / `patient:edit` | Records the patient's answer against the published notice version; declining never blocks care |
+| GET | `/api/v1/patients/{id}/merges` · `/timeline` | `patient:view` | Timeline from the audit log (view events excluded), merged records included |
+| POST | `/api/v1/patient-merges` | `patient:merge` covering both registration branches | Survivor, merged patient, reason; linked rows moved and recorded |
+| POST | `/api/v1/patient-merges/{id}/unmerge` | `patient:merge` | Moves the recorded rows back; refused if the survivor was later merged |
+| GET | `/api/v1/privacy-notices` · `/current` | `privacy_notice:edit` / `patient:view` | All versions; the published notice |
+| POST / PATCH / DELETE | `/api/v1/privacy-notices[/{id}]` | `privacy_notice:edit` (organization) | One draft at a time; edits and delete on drafts only |
+| POST | `/api/v1/privacy-notices/{id}/publish` | `privacy_notice:edit` | Retires the previous version; published text immutable |
+
+A file over 10 MB returns `422` with `errors[].field = file`, `code = too_large`.
+

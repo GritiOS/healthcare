@@ -42,37 +42,51 @@ export class ApiClient {
     return this.accessToken !== null;
   }
 
-  async request<T>(path: string, opts: RequestOptions = {}, retry = true): Promise<T> {
+  private async send(path: string, opts: RequestOptions, retry: boolean, accept: string): Promise<Response> {
     const url = new URL(path, this.baseUrl);
     for (const [k, v] of Object.entries(opts.query ?? {}))
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const headers: Record<string, string> = { Accept: accept };
+    const form = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+    if (opts.body !== undefined && !form) headers['Content-Type'] = 'application/json';
     if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
     if (opts.version !== undefined) headers['If-Match'] = `"${opts.version}"`;
     if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
     const res = await fetch(url, {
       method: opts.method ?? 'GET',
       headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      body: opts.body === undefined ? undefined : form ? (opts.body as FormData) : JSON.stringify(opts.body),
       credentials: 'include',
     });
     if (res.status === 401 && retry && this.accessToken && !path.startsWith('/api/v1/auth/refresh')) {
-      if (await this.refresh()) return this.request<T>(path, opts, false);
+      if (await this.refresh()) return this.send(path, opts, false, accept);
       this.onSessionEnded?.();
     }
-    if (res.status === 204) return undefined as T;
-    const text = await res.text();
-    const data = text ? (JSON.parse(text) as unknown) : undefined;
     if (!res.ok) {
-      const problem = (data as Problem & Record<string, unknown>) ?? {
+      const text = await res.text();
+      const problem = (text ? (JSON.parse(text) as Problem & Record<string, unknown>) : undefined) ?? {
         type: '/problems/internal-error',
         title: 'Request failed',
         status: res.status,
       };
       throw new ApiError(res.status, problem);
     }
-    return data as T;
+    return res;
+  }
+
+  async request<T>(path: string, opts: RequestOptions = {}, retry = true): Promise<T> {
+    const res = await this.send(path, opts, retry, 'application/json');
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    return (text ? (JSON.parse(text) as unknown) : undefined) as T;
+  }
+
+  /** Multipart upload (a FormData body; the browser sets the boundary). */
+  upload = <T>(path: string, form: FormData) => this.request<T>(path, { method: 'POST', body: form });
+
+  /** Binary download as a Blob (for example a document to show or save). */
+  async blob(path: string): Promise<Blob> {
+    return (await this.send(path, {}, true, '*/*')).blob();
   }
 
   get = <T>(path: string, query?: RequestOptions['query']) => this.request<T>(path, { query });

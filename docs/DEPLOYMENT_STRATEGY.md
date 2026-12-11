@@ -13,7 +13,7 @@ Status: **Hosting changed in Phase 04** — AWS (ADR-0010) superseded by the fre
 
 Real patient data never leaves production. Support reproduction uses synthetic data.
 
-## 2. Hosting topology (free-tier plan, ADR-0017 — proposed)
+## 2. Hosting topology (free-tier plan, ADR-0017 — accepted)
 
 | Component | Where | Notes |
 |---|---|---|
@@ -23,7 +23,8 @@ Real patient data never leaves production. Support reproduction uses synthetic d
 | Redis 7 | Same VM (container, append-only file, password) | BullMQ queues, rate limits, caches |
 | TLS | Caddy on the VM (automatic certificates) | Only the API domain is exposed |
 | Email | Free SMTP tier | `SMTP_URL`, `MAIL_FROM` |
-| Backups | `backup` service: nightly `pg_dump`, 14 days on the VM | Off-VM copy required before real data (§3a) |
+| Patient files | `files` volume at `/data/files` (`STORAGE_DRIVER=local`), encrypted with `DATA_ENCRYPTION_KEY` | Or `STORAGE_DRIVER=s3` with `S3_*` settings for any S3-compatible store |
+| Backups | `backup` service: nightly `pg_dump`, 14 days on the VM | Off-VM copy required before real data (§3a); the `files` volume is not in the dump and must be copied too |
 
 Verified locally on 2026-12-11: the stack boots, migrations and role provisioning run, the API answers over HTTPS
 through Caddy, the worker runs, and the first backup file is written.
@@ -49,7 +50,7 @@ Single-VM set-up (once per environment):
 
 ### 3a. Backups before real data (required)
 
-Copy `/backups` to object storage in the same Indian region daily (for example with `rclone`), encrypt the copies,
+Copy `/backups` and the `files` volume to object storage in the same Indian region daily (for example with `rclone`), encrypt the copies,
 and test a restore. Until then the environment may hold synthetic data only.
 
 

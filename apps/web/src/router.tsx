@@ -37,6 +37,9 @@ import { MasterDataPage, MasterListPage, MASTERS } from './pages/masters';
 import { TemplateDetailPage, TemplatesPage } from './pages/templates';
 import { HospitalDetailPage, HospitalsPage } from './pages/hospitals';
 import { OrganizationPage } from './pages/organization';
+import { PatientRecordPage } from './pages/patient-record';
+import { PatientsPage, RegisterPatientPage } from './pages/patients';
+import { PrivacyNoticePage } from './pages/privacy-notice';
 import { RoleDetailPage, RolesPage } from './pages/roles';
 import { SettingsPage } from './pages/settings';
 import { subscriptionNotice, SubscriptionPage } from './pages/subscription';
@@ -76,6 +79,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
   const { me } = useAuth();
   const nav: NavItem[] = [
     { label: 'Overview', to: '/', visible: true },
+    { label: 'Patients', to: '/patients', visible: access.has('patient:view') },
     { label: 'Organization', to: '/organization', visible: access.has('organization:view') },
     { label: 'Hospitals', to: '/hospitals', visible: access.has('hospital:view') },
     { label: 'Branches', to: '/branches', visible: access.has('branch:view') },
@@ -83,6 +87,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Master data', to: '/masters', visible: access.has('master:view') },
     { label: 'Doctors', to: '/doctors', visible: access.has('master:view') },
     { label: 'Clinical templates', to: '/clinical-templates', visible: access.has('master:view') },
+    { label: 'Privacy notice', to: '/privacy-notice', visible: access.has('privacy_notice:edit') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
     { label: 'Roles', to: '/roles', visible: access.has('role:view') },
@@ -210,6 +215,17 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: DashboardPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/patients', component: PatientsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/patients/new', component: RegisterPatientPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/patients/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <PatientRecordPage key={id} id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/privacy-notice', component: PrivacyNoticePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/organization', component: OrganizationPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/hospitals', component: HospitalsPage }),
   createRoute({

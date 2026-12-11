@@ -155,14 +155,12 @@ describe('AC-01 registration and demographics', () => {
       .send({ isActive: false });
     expect(off.body.contacts[0].isActive).toBe(false);
 
-    const cov = await api()
-      .post(`/api/v1/patients/${p.id}/coverages`)
-      .send({
-        payerName: 'Star Health',
-        policyNumber: 'P-1',
-        validFrom: '2026-04-01',
-        validTo: '2027-03-31',
-      });
+    const cov = await api().post(`/api/v1/patients/${p.id}/coverages`).send({
+      payerName: 'Star Health',
+      policyNumber: 'P-1',
+      validFrom: '2026-04-01',
+      validTo: '2027-03-31',
+    });
     expect(cov.status).toBe(201);
     const badDates = await api()
       .patch(`/api/v1/patients/${p.id}/coverages/${cov.body.coverages[0].id}`)
@@ -563,14 +561,12 @@ describe('AC-06 privacy notice and consent', () => {
     expect(edited.status).toBe(200);
 
     const p = await register();
-    const onDraft = await api()
-      .post(`/api/v1/patients/${p.id}/consents`)
-      .send({
-        privacyNoticeId: draft.body.id,
-        branchId: tenant.branchId,
-        decision: 'accepted',
-        method: 'verbal',
-      });
+    const onDraft = await api().post(`/api/v1/patients/${p.id}/consents`).send({
+      privacyNoticeId: draft.body.id,
+      branchId: tenant.branchId,
+      decision: 'accepted',
+      method: 'verbal',
+    });
     expect(onDraft.status).toBe(422);
 
     const v1 = await api()
@@ -583,25 +579,21 @@ describe('AC-06 privacy notice and consent', () => {
       .send({ title: 'Changed' });
     expect(frozen.status).toBe(409);
 
-    const accepted = await api()
-      .post(`/api/v1/patients/${p.id}/consents`)
-      .send({
-        privacyNoticeId: v1.body.id,
-        branchId: tenant.branchId,
-        decision: 'accepted',
-        method: 'signed_paper',
-      });
+    const accepted = await api().post(`/api/v1/patients/${p.id}/consents`).send({
+      privacyNoticeId: v1.body.id,
+      branchId: tenant.branchId,
+      decision: 'accepted',
+      method: 'signed_paper',
+    });
     expect(accepted.status).toBe(201);
     expect(accepted.body.current).toMatchObject({ decision: 'accepted', noticeNumber: 1 });
-    const guardian = await api()
-      .post(`/api/v1/patients/${p.id}/consents`)
-      .send({
-        privacyNoticeId: v1.body.id,
-        branchId: tenant.branchId,
-        decision: 'withdrawn',
-        method: 'verbal',
-        givenBy: 'guardian',
-      });
+    const guardian = await api().post(`/api/v1/patients/${p.id}/consents`).send({
+      privacyNoticeId: v1.body.id,
+      branchId: tenant.branchId,
+      decision: 'withdrawn',
+      method: 'verbal',
+      givenBy: 'guardian',
+    });
     expect(guardian.status).toBe(422);
 
     const d2 = await api()
@@ -619,14 +611,12 @@ describe('AC-06 privacy notice and consent', () => {
       [2, 'published'],
       [1, 'retired'],
     ]);
-    const declined = await api()
-      .post(`/api/v1/patients/${p.id}/consents`)
-      .send({
-        privacyNoticeId: v2.body.id,
-        branchId: tenant.branchId,
-        decision: 'declined',
-        method: 'verbal',
-      });
+    const declined = await api().post(`/api/v1/patients/${p.id}/consents`).send({
+      privacyNoticeId: v2.body.id,
+      branchId: tenant.branchId,
+      decision: 'declined',
+      method: 'verbal',
+    });
     expect(declined.body.current).toMatchObject({ decision: 'declined', noticeNumber: 2 });
     expect(declined.body.data).toHaveLength(2);
     // Declining never blocks care: the record stays fully usable.

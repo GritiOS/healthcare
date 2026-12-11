@@ -34,7 +34,7 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 04 | Authentication & RBAC | Implementation | Done (approved 2026-12-11) |
 | 05 | Subscription management | Implementation | Done (approved 2026-12-11) |
 | 06 | Master data management | Implementation | Done (approved 2026-12-11) |
-| 07 | Patient management | Implementation | Not started |
+| 07 | Patient management | Implementation | In review |
 | 08 | Appointment management | Implementation | Not started |
 | 09 | OPD & consultation | Implementation | Not started |
 | 10 | EMR & clinical assessment | Implementation | Not started |

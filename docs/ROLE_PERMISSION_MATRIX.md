@@ -228,3 +228,24 @@ Platform roles are never members of a tenant. Support access creates a temporary
   Department Head, for templates of their department).
 - Doctor profiles use the existing `user:edit`, at organization scope or over every department of the doctor.
 - New platform key: `platform.terminology:edit` (Super Admin) for importing and publishing code systems.
+
+## 14. Implementation status (Phase 07)
+
+| Permission | Granted by default to |
+|---|---|
+| `patient:view` | Branch Admin, Department Head, Receptionist, Doctor, Nurse, Lab Technician, Radiologist, Pharmacist, Billing Executive |
+| `patient:create` | Branch Admin, Receptionist, Doctor |
+| `patient:edit` (demographics, identifiers, contacts, coverage, consent) | Branch Admin, Receptionist, Doctor, Nurse |
+| `patient_summary:edit` (allergies, medications, histories) | Doctor, Nurse |
+| `patient_document:create` | Branch Admin, Receptionist, Doctor, Nurse, Lab Technician, Radiologist |
+| `patient:merge` (merge, unmerge, retract others' documents) | Branch Admin |
+| `privacy_notice:edit` | Organization-wide holders only (Hospital Owner, Hospital Admin) |
+
+- Hospital Owner and Hospital Admin hold all of them. A patient is visible where the user's scope covers the
+  patient's registration hospital or a hospital where the patient has records.
+- Deviation from §5: Receptionists do **not** merge patients by default. Merging moves clinical records, so it is
+  given to Branch Admin and can be granted to others through a custom role.
+- A merge needs `patient:merge` covering both patients' registration branches.
+- A document can be marked entered in error by its uploader or by a holder of `patient:merge` at the document's
+  branch.
+

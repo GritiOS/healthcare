@@ -177,6 +177,22 @@ Functions: `platform.subscription_entitlement(tenant, key)` resolves override �
 All `app` tables carry `tenant_id`, forced RLS and composite tenant foreign keys. Masters are deactivated, not deleted
 (MD-04); only join, schedule and draft rows can be deleted.
 
+### 6.5 Patients (Phase 07 — implemented in `migrations/0005_patients.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.patients` | UHID unique per organization; registration hospital/branch; name, sex, birth date (estimated flag), unknown flag, mobile, address, blood group, marital status, patient category, allergy status; status `active`/`merged` with `merged_into_id`; trigram index on name; trigger keeps UHID and registration branch immutable |
+| `app.patient_identifiers` | Type + value (Aadhaar not stored); one active value per type and organization (case-insensitive); deactivated, never deleted |
+| `app.patient_contacts`, `app.patient_coverages` | Emergency contacts, guardians; insurance/scheme details with validity |
+| `app.patient_allergies`, `app.patient_medications`, `app.patient_history` | Clinical summary; `entered_in_error` is final (`prevent_finalized_mutation`; only `patient_id` may move on merge) |
+| `app.privacy_notices` | Versioned organization notice; one draft and one published at a time; published and retired versions immutable; drafts may be deleted |
+| `app.patient_consents` | Answer recorded against a notice version; never edited |
+| `app.patient_documents` | Metadata, storage key, SHA-256, size, content type; active/entered-in-error; file bytes in the storage driver, encrypted (AES-256-GCM) |
+| `app.patient_merges` | Survivor, merged patient, reason, `moved` (ids per table), unmerge details; one active merge per merged patient |
+
+No patient table grants `DELETE` to the application role. Patient-linked tables added by later phases register with
+the merge service so merges and unmerges move their rows.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -185,3 +201,4 @@ All `app` tables carry `tenant_id`, forced RLS and composite tenant foreign keys
 | 04 | §6.2 | **Implemented** (`0002_identity_access.sql`) |
 | 05 | §6.3 | **Implemented** (`0003_subscriptions.sql`) |
 | 06 | §6.4 | **Implemented** (`0004_master_data.sql`) |
+| 07 | §6.5 | **Implemented** (`0005_patients.sql`) |

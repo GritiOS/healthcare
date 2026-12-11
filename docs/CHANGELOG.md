@@ -2,6 +2,30 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-11 – Phase 07: Patient Management (in review)
+
+### Added
+- Migration `0005_patients`: patients, identifiers, contacts, coverages, allergies, medications, histories, privacy
+  notices, consents, documents, merges.
+- Registration with UHID from `numbering.patient`, minimal required fields, age or birth date, unknown-patient
+  registration and later identification; search by UHID, mobile, identifier or name.
+- Duplicate detection (identifiers, mobile, similar name, birth year, sex) with an audited override; merge and unmerge
+  with every moved row recorded; merged UHIDs find the surviving record.
+- Patient clinical summary: allergy status, allergies, current medications, medical/surgical/family/social history;
+  entries marked entered in error, never deleted.
+- Documents service: one storage interface with an encrypted local-disk driver (default) and an S3-compatible driver;
+  content-type sniffing, 10 MB limit, storage entitlement with a 90 % warning; downloads audited.
+- Privacy notice per organization (versioned) and consent recording; declining never blocks care.
+- Patient timeline from the audit log; every record and document view is audited.
+- Web: Patients search, registration with live duplicate warning, patient record (overview, clinical summary,
+  documents, privacy consent, timeline), merge dialog, Privacy notice editor.
+- Permissions `patient:view`, `patient:create`, `patient:edit`, `patient_summary:edit`, `patient_document:create`,
+  `patient:merge`, `privacy_notice:edit`.
+
+### Decided
+- Phase 06 approved; ADR-0017 accepted. P7-1 storage interface, P7-2 minimal fields + unknown patient, P7-3 detect +
+  merge + unmerge, P7-4 organization notice + recorded answer (product owner, 2026-12-11).
+
 ## 2026-12-11 – Phase 06: Master Data Management (approved)
 
 ### Added
