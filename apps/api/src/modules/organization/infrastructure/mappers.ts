@@ -83,3 +83,12 @@ export const toBranch = (r: BranchRow): Branch => ({
   isActive: r.isActive,
   ...stamps(r),
 });
+
+export const toDepartment = (r: import('./schema').DepartmentRow): import('@hms/contracts').Department => ({
+  id: r.id,
+  branchId: r.branchId,
+  code: r.code,
+  name: r.name,
+  isActive: r.isActive,
+  ...stamps(r),
+});

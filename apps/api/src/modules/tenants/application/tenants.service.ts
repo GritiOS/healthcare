@@ -5,7 +5,10 @@ import { AuditService, diffChanges } from '../../../platform/audit';
 import { DatabaseService, newId } from '../../../platform/database';
 import { OutboxService } from '../../../platform/events';
 import { Cursor, Errors, page } from '../../../platform/http';
+import { AccessProvisioningService } from '../../access';
 import { OrganizationProvisioningService } from '../../organization';
+import { MailService } from '../../../platform/mail';
+import { TenantStatusCache } from '../../../platform/tenancy';
 import { nextTenantStatus, TenantStatusAction } from '../domain/tenant-status';
 import { tenants, TenantRow } from '../infrastructure/schema';
 
@@ -28,14 +31,19 @@ export class TenantsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly provisioning: OrganizationProvisioningService,
+    private readonly accessProvisioning: AccessProvisioningService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly mail: MailService,
+    private readonly statusCache: TenantStatusCache,
   ) {}
 
   /** BR-01: registry entry, organization, default hospital and branch in one transaction. */
-  async register(input: RegisterTenantInput): Promise<Tenant & { hospitalId: string; branchId: string }> {
+  async register(
+    input: RegisterTenantInput,
+  ): Promise<Tenant & { hospitalId: string; branchId: string; ownerMembershipId: string }> {
     const tenantId = newId();
-    return this.db.platformTransaction(async (db) => {
+    const created = await this.db.platformTransaction(async (db) => {
       const [row] = await db
         .insert(tenants)
         .values({
@@ -50,6 +58,7 @@ export class TenantsService {
         .returning();
       if (!row) throw Errors.conflict(`Tenant slug ${input.slug} is already in use.`, { field: 'slug' });
       const structure = await this.provisioning.provision(db, tenantId, input);
+      const access = await this.accessProvisioning.provision(db, tenantId, input.owner);
       await this.audit.record(db, {
         tenantId,
         action: 'tenant.registered',
@@ -64,8 +73,18 @@ export class TenantsService {
         aggregateId: tenantId,
         payload: { tenantId, customerCategory: input.customerCategory, ...structure },
       });
-      return { ...toTenant(row), hospitalId: structure.hospitalId, branchId: structure.branchId };
+      return {
+        tenant: {
+          ...toTenant(row),
+          hospitalId: structure.hospitalId,
+          branchId: structure.branchId,
+          ownerMembershipId: access.ownerMembershipId,
+        },
+        mail: access.mail,
+      };
     }, tenantId);
+    for (const m of created.mail) await this.mail.send(m);
+    return created.tenant;
   }
 
   async list(q: { status?: TenantStatus; search?: string; cursor?: string; limit: number }) {
@@ -132,38 +151,43 @@ export class TenantsService {
     reason: string,
     expectedVersion: number,
   ): Promise<Tenant> {
-    return this.db.platformTransaction(async (db) => {
-      const current = await this.load(db, id, true);
-      const next = nextTenantStatus(current.status as TenantStatus, action);
-      const [row] = await db
-        .update(tenants)
-        .set({
-          status: next,
-          statusReason: reason,
-          statusChangedAt: new Date(),
-          version: sql`${tenants.version} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(tenants.id, id), eq(tenants.version, expectedVersion)))
-        .returning();
-      if (!row) throw Errors.versionMismatch();
-      await this.audit.record(db, {
-        tenantId: id,
-        action: `tenant.${action === 'reactivate' ? 'reactivated' : `${action}ed`}`,
-        resourceType: 'tenant',
-        resourceId: id,
-        reason,
-        changes: { status: { from: current.status, to: next } },
+    return this.db
+      .platformTransaction(async (db) => {
+        const current = await this.load(db, id, true);
+        const next = nextTenantStatus(current.status as TenantStatus, action);
+        const [row] = await db
+          .update(tenants)
+          .set({
+            status: next,
+            statusReason: reason,
+            statusChangedAt: new Date(),
+            version: sql`${tenants.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(tenants.id, id), eq(tenants.version, expectedVersion)))
+          .returning();
+        if (!row) throw Errors.versionMismatch();
+        await this.audit.record(db, {
+          tenantId: id,
+          action: `tenant.${action === 'reactivate' ? 'reactivated' : `${action}ed`}`,
+          resourceType: 'tenant',
+          resourceId: id,
+          reason,
+          changes: { status: { from: current.status, to: next } },
+        });
+        await this.outbox.add(db, {
+          tenantId: id,
+          type: 'tenant.status_changed',
+          aggregateType: 'tenant',
+          aggregateId: id,
+          payload: { tenantId: id, from: current.status, to: next },
+        });
+        return toTenant(row);
+      }, id)
+      .then(async (tenant) => {
+        await this.statusCache.invalidate(id);
+        return tenant;
       });
-      await this.outbox.add(db, {
-        tenantId: id,
-        type: 'tenant.status_changed',
-        aggregateType: 'tenant',
-        aggregateId: id,
-        payload: { tenantId: id, from: current.status, to: next },
-      });
-      return toTenant(row);
-    }, id);
   }
 
   private async load(

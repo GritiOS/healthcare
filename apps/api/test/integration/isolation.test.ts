@@ -67,11 +67,11 @@ describe('AC-04 isolation through the API', () => {
     expect(orgB.value).toBe('Asia/Kolkata');
   });
 
-  it('refuses tenant API calls without, or with an unknown, tenant', async () => {
-    const res = await t.platform().get('/api/v1/hospitals');
-    expect(res.status).toBe(400);
-    const unknown = await t.tenant('01a2650a-0000-7000-8000-000000000000').get('/api/v1/hospitals');
-    expect(unknown.status).toBe(403);
+  it('the tenant comes only from the token: platform tokens and tenant headers cannot reach tenant data', async () => {
+    expect((await t.platform().get('/api/v1/hospitals')).status).toBe(403);
+    const spoof = await t.tenant(b.id).get('/api/v1/hospitals').set('X-Tenant-Id', a.id);
+    expect(spoof.status).toBe(200);
+    expect(spoof.body.data.map((h: { id: string }) => h.id)).toEqual([b.hospitalId]);
   });
 });
 

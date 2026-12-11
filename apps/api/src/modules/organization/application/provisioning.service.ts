@@ -44,8 +44,8 @@ export class OrganizationProvisioningService {
       createdBy: actorId,
       updatedBy: actorId,
     });
-    const hospital = await this.hospitals.create(db, tenantId, input.hospital, { isDefault: true });
-    const branch = await this.branches.create(
+    const hospital = await this.hospitals.insert(db, tenantId, input.hospital, { isDefault: true });
+    const branch = await this.branches.insert(
       db,
       tenantId,
       { ...input.branch, hospitalId: hospital.id },

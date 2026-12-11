@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { CreateHospitalInput, Hospital, UpdateHospitalInput } from '@hms/contracts';
-import { and, asc, count, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
 import { AuditService, diffChanges } from '../../../platform/audit';
+import { AccessService } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import { Db, newId } from '../../../platform/database';
 import { EntitlementService } from '../../../platform/entitlements';
@@ -29,15 +30,19 @@ export class HospitalsService {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly entitlements: EntitlementService,
+    private readonly access: AccessService,
   ) {}
 
   async list(db: Db, q: { isActive?: boolean; cursor?: string; limit: number }) {
+    const filter = await this.access.listFilter(db, 'hospital:view');
+    if (!filter.all && filter.hospitalIds.size === 0) return page([], q.limit);
     const after = Cursor.decode(q.cursor);
     const rows = await db
       .select()
       .from(hospitals)
       .where(
         and(
+          filter.all ? undefined : inArray(hospitals.id, [...filter.hospitalIds]),
           q.isActive === undefined ? undefined : eq(hospitals.isActive, q.isActive),
           after ? gt(hospitals.id, after) : undefined,
         ),
@@ -47,14 +52,20 @@ export class HospitalsService {
     return page(rows.map(toHospital), q.limit);
   }
 
-  async get(db: Db, id: string): Promise<Hospital> {
+  async get(db: Db, id: string, permission = 'hospital:view'): Promise<Hospital> {
     const [row] = await db.select().from(hospitals).where(eq(hospitals.id, id));
     if (!row) throw Errors.notFound('Hospital');
+    this.access.assert(permission, { organizationId: row.tenantId, hospitalId: row.id }, 'Hospital');
     return toHospital(row);
   }
 
-  /** Inserts a hospital. `isDefault` is used only by tenant provisioning. */
-  async create(
+  async create(db: Db, tenantId: string, input: CreateHospitalInput): Promise<Hospital> {
+    this.access.assertOrganization('hospital:create');
+    return this.insert(db, tenantId, input);
+  }
+
+  /** Inserts without an access check; `isDefault` is used only by tenant provisioning. */
+  async insert(
     db: Db,
     tenantId: string,
     input: CreateHospitalInput,
@@ -101,7 +112,7 @@ export class HospitalsService {
   }
 
   async update(db: Db, tenantId: string, id: string, input: UpdateHospitalInput, expectedVersion: number) {
-    const before = await this.get(db, id);
+    const before = await this.get(db, id, 'hospital:edit');
     return this.write(db, tenantId, before, expectedVersion, 'hospital.updated', {
       ...(input.name !== undefined && { name: input.name }),
       ...(input.legalEntityName !== undefined && { legalEntityName: input.legalEntityName }),
@@ -121,8 +132,8 @@ export class HospitalsService {
     expectedVersion: number,
     reason?: string,
   ) {
+    const before = await this.get(db, id, 'hospital:edit');
     await lockTenantStructure(db, tenantId);
-    const before = await this.get(db, id);
     if (before.isActive === active) {
       throw Errors.invalidTransition(`Hospital is already ${active ? 'active' : 'inactive'}.`);
     }

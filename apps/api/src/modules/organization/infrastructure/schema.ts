@@ -64,3 +64,15 @@ export const branches = app.table('branches', {
 export type OrganizationRow = typeof organizations.$inferSelect;
 export type HospitalRow = typeof hospitals.$inferSelect;
 export type BranchRow = typeof branches.$inferSelect;
+
+export const departments = app.table('departments', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  branchId: uuid('branch_id').notNull(),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  ...standardColumns(),
+});
+
+export type DepartmentRow = typeof departments.$inferSelect;

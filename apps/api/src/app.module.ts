@@ -1,7 +1,11 @@
 import { DynamicModule, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AccessModule, AccessResolver } from './modules/access';
+import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
+import { TenantsModule } from './modules/tenants';
+import { AuditController, PlatformAuditController } from './platform/audit';
 import { AuthenticationGuard } from './platform/auth';
-import { PermissionGuard } from './platform/authorization';
+import { PERMISSION_RESOLVER, PermissionGuard } from './platform/authorization';
 import { ConfigModule, Env } from './platform/config';
 import { PlatformCoreModule } from './platform/core.module';
 import { DatabaseModule } from './platform/database';
@@ -12,12 +16,14 @@ import { ProblemFilter } from './platform/http/problem.filter';
 import { RequestContextMiddleware } from './platform/http/request-context.middleware';
 import { loggingModule } from './platform/logging';
 import { RedisModule } from './platform/redis';
+import { ScopesModule } from './platform/scopes';
 import { SettingsModule } from './platform/settings';
-import { TenantGuard } from './platform/tenancy';
-import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
-import { TenantsModule } from './modules/tenants';
+import { RealmGuard } from './platform/tenancy';
 
-/** Composition root of the HTTP process. Global guards run in order: authentication → tenant → permission. */
+/**
+ * Composition root of the HTTP process. Global guards run in order: authentication → realm/tenant → permission.
+ * Platform interfaces (scope and permission resolvers) are bound to their module implementations here.
+ */
 @Module({})
 export class AppModule implements NestModule {
   static forRoot(env: Env): DynamicModule {
@@ -28,15 +34,18 @@ export class AppModule implements NestModule {
         loggingModule(env),
         DatabaseModule,
         RedisModule,
+        ScopesModule.register({ imports: [OrganizationModule], resolver: OrganizationScopeResolver }),
         PlatformCoreModule,
         OrganizationModule,
+        AccessModule,
         TenantsModule,
-        SettingsModule.register({ imports: [OrganizationModule], resolver: OrganizationScopeResolver }),
+        SettingsModule,
       ],
-      controllers: [HealthController],
+      controllers: [HealthController, AuditController, PlatformAuditController],
       providers: [
+        { provide: PERMISSION_RESOLVER, useExisting: AccessResolver },
         { provide: APP_GUARD, useClass: AuthenticationGuard },
-        { provide: APP_GUARD, useClass: TenantGuard },
+        { provide: APP_GUARD, useClass: RealmGuard },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
         { provide: APP_INTERCEPTOR, useClass: EtagInterceptor },

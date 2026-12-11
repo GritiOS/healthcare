@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Organization, UpdateOrganizationInput } from '@hms/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import { AuditService, diffChanges } from '../../../platform/audit';
+import { AccessService } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import type { Db } from '../../../platform/database';
 import { OutboxService } from '../../../platform/events';
@@ -14,6 +15,7 @@ export class OrganizationService {
   constructor(
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly access: AccessService,
   ) {}
 
   async get(db: Db, tenantId: string): Promise<Organization> {
@@ -28,6 +30,7 @@ export class OrganizationService {
     input: UpdateOrganizationInput,
     expectedVersion: number,
   ): Promise<Organization> {
+    this.access.assertOrganization('organization:edit');
     const before = await this.get(db, tenantId);
     const actorId = RequestContextStore.get()?.actor?.id ?? null;
     const [row] = await db

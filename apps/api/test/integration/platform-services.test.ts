@@ -25,9 +25,16 @@ describe('AC-08 audit and outbox', () => {
       ),
     );
     const actions = audit.rows.map((r) => r.action);
-    expect(actions).toEqual(['hospital.created', 'branch.created', 'tenant.registered', 'hospital.updated']);
-    const update = audit.rows[3];
-    expect(update).toMatchObject({ actor_type: 'platform_user', actor_label: 'bootstrap-admin' });
+    expect(actions.slice(0, 4)).toEqual([
+      'hospital.created',
+      'branch.created',
+      'user.invited',
+      'tenant.registered',
+    ]);
+    expect(actions).toEqual(expect.arrayContaining(['user.invitation_accepted', 'auth.workplace_entered']));
+    expect(actions[actions.length - 1]).toBe('hospital.updated');
+    const update = audit.rows[audit.rows.length - 1];
+    expect(update).toMatchObject({ actor_type: 'user', actor_label: 'Owner Person' });
     expect(update.changes).toEqual({ name: { from: 'Main Hospital', to: 'Renamed Hospital' } });
     expect(update.request_id).toBeTruthy();
     expect(update.content_hash).toMatch(/^[0-9a-f]{64}$/);
@@ -37,12 +44,15 @@ describe('AC-08 audit and outbox', () => {
         tenant.id,
       ]),
     );
-    expect(outbox.rows.map((r) => r.event_type)).toEqual([
+    const events = outbox.rows.map((r) => r.event_type);
+    expect(events.slice(0, 4)).toEqual([
       'hospital.created',
       'branch.created',
+      'user.invited',
       'tenant.registered',
-      'hospital.updated',
     ]);
+    expect(events).toContain('user.activated');
+    expect(events[events.length - 1]).toBe('hospital.updated');
   });
 
   it('failed requests leave no audit or outbox trace', async () => {

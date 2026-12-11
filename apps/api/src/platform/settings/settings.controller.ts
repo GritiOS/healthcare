@@ -39,7 +39,7 @@ export class SettingsController {
     const tenantId = RequestContextStore.requireTenantId();
     const ref = { scopeType: q.scopeType, scopeId: q.scopeId ?? tenantId };
     const data = await this.db.tenantTransaction(tenantId, (db) =>
-      this.settings.effective(db, tenantId, ref),
+      this.settings.effective(db, tenantId, ref, 'settings:view'),
     );
     return { scopeType: ref.scopeType, scopeId: ref.scopeId, data };
   }

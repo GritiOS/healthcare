@@ -4,6 +4,13 @@ import {
   branchListQuerySchema,
   branchListSchema,
   branchSchema,
+  createDepartmentSchema,
+  CreateDepartmentInput,
+  departmentListQuerySchema,
+  departmentListSchema,
+  departmentSchema,
+  updateDepartmentSchema,
+  UpdateDepartmentInput,
   createBranchSchema,
   CreateBranchInput,
   createHospitalSchema,
@@ -27,6 +34,7 @@ import { RequestContextStore } from '../../../platform/context';
 import { DatabaseService } from '../../../platform/database';
 import { ApiContract, IfMatchVersion, ZBody, ZQuery } from '../../../platform/http';
 import { BranchesService } from '../application/branches.service';
+import { DepartmentsService } from '../application/departments.service';
 import { HospitalsService } from '../application/hospitals.service';
 import { OrganizationService } from '../application/organization.service';
 
@@ -231,6 +239,97 @@ export class BranchesController {
     const tenantId = RequestContextStore.requireTenantId();
     return this.db.tenantTransaction(tenantId, (db) =>
       this.branches.setActive(db, tenantId, id, false, version, body.reason),
+    );
+  }
+}
+
+@ApiTags('Departments')
+@TenantApi()
+@Controller('api/v1/departments')
+export class DepartmentsController {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly departments: DepartmentsService,
+  ) {}
+
+  @Get()
+  @RequirePermission('department:view')
+  @ApiContract({
+    summary: 'List departments',
+    query: departmentListQuerySchema,
+    response: departmentListSchema,
+  })
+  list(@ZQuery(departmentListQuerySchema) q: z.infer<typeof departmentListQuerySchema>) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, (db) => this.departments.list(db, q));
+  }
+
+  @Post()
+  @RequirePermission('department:create')
+  @ApiContract({
+    summary: 'Create a department in a branch',
+    body: createDepartmentSchema,
+    response: departmentSchema,
+    status: 201,
+  })
+  create(@ZBody(createDepartmentSchema) body: CreateDepartmentInput) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, (db) => this.departments.create(db, tenantId, body));
+  }
+
+  @Get(':id')
+  @RequirePermission('department:view')
+  @ApiContract({ summary: 'Get a department', response: departmentSchema })
+  get(@Param('id', uuid) id: string) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, (db) => this.departments.get(db, id));
+  }
+
+  @Patch(':id')
+  @RequirePermission('department:edit')
+  @ApiContract({ summary: 'Update a department', body: updateDepartmentSchema, response: departmentSchema })
+  update(
+    @Param('id', uuid) id: string,
+    @ZBody(updateDepartmentSchema) body: UpdateDepartmentInput,
+    @IfMatchVersion() version: number,
+  ) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, (db) =>
+      this.departments.update(db, tenantId, id, body, version),
+    );
+  }
+
+  @Post(':id/activate')
+  @HttpCode(200)
+  @RequirePermission('department:edit')
+  @ApiContract({ summary: 'Activate a department', body: optionalReasonSchema, response: departmentSchema })
+  activate(
+    @Param('id', uuid) id: string,
+    @ZBody(optionalReasonSchema) body: { reason?: string },
+    @IfMatchVersion() version: number,
+  ) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, (db) =>
+      this.departments.setActive(db, tenantId, id, true, version, body.reason),
+    );
+  }
+
+  @Post(':id/deactivate')
+  @HttpCode(200)
+  @RequirePermission('department:edit')
+  @ApiContract({
+    summary: 'Deactivate a department (never deleted)',
+    body: reasonBodySchema,
+    response: departmentSchema,
+  })
+  deactivate(
+    @Param('id', uuid) id: string,
+    @ZBody(reasonBodySchema) body: { reason: string },
+    @IfMatchVersion() version: number,
+  ) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, (db) =>
+      this.departments.setActive(db, tenantId, id, false, version, body.reason),
     );
   }
 }

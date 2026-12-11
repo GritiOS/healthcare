@@ -68,8 +68,10 @@ export async function lintTenantSchema(
   for (const fk of fks) {
     const toOrganization =
       fk.ref === 'app.organizations' && fk.cols.length === 1 && fk.cols[0] === 'tenant_id';
+    // References to global (non-tenant) tables such as identity.users cannot carry tenant_id.
+    const toGlobal = !schemas.includes(fk.ref.split('.')[0]!);
     const tenantScoped = fk.cols.includes('tenant_id') && fk.ref_cols.includes('tenant_id');
-    if (!toOrganization && !tenantScoped) {
+    if (!toOrganization && !tenantScoped && !toGlobal) {
       violations.push({
         table: fk.table,
         rule: 'tenant-foreign-key',

@@ -12,8 +12,9 @@ async function main(): Promise<void> {
     DATABASE_URL: 'postgres://unused@localhost/unused',
     PLATFORM_DATABASE_URL: 'postgres://unused@localhost/unused',
     REDIS_URL: 'redis://localhost:6379',
-    AUTH_MODE: 'bootstrap',
-    BOOTSTRAP_TOKEN: 'x'.repeat(32),
+    JWT_SECRET: 'x'.repeat(32),
+    DATA_ENCRYPTION_KEY: Buffer.alloc(32).toString('base64'),
+    MAIL_TRANSPORT: 'memory',
   });
   const app = await createHttpApp(env, { logger: false });
   await app.init();

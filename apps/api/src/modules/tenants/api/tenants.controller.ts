@@ -17,7 +17,11 @@ import { ApiContract, IfMatchVersion, ZBody, ZQuery } from '../../../platform/ht
 import { TenantsService } from '../application/tenants.service';
 
 const uuid = new ParseUUIDPipe({ version: '7', errorHttpStatusCode: 404 });
-const registeredTenantSchema = tenantSchema.extend({ hospitalId: z.string(), branchId: z.string() });
+const registeredTenantSchema = tenantSchema.extend({
+  hospitalId: z.string(),
+  branchId: z.string(),
+  ownerMembershipId: z.string(),
+});
 
 @ApiTags('Platform · Tenants')
 @PlatformApi()

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Branch, CreateBranchInput, UpdateBranchInput } from '@hms/contracts';
-import { and, asc, count, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
 import { AuditService, diffChanges } from '../../../platform/audit';
+import { AccessService } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import { Db, newId } from '../../../platform/database';
 import { EntitlementService } from '../../../platform/entitlements';
@@ -31,15 +32,19 @@ export class BranchesService {
     private readonly outbox: OutboxService,
     private readonly entitlements: EntitlementService,
     private readonly hospitals: HospitalsService,
+    private readonly access: AccessService,
   ) {}
 
   async list(db: Db, q: { hospitalId?: string; isActive?: boolean; cursor?: string; limit: number }) {
+    const filter = await this.access.listFilter(db, 'branch:view');
+    if (!filter.all && filter.branchIds.size === 0) return page([], q.limit);
     const after = Cursor.decode(q.cursor);
     const rows = await db
       .select()
       .from(branches)
       .where(
         and(
+          filter.all ? undefined : inArray(branches.id, [...filter.branchIds]),
           q.hospitalId ? eq(branches.hospitalId, q.hospitalId) : undefined,
           q.isActive === undefined ? undefined : eq(branches.isActive, q.isActive),
           after ? gt(branches.id, after) : undefined,
@@ -50,13 +55,27 @@ export class BranchesService {
     return page(rows.map(toBranch), q.limit);
   }
 
-  async get(db: Db, id: string): Promise<Branch> {
+  async get(db: Db, id: string, permission = 'branch:view'): Promise<Branch> {
     const [row] = await db.select().from(branches).where(eq(branches.id, id));
     if (!row) throw Errors.notFound('Branch');
+    this.access.assert(
+      permission,
+      { organizationId: row.tenantId, hospitalId: row.hospitalId, branchId: row.id },
+      'Branch',
+    );
     return toBranch(row);
   }
 
-  async create(
+  async create(db: Db, tenantId: string, input: CreateBranchInput): Promise<Branch> {
+    const chain = await this.access.chain(db, 'hospital', input.hospitalId);
+    if (!chain)
+      throw Errors.validation([{ field: 'hospitalId', code: 'not_found', message: 'Hospital not found.' }]);
+    this.access.assert('branch:create', chain, 'Hospital');
+    return this.insert(db, tenantId, input);
+  }
+
+  /** Inserts without an access check; `isDefault` is used only by tenant provisioning. */
+  async insert(
     db: Db,
     tenantId: string,
     input: CreateBranchInput,
@@ -110,7 +129,7 @@ export class BranchesService {
   }
 
   async update(db: Db, tenantId: string, id: string, input: UpdateBranchInput, expectedVersion: number) {
-    const before = await this.get(db, id);
+    const before = await this.get(db, id, 'branch:edit');
     return this.write(db, tenantId, before, expectedVersion, 'branch.updated', {
       ...(input.name !== undefined && { name: input.name }),
       ...(input.type !== undefined && { type: input.type }),
@@ -130,8 +149,8 @@ export class BranchesService {
     expectedVersion: number,
     reason?: string,
   ) {
+    const before = await this.get(db, id, 'branch:edit');
     await lockTenantStructure(db, tenantId);
-    const before = await this.get(db, id);
     if (before.isActive === active)
       throw Errors.invalidTransition(`Branch is already ${active ? 'active' : 'inactive'}.`);
     if (active) {

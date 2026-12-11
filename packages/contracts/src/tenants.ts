@@ -53,6 +53,8 @@ export const registerTenantSchema = z.object({
     address: addressSchema.optional(),
     contactPhone: phoneSchema.optional(),
   }),
+  /** First Hospital Owner; receives an invitation email (Phase 04). */
+  owner: z.object({ name: nameSchema, email: emailSchema }),
 });
 export type RegisterTenantInput = z.infer<typeof registerTenantSchema>;
 

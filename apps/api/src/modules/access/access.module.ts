@@ -1,0 +1,52 @@
+import { Module } from '@nestjs/common';
+import { SettingsModule } from '../../platform/settings';
+import { AuthController } from './api/auth.controller';
+import { PlatformSupportAccessController, PlatformUsersController } from './api/platform.controllers';
+import { RolesController, TenantSupportAccessController, UsersController } from './api/tenant.controllers';
+import { AccessCache } from './application/access-cache';
+import { AccessResolver } from './application/access-resolver';
+import { AuthService } from './application/auth.service';
+import { InvitationsService } from './application/invitations.service';
+import { MailTemplates } from './application/mail-templates';
+import { MembersService } from './application/members.service';
+import { PlatformUsersService } from './application/platform-users.service';
+import { AccessProvisioningService } from './application/provisioning.service';
+import { RolesService } from './application/roles.service';
+import { SessionsService } from './application/sessions.service';
+import { SupportAccessService } from './application/support-access.service';
+import { RoleTemplateSyncJob } from './application/template-sync.job';
+
+/** User & Access Management (catalog module C): authentication, staff users, roles, support access. */
+@Module({
+  imports: [SettingsModule],
+  controllers: [
+    AuthController,
+    UsersController,
+    RolesController,
+    TenantSupportAccessController,
+    PlatformUsersController,
+    PlatformSupportAccessController,
+  ],
+  providers: [
+    AccessCache,
+    AccessResolver,
+    AuthService,
+    SessionsService,
+    MembersService,
+    InvitationsService,
+    RolesService,
+    SupportAccessService,
+    PlatformUsersService,
+    AccessProvisioningService,
+    MailTemplates,
+    RoleTemplateSyncJob,
+  ],
+  exports: [
+    AccessResolver,
+    AccessProvisioningService,
+    PlatformUsersService,
+    AuthService,
+    RoleTemplateSyncJob,
+  ],
+})
+export class AccessModule {}

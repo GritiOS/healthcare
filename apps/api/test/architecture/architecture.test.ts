@@ -65,10 +65,11 @@ describe('every endpoint declares realm and permission (fail-closed authorizatio
         routes += 1;
         const method = RequestMethod[reflector.get(METHOD_METADATA, handler) as number];
         if (reflector.getAllAndOverride(IS_PUBLIC, [handler, cls])) continue;
-        if (!reflector.get(REQUIRED_PERMISSION, handler))
+        const realm = reflector.getAllAndOverride(API_REALM, [handler, cls]);
+        if (!realm) missing.push(`${cls.name}.${name} has no realm`);
+        // Own-account endpoints (identity realm) need authentication only.
+        if (realm !== 'identity' && !reflector.get(REQUIRED_PERMISSION, handler))
           missing.push(`${cls.name}.${name} (${method}) has no permission`);
-        if (!reflector.getAllAndOverride(API_REALM, [handler, cls]))
-          missing.push(`${cls.name}.${name} has no realm`);
       }
     }
     expect(routes).toBeGreaterThan(20);

@@ -1,1 +1,2 @@
-export { TenantGuard } from './tenant.guard';
+export { RealmGuard } from './realm.guard';
+export { TenantStatusCache } from './tenant-status.cache';

@@ -70,6 +70,13 @@ export const SETTING_DEFINITIONS = [
     schema: z.enum(['organization', 'hospital']),
     defaultValue: 'organization',
   }),
+  define({
+    key: 'security.mfaRequired',
+    description: 'Require an authenticator app (MFA) for every user of the organization (AR-06).',
+    scopes: ['organization'],
+    schema: z.boolean(),
+    defaultValue: false,
+  }),
 ] as const;
 
 export type SettingKey = (typeof SETTING_DEFINITIONS)[number]['key'];

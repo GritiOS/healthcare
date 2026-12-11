@@ -1,4 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
+import { AccessModule, RoleTemplateSyncJob } from './modules/access';
+import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { ConfigModule, Env } from './platform/config';
 import { PlatformCoreModule } from './platform/core.module';
 import { DatabaseModule } from './platform/database';
@@ -6,6 +8,7 @@ import { OutboxRelay } from './platform/events';
 import { MaintenanceJobs } from './platform/jobs/maintenance';
 import { loggingModule } from './platform/logging';
 import { RedisModule } from './platform/redis';
+import { ScopesModule } from './platform/scopes';
 
 /** Composition root of the worker process (outbox relay, event handlers, scheduled jobs). */
 @Module({})
@@ -18,9 +21,11 @@ export class WorkerModule {
         loggingModule(env),
         DatabaseModule,
         RedisModule,
+        ScopesModule.register({ imports: [OrganizationModule], resolver: OrganizationScopeResolver }),
         PlatformCoreModule,
+        AccessModule,
       ],
-      providers: [OutboxRelay, MaintenanceJobs],
+      providers: [OutboxRelay, MaintenanceJobs, RoleTemplateSyncJob],
     };
   }
 }

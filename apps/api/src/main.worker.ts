@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
+import { RoleTemplateSyncJob } from './modules/access';
 import { OutboxRelay } from './platform/events';
 import { MaintenanceJobs } from './platform/jobs/maintenance';
 import { loadEnv } from './platform/config';
@@ -11,6 +12,7 @@ async function main(): Promise<void> {
   const app = await NestFactory.createApplicationContext(WorkerModule.forRoot(env), { bufferLogs: true });
   app.useLogger(app.get(Logger));
   app.enableShutdownHooks();
+  await app.get(RoleTemplateSyncJob).run();
   await app.get(MaintenanceJobs).start();
   app.get(OutboxRelay).start();
 }

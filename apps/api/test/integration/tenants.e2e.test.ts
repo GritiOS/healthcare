@@ -1,8 +1,10 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  agent,
   createTestApp,
   ifMatch,
+  joinTenant,
   registerTenant,
   setLimit,
   tenantInput,
@@ -15,7 +17,7 @@ beforeAll(async () => (t = await createTestApp()));
 afterAll(() => t.close());
 
 describe('AC-01 tenant management (platform API)', () => {
-  it('registers organization, default hospital and default branch atomically (BR-01)', async () => {
+  it('registers organization, default hospital, default branch and the invited owner atomically (BR-01)', async () => {
     const input = tenantInput({ customerCategory: 'individual_doctor' });
     const res = await t.platform().post('/api/v1/platform/tenants').send(input);
     expect(res.status).toBe(201);
@@ -25,19 +27,28 @@ describe('AC-01 tenant management (platform API)', () => {
       customerCategory: 'individual_doctor',
       version: 1,
     });
-
-    const org = await t.tenant(res.body.id).get('/api/v1/organization');
+    // The owner receives an invitation; accepting it gives access to the new organization.
+    const owner = await joinTenant(t, input.owner.email, res.body.id);
+    const api = agent(t.app, owner.accessToken);
+    const org = await api.get('/api/v1/organization');
     expect(org.status).toBe(200);
     expect(org.body.legalName).toBe(input.organization.legalName);
-    const hospitals = await t.tenant(res.body.id).get('/api/v1/hospitals');
+    const hospitals = await api.get('/api/v1/hospitals');
     expect(hospitals.body.data).toHaveLength(1);
     expect(hospitals.body.data[0]).toMatchObject({
       id: res.body.hospitalId,
       isDefault: true,
       isActive: true,
     });
-    const branches = await t.tenant(res.body.id).get('/api/v1/branches');
+    const branches = await api.get('/api/v1/branches');
     expect(branches.body.data[0]).toMatchObject({ id: res.body.branchId, type: 'clinic', isDefault: true });
+    const users = await api.get('/api/v1/users');
+    expect(users.body.data).toHaveLength(1);
+    expect(users.body.data[0]).toMatchObject({ email: input.owner.email, status: 'active' });
+    expect(users.body.data[0].assignments[0]).toMatchObject({
+      roleKey: 'hospital_owner',
+      scopeType: 'organization',
+    });
   });
 
   it('rolls back the registry entry if provisioning fails part-way (BR-01)', async () => {

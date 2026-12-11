@@ -1,5 +1,5 @@
 import type { SettingDefinition, SettingScopeType } from '@hms/contracts';
-import type { ScopeChain } from './scope-resolver';
+import type { ScopeChain } from '../scopes/scopes';
 
 export interface OverrideRow {
   key: string;

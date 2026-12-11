@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import type { Env } from './platform/config';
@@ -18,6 +19,22 @@ export async function createHttpApp(env: Env, opts: { logger?: boolean } = {}): 
   };
   express.disable('x-powered-by');
   express.set('trust proxy', 1);
+  app.use(helmet());
+  // Browser apps call the API with a bearer token; the refresh cookie needs credentials and an allowed origin.
+  app.enableCors({
+    origin: env.CORS_ORIGINS,
+    credentials: true,
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      'If-Match',
+      'Idempotency-Key',
+      'X-Request-Id',
+      'X-HMS-CSRF',
+    ],
+    exposedHeaders: ['ETag', 'X-Request-Id', 'Idempotent-Replayed'],
+    maxAge: 600,
+  });
   if (env.APP_ENV !== 'production') {
     SwaggerModule.setup('api/docs', app, () => buildOpenApi(app));
   }
@@ -30,16 +47,8 @@ export function buildOpenApi(app: INestApplication): OpenAPIObject {
     .setDescription('Application and platform APIs. Conventions: docs/API_DOCUMENTATION.md')
     .setVersion('v1')
     .setOpenAPIVersion('3.1.0')
-    .addApiKey(
-      {
-        type: 'apiKey',
-        in: 'header',
-        name: 'Authorization',
-        description: 'Bootstrap <token> (local/dev only, Phase 03)',
-      },
-      'bootstrap',
-    )
-    .addSecurityRequirements('bootstrap')
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'bearer')
+    .addSecurityRequirements('bearer')
     .build();
   return SwaggerModule.createDocument(app, config);
 }

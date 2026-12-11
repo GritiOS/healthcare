@@ -1,50 +1,44 @@
-import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
-import { ENV, Env } from '../config/env';
 import { RequestContextStore } from '../context/request-context';
 import { Errors } from '../http/app-error';
 import { IS_PUBLIC } from '../http/decorators';
+import { AccessTokenService } from './access-token.service';
+import { SessionRevocations } from './session-revocations';
 
-/**
- * Phase 03: only the bootstrap mode exists (ADJ-02). It authenticates a single platform administrator with a
- * shared token and is refused at start-up outside local/test/dev. Phase 04 replaces this with token
- * authentication that produces the same request context.
- */
+/** Verifies the bearer access token and fills the request context (Phase 04 replaces the bootstrap mode). */
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
-  private readonly bootstrapToken?: Buffer;
-
   constructor(
     private readonly reflector: Reflector,
-    @Inject(ENV) private readonly env: Env,
-  ) {
-    if (env.AUTH_MODE === 'bootstrap' && env.BOOTSTRAP_TOKEN)
-      this.bootstrapToken = Buffer.from(env.BOOTSTRAP_TOKEN);
-  }
+    private readonly tokens: AccessTokenService,
+    private readonly revocations: SessionRevocations,
+  ) {}
 
-  canActivate(ctx: ExecutionContext): boolean {
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [ctx.getHandler(), ctx.getClass()])) return true;
-    const req = ctx.switchToHttp().getRequest<Request>();
-    const header = req.header('authorization') ?? '';
-    const context = RequestContextStore.require();
+    const header = ctx.switchToHttp().getRequest<Request>().header('authorization') ?? '';
+    const match = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(header);
+    const claims = match ? this.tokens.verify(match[1]!) : null;
+    if (!claims || (await this.revocations.isRevoked(claims.sessionId))) throw Errors.unauthenticated();
 
-    if (this.env.AUTH_MODE === 'bootstrap' && this.bootstrapToken) {
-      const [scheme, token] = header.split(' ');
-      const given = Buffer.from(token ?? '');
-      if (
-        scheme !== 'Bootstrap' ||
-        given.length !== this.bootstrapToken.length ||
-        !timingSafeEqual(given, this.bootstrapToken)
-      ) {
-        throw Errors.unauthenticated();
-      }
-      context.actor = { type: 'platform_user', id: null, label: 'bootstrap-admin' };
-      context.permissions = 'all';
-      return true;
+    const context = RequestContextStore.require();
+    context.userId = claims.userId;
+    context.sessionId = claims.sessionId;
+    context.realm = claims.realm;
+    context.tenantId = claims.tenantId;
+    context.membershipId = claims.membershipId;
+    context.supportGrantId = claims.supportGrantId;
+    context.readOnly = Boolean(claims.supportGrantId);
+    if (claims.realm === 'tenant' && claims.membershipId) {
+      context.actor = { type: 'user', id: claims.membershipId, label: claims.name };
+    } else if (claims.realm === 'identity') {
+      context.actor = { type: 'user', id: claims.userId, label: claims.name };
+    } else {
+      const support = claims.supportGrantId ? ' (support access)' : '';
+      context.actor = { type: 'platform_user', id: claims.userId, label: `${claims.name}${support}` };
     }
-    // Token authentication arrives in Phase 04.
-    throw Errors.unauthenticated();
+    return true;
   }
 }

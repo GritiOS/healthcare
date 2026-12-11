@@ -2,16 +2,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import { settingDefinitionByKey, SETTING_DEFINITIONS, SettingScopeType } from '@hms/contracts';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
+import { AccessService } from '../authorization/access.service';
 import { RequestContextStore } from '../context/request-context';
 import type { Db } from '../database/database.service';
 import { newId } from '../database/ids';
 import { OutboxService } from '../events/outbox.service';
 import { Errors } from '../http/app-error';
 import { EffectiveSetting, OverrideRow, resolveEffective } from './resolution';
-import { SCOPE_RESOLVER, ScopeChain, ScopeResolver } from './scope-resolver';
+import { SCOPE_RESOLVER, ScopeChain, ScopeResolver } from '../scopes/scopes';
 import { settings } from './settings.schema';
 
-export interface ScopeRef {
+export interface SettingScope {
   scopeType: SettingScopeType;
   scopeId: string;
 }
@@ -23,10 +24,16 @@ export class SettingsService {
     @Inject(SCOPE_RESOLVER) private readonly scopes: ScopeResolver,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly access: AccessService,
   ) {}
 
-  async effective(db: Db, tenantId: string, ref: ScopeRef): Promise<EffectiveSetting[]> {
-    const chain = await this.requireChain(db, tenantId, ref);
+  async effective(
+    db: Db,
+    tenantId: string,
+    ref: SettingScope,
+    permission?: string,
+  ): Promise<EffectiveSetting[]> {
+    const chain = await this.requireChain(db, tenantId, ref, permission);
     const ids = [chain.organizationId, chain.hospitalId, chain.branchId].filter((x): x is string => !!x);
     const rows = await db
       .select({
@@ -42,14 +49,21 @@ export class SettingsService {
   }
 
   /** Effective value of one key for use by other modules. */
-  async value<T = unknown>(db: Db, tenantId: string, key: string, ref: ScopeRef): Promise<T> {
+  async value<T = unknown>(db: Db, tenantId: string, key: string, ref: SettingScope): Promise<T> {
     const all = await this.effective(db, tenantId, ref);
     const hit = all.find((s) => s.key === key);
     if (!hit) throw new Error(`Unknown setting ${key}`);
     return hit.value as T;
   }
 
-  async put(db: Db, tenantId: string, key: string, ref: ScopeRef, value: unknown, expectedVersion?: number) {
+  async put(
+    db: Db,
+    tenantId: string,
+    key: string,
+    ref: SettingScope,
+    value: unknown,
+    expectedVersion?: number,
+  ) {
     const def = settingDefinitionByKey.get(key);
     if (!def) throw Errors.notFound('Setting');
     if (!def.scopes.includes(ref.scopeType)) {
@@ -71,7 +85,7 @@ export class SettingsService {
         })),
       );
     }
-    await this.requireChain(db, tenantId, ref);
+    await this.requireChain(db, tenantId, ref, 'settings:edit');
     const actorId = RequestContextStore.get()?.actor?.id ?? null;
     const existing = await this.findOverride(db, key, ref);
 
@@ -121,9 +135,15 @@ export class SettingsService {
   }
 
   /** Removes an override so the value is inherited again. */
-  async remove(db: Db, tenantId: string, key: string, ref: ScopeRef, expectedVersion: number): Promise<void> {
+  async remove(
+    db: Db,
+    tenantId: string,
+    key: string,
+    ref: SettingScope,
+    expectedVersion: number,
+  ): Promise<void> {
     if (!settingDefinitionByKey.has(key)) throw Errors.notFound('Setting');
-    await this.requireChain(db, tenantId, ref);
+    await this.requireChain(db, tenantId, ref, 'settings:edit');
     const existing = await this.findOverride(db, key, ref);
     if (!existing) throw Errors.notFound('Setting override');
     const deleted = await db
@@ -148,7 +168,7 @@ export class SettingsService {
     });
   }
 
-  private async findOverride(db: Db, key: string, ref: ScopeRef) {
+  private async findOverride(db: Db, key: string, ref: SettingScope) {
     const rows = await db
       .select({ id: settings.id, value: settings.value, version: settings.version })
       .from(settings)
@@ -159,9 +179,15 @@ export class SettingsService {
     return rows[0];
   }
 
-  private async requireChain(db: Db, tenantId: string, ref: ScopeRef): Promise<ScopeChain> {
+  private async requireChain(
+    db: Db,
+    tenantId: string,
+    ref: SettingScope,
+    permission?: string,
+  ): Promise<ScopeChain> {
     const chain = await this.scopes.resolve(db, tenantId, ref.scopeType, ref.scopeId);
     if (!chain) throw Errors.notFound('Scope');
+    if (permission) this.access.assert(permission, chain, 'Scope');
     return chain;
   }
 }

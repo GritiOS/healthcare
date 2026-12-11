@@ -36,10 +36,13 @@ describe('update contracts', () => {
 });
 
 describe('setting definitions', () => {
-  it.each(SETTING_DEFINITIONS.map((d) => [d.key, d] as const))('%s default passes its own schema', (_k, def) => {
-    expect(def.schema.safeParse(def.defaultValue).success).toBe(true);
-    expect(def.scopes.length).toBeGreaterThan(0);
-  });
+  it.each(SETTING_DEFINITIONS.map((d) => [d.key, d] as const))(
+    '%s default passes its own schema',
+    (_k, def) => {
+      expect(def.schema.safeParse(def.defaultValue).success).toBe(true);
+      expect(def.scopes.length).toBeGreaterThan(0);
+    },
+  );
   it('keys are unique', () => {
     const keys = SETTING_DEFINITIONS.map((d) => d.key);
     expect(new Set(keys).size).toBe(keys.length);

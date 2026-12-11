@@ -1,12 +1,13 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import { sql } from 'drizzle-orm';
+import { AuditSealer } from '../audit/audit-sealer';
 import { ENV, Env } from '../config/env';
 import { DatabaseService } from '../database/database.service';
 
 const QUEUE = 'platform-maintenance';
 
-/** Scheduled platform maintenance: keeps audit partitions created ahead of time. */
+/** Scheduled platform maintenance: audit partitions ahead of time and audit sealing. */
 @Injectable()
 export class MaintenanceJobs implements OnModuleDestroy {
   private readonly logger = new Logger(MaintenanceJobs.name);
@@ -15,6 +16,7 @@ export class MaintenanceJobs implements OnModuleDestroy {
 
   constructor(
     private readonly db: DatabaseService,
+    private readonly sealer: AuditSealer,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -35,13 +37,14 @@ export class MaintenanceJobs implements OnModuleDestroy {
       { pattern: '15 2 * * *' },
       { name: 'audit-partitions' },
     );
+    await this.queue.upsertJobScheduler('audit-seal', { every: 10 * 60 * 1000 }, { name: 'audit-seal' });
     this.worker = new Worker(
       QUEUE,
       async (job) => {
-        if (job.name === 'audit-partitions') {
-          const created = await this.ensureAuditPartitions();
-          this.logger.log({ created }, 'Audit partitions ensured');
-        }
+        if (job.name === 'audit-partitions')
+          this.logger.log({ created: await this.ensureAuditPartitions() }, 'Audit partitions ensured');
+        if (job.name === 'audit-seal')
+          this.logger.log({ seals: await this.sealer.sealAll() }, 'Audit events sealed');
       },
       { connection },
     );

@@ -1,3 +1,4 @@
+import IORedis from 'ioredis';
 import { Client } from 'pg';
 import type { TestProject } from 'vitest/node';
 import { enableLocalRoleLogins } from '../../src/platform/database/local-roles';
@@ -26,6 +27,11 @@ export default async function setup(project: TestProject) {
   url.pathname = `/${name}`;
   await migrate(url.toString(), MIGRATIONS_DIR);
   await enableLocalRoleLogins(url.toString());
+  // Rate-limit counters from earlier runs would otherwise leak into this run (shared local Redis).
+  const redis = new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
+  const keys = await redis.keys('rl:*');
+  if (keys.length) await redis.del(...keys);
+  await redis.quit();
   project.provide('testDb', { name, host: url.hostname, port: url.port || '5432', adminUrl: url.toString() });
 
   return async () => {

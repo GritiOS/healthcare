@@ -1,12 +1,8 @@
 /**
  * Permission catalogue: the single source of permission keys (ROLE_PERMISSION_MATRIX.md §10).
- * Keys are `resource:action`. Tenants cannot invent permissions; role templates arrive in Phase 04.
+ * Keys are `resource:action`. Tenants cannot invent permissions; they combine them into roles.
  */
-export const PERMISSIONS = {
-  'platform.tenant:view': 'View tenants on the platform',
-  'platform.tenant:create': 'Register new tenants',
-  'platform.tenant:edit': 'Edit tenant details',
-  'platform.tenant:status': 'Suspend, reactivate or deactivate tenants',
+export const TENANT_PERMISSIONS = {
   'organization:view': 'View the organization profile',
   'organization:edit': 'Edit the organization profile',
   'hospital:view': 'View hospitals',
@@ -15,12 +11,179 @@ export const PERMISSIONS = {
   'branch:view': 'View branches',
   'branch:create': 'Create branches',
   'branch:edit': 'Edit, activate and deactivate branches',
+  'department:view': 'View departments',
+  'department:create': 'Create departments',
+  'department:edit': 'Edit, activate and deactivate departments',
   'settings:view': 'View settings',
   'settings:edit': 'Change settings',
+  'user:view': 'View staff users',
+  'user:create': 'Invite staff users',
+  'user:edit': 'Edit staff users, suspend them and assign roles',
+  'role:view': 'View roles',
+  'role:create': 'Create custom roles',
+  'role:edit': 'Edit custom roles',
+  'role:delete': 'Delete unused custom roles',
+  'audit:view': 'View the audit log',
+  'support_access:approve': 'Approve or revoke platform support access',
 } as const;
 
+export const PLATFORM_PERMISSIONS = {
+  'platform.tenant:view': 'View tenants on the platform',
+  'platform.tenant:create': 'Register new tenants',
+  'platform.tenant:edit': 'Edit tenant details',
+  'platform.tenant:status': 'Suspend, reactivate or deactivate tenants',
+  'platform.user:view': 'View platform staff',
+  'platform.user:create': 'Invite platform staff',
+  'platform.user:edit': 'Change platform staff roles and status',
+  'platform.audit:view': 'View the platform audit log',
+  'platform.support:request': 'Request support access to a tenant',
+} as const;
+
+export const PERMISSIONS = { ...TENANT_PERMISSIONS, ...PLATFORM_PERMISSIONS } as const;
+
+export type TenantPermission = keyof typeof TENANT_PERMISSIONS;
+export type PlatformPermission = keyof typeof PLATFORM_PERMISSIONS;
 export type Permission = keyof typeof PERMISSIONS;
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
+export const ALL_TENANT_PERMISSIONS = Object.keys(TENANT_PERMISSIONS) as TenantPermission[];
 
 export const isPermission = (value: string): value is Permission => value in PERMISSIONS;
+export const isTenantPermission = (value: string): value is TenantPermission => value in TENANT_PERMISSIONS;
+
+/** Read-only subset granted during approved platform support access (AR-10). */
+export const SUPPORT_ACCESS_PERMISSIONS = ALL_TENANT_PERMISSIONS.filter((p) => p.endsWith(':view'));
+
+export type ScopeType = 'organization' | 'hospital' | 'branch' | 'department';
+
+export interface RoleTemplate {
+  name: string;
+  description: string;
+  /** Scope at which the role is normally assigned (a hint for the user interface). */
+  defaultScope: ScopeType;
+  permissions: readonly TenantPermission[];
+}
+
+const BASE_VIEW: TenantPermission[] = [
+  'organization:view',
+  'hospital:view',
+  'branch:view',
+  'department:view',
+  'settings:view',
+];
+
+/**
+ * System role templates (ROLE_PERMISSION_MATRIX.md §3). Copied into every tenant as non-editable system roles and
+ * re-synchronized when the product changes them. Later phases add their permissions here.
+ */
+export const ROLE_TEMPLATES = {
+  hospital_owner: {
+    name: 'Hospital Owner',
+    description: 'Owns the organization account. Full administrative access.',
+    defaultScope: 'organization',
+    permissions: ALL_TENANT_PERMISSIONS,
+  },
+  hospital_admin: {
+    name: 'Hospital Admin',
+    description: 'Administers the organization or a hospital.',
+    defaultScope: 'organization',
+    permissions: ALL_TENANT_PERMISSIONS,
+  },
+  branch_admin: {
+    name: 'Branch Admin',
+    description: 'Administers one branch: departments, settings and staff.',
+    defaultScope: 'branch',
+    permissions: [
+      ...BASE_VIEW,
+      'branch:edit',
+      'department:create',
+      'department:edit',
+      'settings:edit',
+      'user:view',
+      'user:create',
+      'user:edit',
+      'role:view',
+      'audit:view',
+    ],
+  },
+  department_head: {
+    name: 'Department Head',
+    description: 'Leads a department.',
+    defaultScope: 'department',
+    permissions: [...BASE_VIEW, 'department:edit', 'user:view', 'role:view'],
+  },
+  receptionist: {
+    name: 'Receptionist',
+    description: 'Front desk.',
+    defaultScope: 'branch',
+    permissions: BASE_VIEW,
+  },
+  doctor: {
+    name: 'Doctor',
+    description: 'Clinician who prescribes.',
+    defaultScope: 'branch',
+    permissions: BASE_VIEW,
+  },
+  nurse: { name: 'Nurse', description: 'Nursing staff.', defaultScope: 'department', permissions: BASE_VIEW },
+  lab_technician: {
+    name: 'Lab Technician',
+    description: 'Laboratory staff.',
+    defaultScope: 'branch',
+    permissions: BASE_VIEW,
+  },
+  radiologist: {
+    name: 'Radiologist',
+    description: 'Radiology reporting.',
+    defaultScope: 'branch',
+    permissions: BASE_VIEW,
+  },
+  pharmacist: {
+    name: 'Pharmacist',
+    description: 'Pharmacy staff.',
+    defaultScope: 'branch',
+    permissions: BASE_VIEW,
+  },
+  billing_executive: {
+    name: 'Billing Executive',
+    description: 'Billing counter.',
+    defaultScope: 'branch',
+    permissions: BASE_VIEW,
+  },
+  accountant: {
+    name: 'Accountant',
+    description: 'Finance and accounts.',
+    defaultScope: 'hospital',
+    permissions: BASE_VIEW,
+  },
+  inventory_manager: {
+    name: 'Inventory Manager',
+    description: 'Stores and purchase.',
+    defaultScope: 'hospital',
+    permissions: BASE_VIEW,
+  },
+  hr_manager: {
+    name: 'HR Manager',
+    description: 'Staff administration.',
+    defaultScope: 'organization',
+    permissions: [...BASE_VIEW, 'user:view', 'user:create', 'user:edit', 'role:view'],
+  },
+} as const satisfies Record<string, RoleTemplate>;
+
+export type RoleTemplateKey = keyof typeof ROLE_TEMPLATES;
+export const OWNER_ROLE_KEY: RoleTemplateKey = 'hospital_owner';
+
+export type PlatformRole = 'super_admin' | 'support_admin';
+
+export const PLATFORM_ROLES: Record<
+  PlatformRole,
+  { name: string; permissions: readonly PlatformPermission[] }
+> = {
+  super_admin: {
+    name: 'Super Admin',
+    permissions: Object.keys(PLATFORM_PERMISSIONS) as PlatformPermission[],
+  },
+  support_admin: {
+    name: 'SaaS Support Admin',
+    permissions: ['platform.tenant:view', 'platform.support:request'],
+  },
+};
