@@ -297,3 +297,20 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - Notes are written only by the visit's doctor; only the author edits, signs, discards or amends (R10-6).
 - Receptionists, billing staff, lab, radiology and pharmacy roles cannot read clinical documents.
 - Entered in error needs a second person with `clinical_document:void`; the author corrects by amendment (R10-9).
+
+## 18. Implementation status (Phase 11)
+
+| Permission | Granted by default to |
+|---|---|
+| `prescription:view` (read, print and email signed prescriptions) | Department Head, Doctor, Nurse, Pharmacist |
+| `order:view` (see investigation and procedure orders) | Branch Admin, Department Head, Receptionist, Doctor, Nurse, Lab Technician, Radiologist, Billing Executive |
+| `order:create` (place and cancel orders) | Branch Admin, Receptionist (as advised), Doctor |
+
+- Hospital Owner and Hospital Admin hold all of them.
+- Diagnoses and prescriptions are clinical documents: written and signed by the visit's doctor with
+  `clinical_document:write`; signing a prescription also needs a prescriber profile with a registration number.
+- Pharmacists read prescriptions but not the rest of the clinical record; receptionists do not read prescriptions.
+- Orders placed by the desk record the visit's doctor as the advising doctor.
+- Doctors' sets are personal: only the owner sees or changes them.
+- Branch Admin gained `order:view` and `order:create` so that branch administrators can still grant the Receptionist
+  role (a role can only be granted by someone holding all its permissions).

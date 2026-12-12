@@ -2,6 +2,33 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-12 – Phase 11: Diagnosis & Prescription (in review)
+
+### Added
+- Migration `0009_diagnosis_prescription`: clinical document kinds `diagnosis` and `prescription` (one current each
+  per visit) with a prescription number; investigation and procedure orders (`app.service_orders`); doctors'
+  personal sets (`app.doctor_sets`); charge origin `order`.
+- Diagnosis: ICD-10 code from a published version (version stored), diagnosis-list term or free text; primary or
+  secondary; provisional, confirmed or differential; one primary needed to sign; setting `diagnosis.codingRequired`.
+- Prescription: lines from the medicine list or typed, advice and review date; record checks against the patient's
+  allergies (blocking unless a reason is given, stored with the prescription), duplicate generics and unknown
+  allergy status (warnings); Schedule X and narcotic medicines refused (P11-1); signing needs a prescriber with a
+  registration number; number issued at the first signature and kept by amendments.
+- Orders: lab, radiology and procedure services, numbered (`numbering.lab_order`, new `numbering.service_order`) and
+  charged at the tariff ("not priced" without one); cancel with a reason cancels the unbilled charge; billed orders
+  cannot be cancelled; a cancelled visit cancels its orders.
+- PDFs rendered on the server and never stored: prescription (letterhead, doctor registration, patient, vitals,
+  diagnoses, medicines, investigations, advice, signature line; "replaced" banner on superseded versions), bill and
+  receipt. Settings `print.paperSize` (A4/A5), `print.footerNote`, `prescription.showDiagnosis`.
+- Email sharing of the signed prescription with the PDF attached, queued through the notification service, refused
+  without a recorded email or after an email opt-out.
+- Web: Diagnosis and Prescription cards with alerts and the allergy-reason dialog, personal sets, Investigations card,
+  Print / PDF and Email buttons, patient Prescriptions and Orders tabs, bill and receipt PDF buttons.
+- Permissions `prescription:view`, `order:view`, `order:create`.
+
+### Decided
+- Phase 10 approved (2026-12-12). Open: P11-1 (legal rules for e-prescribing Schedule X and narcotic medicines).
+
 ## 2026-12-12 – Phase 10: EMR & Clinical Assessment (approved)
 
 ### Added

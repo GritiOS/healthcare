@@ -232,6 +232,17 @@ charges are locked (`FOR UPDATE`) while a bill is issued; payments lock their bi
 Clinical documents are registered with the merge service and the patient timeline. BMI and range flags are
 calculated when read, not stored.
 
+### 6.9 Diagnosis, prescription and orders (Phase 11 — implemented in `migrations/0009_diagnosis_prescription.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.clinical_documents` (changed) | Kinds `diagnosis` and `prescription`; `document_number` only on prescriptions and required once signed (check constraints). One current consultation note, diagnosis and prescription per visit (partial unique index `ux_clinical_documents_one_per_visit`, replacing the consultation-only index) |
+| `app.service_orders` | Lab, radiology and procedure orders: number, visit, patient, hospital, branch, service snapshot (code, name, kind), priority, clinical note, advising doctor, ordering user, charge, status ordered → cancelled (reason, time, user). Cancelled rows are final except `patient_id` for merges (`prevent_finalized_mutation`). Unique number per organization |
+| `app.doctor_sets` | A doctor's personal prescription or order set: owner membership, kind, name (unique among active sets of the owner and kind, case-insensitive), items (JSON checked by the API), active flag |
+| `app.charges` (changed) | Origin `order` |
+
+Orders are registered with the merge service and the patient timeline. No table has a `DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -244,3 +255,4 @@ calculated when read, not stored.
 | 08 | §6.6 | **Implemented** (`0006_appointments.sql`) |
 | 09 | §6.7 | **Implemented** (`0007_opd_billing.sql`) |
 | 10 | §6.8 | **Implemented** (`0008_clinical_documents.sql`) |
+| 11 | §6.9 | **Implemented** (`0009_diagnosis_prescription.sql`) |

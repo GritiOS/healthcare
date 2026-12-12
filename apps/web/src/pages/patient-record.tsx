@@ -38,17 +38,29 @@ import { ReactNode, useState } from 'react';
 import { optionLabel, useBranches, useMasterOptions } from '../lib/data';
 import { PatientVisits } from './visits';
 import { PatientClinical } from './clinical';
+import { PatientOrders, PatientPrescriptions } from './prescribing';
 import { PatientAppointments } from './appointments';
 import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
 import { ReasonDialog } from './common';
 
 type Tab =
-  'overview' | 'appointments' | 'visits' | 'clinical' | 'summary' | 'documents' | 'consent' | 'timeline';
+  | 'overview'
+  | 'appointments'
+  | 'visits'
+  | 'clinical'
+  | 'prescriptions'
+  | 'orders'
+  | 'summary'
+  | 'documents'
+  | 'consent'
+  | 'timeline';
 const TABS: [Tab, string, string?][] = [
   ['overview', 'Overview'],
   ['appointments', 'Appointments'],
   ['visits', 'Visits'],
   ['clinical', 'Clinical record', 'clinical_document:view'],
+  ['prescriptions', 'Prescriptions', 'prescription:view'],
+  ['orders', 'Orders', 'order:view'],
   ['summary', 'Clinical summary'],
   ['documents', 'Documents'],
   ['consent', 'Privacy consent'],
@@ -189,6 +201,8 @@ export function PatientRecordPage({ id }: { id: string }) {
         {tab === 'appointments' && <PatientAppointments patientId={p.id} />}
         {tab === 'visits' && <PatientVisits patientId={p.id} />}
         {tab === 'clinical' && <PatientClinical patientId={p.id} />}
+        {tab === 'prescriptions' && <PatientPrescriptions patientId={p.id} />}
+        {tab === 'orders' && <PatientOrders patientId={p.id} />}
         {tab === 'summary' && <SummaryTab patient={p} readOnly={readOnly} />}
         {tab === 'documents' && <DocumentsTab patient={p} readOnly={readOnly} />}
         {tab === 'consent' && <ConsentTab patient={p} readOnly={readOnly} />}
@@ -1722,6 +1736,11 @@ const ACTION_LABEL: Record<string, string> = {
   'clinical_document.listed': 'Visit clinical record viewed',
   'clinical_document.viewed': 'Clinical record opened',
   'patient.chart_viewed': 'Clinical record viewed',
+  'service_order.created': 'Investigation or procedure ordered',
+  'service_order.cancelled': 'Order cancelled',
+  'prescription.printed': 'Prescription printed',
+  'prescription.shared': 'Prescription emailed',
+  'prescription.listed': 'Prescription viewed',
 };
 
 interface TimelinePage {

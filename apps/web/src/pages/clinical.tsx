@@ -38,6 +38,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ReactNode, useState } from 'react';
 import { ReasonDialog } from './common';
+import {
+  allergyAlert,
+  cleanDiagnosis,
+  cleanPrescription,
+  DiagnosisEditor,
+  DiagnosisView,
+  OrdersCard,
+  PrescriptionActions,
+  PrescriptionEditor,
+  PrescriptionView,
+  VisitPrescription,
+} from './prescribing';
 
 /**
  * Phase 10 (docs/phases/PHASE_10_EMR.md): vitals, the consultation note, template notes and attachments on the
@@ -116,7 +128,13 @@ export function VisitClinical({ visit: v }: { visit: Visit }) {
     enabled: access.has('clinical_document:view'),
   });
   const settings = useClinicalSettings(v.branchId);
-  if (!access.has('clinical_document:view')) return null;
+  if (!access.has('clinical_document:view'))
+    return (
+      <>
+        <VisitPrescription visit={v} />
+        <OrdersCard visit={v} />
+      </>
+    );
   if (docs.isError) return <Alert>{errorMessage(docs.error)}</Alert>;
   if (!docs.data || !settings.data) return <Loading />;
   const open = OPEN.includes(v.status);
@@ -131,6 +149,9 @@ export function VisitClinical({ visit: v }: { visit: Visit }) {
     <>
       <VitalsCard ctx={ctx} docs={all.filter((d) => d.kind === 'vitals')} />
       <ConsultationCard ctx={ctx} doc={all.find((d) => d.kind === 'consultation_note')} />
+      <SingleDocCard ctx={ctx} kind="diagnosis" doc={all.find((d) => d.kind === 'diagnosis')} />
+      <SingleDocCard ctx={ctx} kind="prescription" doc={all.find((d) => d.kind === 'prescription')} />
+      <OrdersCard visit={v} />
       <TemplateNotesCard ctx={ctx} docs={all.filter((d) => d.kind === 'template_note')} />
       <AttachmentsCard ctx={ctx} />
     </>
@@ -388,6 +409,57 @@ function ConsultationCard({ ctx, doc }: { ctx: Ctx; doc: Doc | undefined }) {
           {ctx.open && ctx.isVisitDoctor && ctx.visit.status === 'arrived'
             ? 'Start the consultation to write the note.'
             : 'No consultation note.'}
+        </p>
+      ) : (
+        <NoteDocument ctx={ctx} doc={doc} />
+      )}
+    </Card>
+  );
+}
+
+/** Diagnosis and prescription: one current document per visit, written by the visit's doctor (R11-1). */
+function SingleDocCard({
+  ctx,
+  kind,
+  doc,
+}: {
+  ctx: Ctx;
+  kind: 'diagnosis' | 'prescription';
+  doc: Doc | undefined;
+}) {
+  const api = useApi();
+  const access = useAccess();
+  const refresh = useRefresh(ctx.visit.id);
+  const title = kind === 'diagnosis' ? 'Diagnosis' : 'Prescription';
+  const start = useMutation({
+    mutationFn: () =>
+      api.post(`/api/v1/visits/${ctx.visit.id}/documents`, {
+        kind,
+        content: kind === 'diagnosis' ? { entries: [] } : { items: [] },
+      }),
+    onSuccess: refresh,
+  });
+  const canStart =
+    !doc &&
+    ctx.open &&
+    ctx.isVisitDoctor &&
+    access.has('clinical_document:write') &&
+    ctx.visit.status !== 'arrived';
+  return (
+    <Card
+      title={title}
+      actions={
+        canStart && (
+          <Button busy={start.isPending} onClick={() => start.mutate()}>
+            {kind === 'diagnosis' ? 'Add diagnosis' : 'Write prescription'}
+          </Button>
+        )
+      }
+    >
+      {start.isError && <Alert>{errorMessage(start.error)}</Alert>}
+      {!doc ? (
+        <p className="text-sm text-slate-600">
+          {kind === 'diagnosis' ? 'No diagnosis recorded.' : 'No prescription.'}
         </p>
       ) : (
         <NoteDocument ctx={ctx} doc={doc} />
@@ -786,6 +858,9 @@ function NoteEditor({
   onChange: (v: Values) => void;
   errors: Record<string, string>;
 }) {
+  if (doc.kind === 'diagnosis') return <DiagnosisEditor value={value} onChange={onChange} errors={errors} />;
+  if (doc.kind === 'prescription')
+    return <PrescriptionEditor value={value} onChange={onChange} errors={errors} alerts={doc.alerts} />;
   return doc.kind === 'template_note' && doc.template ? (
     <TemplateEditor definition={doc.template.definition} value={value} onChange={onChange} errors={errors} />
   ) : (
@@ -794,6 +869,8 @@ function NoteEditor({
 }
 
 export function NoteView({ doc }: { doc: Doc }) {
+  if (doc.kind === 'diagnosis') return <DiagnosisView content={doc.content} />;
+  if (doc.kind === 'prescription') return <PrescriptionView doc={doc} />;
   return doc.kind === 'template_note' && doc.template ? (
     <TemplateView definition={doc.template.definition} content={doc.content} />
   ) : (
@@ -801,7 +878,14 @@ export function NoteView({ doc }: { doc: Doc }) {
   );
 }
 
-const clean = (doc: Doc, v: Values) => (doc.kind === 'consultation_note' ? cleanConsultation(v) : v);
+const clean = (doc: Doc, v: Values) =>
+  doc.kind === 'consultation_note'
+    ? cleanConsultation(v)
+    : doc.kind === 'diagnosis'
+      ? cleanDiagnosis(v)
+      : doc.kind === 'prescription'
+        ? cleanPrescription(v)
+        : v;
 
 function NoteDocument({ ctx, doc }: { ctx: Ctx; doc: Doc }) {
   const api = useApi();
@@ -817,7 +901,9 @@ function NoteDocument({ ctx, doc }: { ctx: Ctx; doc: Doc }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'save' | 'sign'>('');
   const [saved, setSaved] = useState(false);
-  const [dialog, setDialog] = useState<'' | 'amend' | 'addendum' | 'discard' | 'void' | 'history'>('');
+  const [dialog, setDialog] = useState<
+    '' | 'amend' | 'addendum' | 'discard' | 'void' | 'history' | 'allergy'
+  >('');
   const [st, tone] = STATUS[doc.status];
 
   const save = async (andSign: boolean) => {
@@ -838,8 +924,11 @@ function NoteDocument({ ctx, doc }: { ctx: Ctx; doc: Doc }) {
       else setSaved(true);
       await refresh();
     } catch (err) {
-      setErrors(fieldErrors(err));
-      setError(errorMessage(err));
+      if (allergyAlert(err)) setDialog('allergy');
+      else {
+        setErrors(fieldErrors(err));
+        setError(errorMessage(err));
+      }
       await refresh();
     } finally {
       setBusy('');
@@ -918,7 +1007,7 @@ function NoteDocument({ ctx, doc }: { ctx: Ctx; doc: Doc }) {
               Amend
             </Button>
           )}
-          {doc.status === 'final' && access.has('clinical_document:write') && (
+          {doc.status === 'final' && doc.kind !== 'prescription' && access.has('clinical_document:write') && (
             <Button variant="ghost" onClick={() => setDialog('addendum')}>
               Add addendum
             </Button>
@@ -957,6 +1046,21 @@ function NoteDocument({ ctx, doc }: { ctx: Ctx; doc: Doc }) {
         }}
       />
       <VoidDialog doc={dialog === 'void' ? doc : null} onClose={() => setDialog('')} onDone={refresh} />
+      <ReasonDialog
+        title={dialog === 'allergy' ? 'Sign despite a recorded allergy' : null}
+        action="Sign with this reason"
+        danger
+        onClose={() => setDialog('')}
+        onSubmit={async (allergyReason) => {
+          await api.post(
+            `/api/v1/clinical-documents/${doc.id}/sign`,
+            { allergyReason },
+            { version: doc.version },
+          );
+          await refresh();
+        }}
+      />
+      <PrescriptionActions doc={doc} />
     </div>
   );
 }
@@ -965,16 +1069,21 @@ function AmendForm({ doc, onDone }: { doc: Doc; onDone: () => Promise<unknown> }
   const api = useApi();
   const [value, setValue] = useState<Values>(doc.content);
   const [reason, setReason] = useState('');
+  const [allergyReason, setAllergyReason] = useState('');
+  const [needsAllergyReason, setNeedsAllergyReason] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const m = useMutation({
     mutationFn: () =>
       api.post(
         `/api/v1/clinical-documents/${doc.id}/amend`,
-        { reason, content: clean(doc, value) },
+        { reason, content: clean(doc, value), allergyReason: allergyReason.trim() || undefined },
         { version: doc.version },
       ),
     onSuccess: onDone,
-    onError: (err) => setErrors(fieldErrors(err)),
+    onError: (err) => {
+      setErrors(fieldErrors(err));
+      if (allergyAlert(err)) setNeedsAllergyReason(true);
+    },
   });
   return (
     <div className="grid gap-4">
@@ -985,6 +1094,11 @@ function AmendForm({ doc, onDone }: { doc: Doc; onDone: () => Promise<unknown> }
       <Field label="Reason for the amendment" error={errors.reason}>
         {(p) => <Input {...p} value={reason} onChange={(e) => setReason(e.target.value)} />}
       </Field>
+      {needsAllergyReason && (
+        <Field label="Reason to prescribe despite the recorded allergy" error={errors.allergyReason}>
+          {(p) => <Input {...p} value={allergyReason} onChange={(e) => setAllergyReason(e.target.value)} />}
+        </Field>
+      )}
       {m.isError && <Alert>{errorMessage(m.error)}</Alert>}
       <div>
         <Button busy={m.isPending} disabled={reason.trim().length < 3} onClick={() => m.mutate()}>

@@ -23,21 +23,22 @@ const TIMING: Record<string, string> = {
   bedtime: 'at bedtime',
 };
 
-const date = (d: Date | string) =>
-  new Date(d).toLocaleDateString('en-IN', {
+/** Calendar dates (service and review dates) are printed as they are, without a time-zone shift. */
+const date = (d: string) =>
+  new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-    timeZone: 'Asia/Kolkata',
+    timeZone: 'UTC',
   });
-const dateTime = (d: Date) =>
+const dateTime = (d: Date, timeZone: string) =>
   d.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
+    timeZone,
   });
 
 /** Age in years (months under two years), as printed on the prescription. */
@@ -80,6 +81,7 @@ interface PrintData {
   orders: { name: string; priority: string; note: string | null }[];
   paperSize: PaperSize;
   footerNote: string;
+  timeZone: string;
   replacedBy: number | null;
 }
 
@@ -164,7 +166,7 @@ export class PrescriptionsService implements OnModuleInit {
     visit: VisitInfo,
   ): Promise<PrintData> {
     const scope = { scopeType: 'branch' as const, scopeId: row.branchId };
-    const [letterhead, prescriber, patient, orders, paperSize, footerNote, showDiagnosis] = await Promise.all(
+    const [letterhead, prescriber, patient, orders, paperSize, footerNote, showDiagnosis, timeZone] = await Promise.all(
       [
         this.source.letterhead(db, row.branchId),
         this.source.prescriber(db, row.authorMembershipId),
@@ -173,6 +175,7 @@ export class PrescriptionsService implements OnModuleInit {
         this.settings.value<PaperSize>(db, tenantId, 'print.paperSize', scope),
         this.settings.value<string>(db, tenantId, 'print.footerNote', scope),
         this.settings.value<boolean>(db, tenantId, 'prescription.showDiagnosis', scope),
+        this.settings.value<string>(db, tenantId, 'general.timeZone', scope),
       ],
     );
     const current = (kind: 'vitals' | 'diagnosis') =>
@@ -216,6 +219,7 @@ export class PrescriptionsService implements OnModuleInit {
       orders,
       paperSize,
       footerNote,
+      timeZone,
       replacedBy: next ? next.versionNo : null,
     };
   }
@@ -302,7 +306,7 @@ export class PrescriptionsService implements OnModuleInit {
     w.space(1.2);
     w.rule();
     w.text(
-      `Electronically signed by ${p?.name ?? ''} on ${dateTime(row.signedAt!)} · version ${row.versionNo} · SHA-256 ${row.contentSha256?.slice(0, 16)}`,
+      `Electronically signed by ${p?.name ?? ''} on ${dateTime(row.signedAt!, d.timeZone)} · version ${row.versionNo} · SHA-256 ${row.contentSha256?.slice(0, 16)}`,
       { muted: true, size: 7.5 },
     );
     if (row.amendReason) w.text(`Amended: ${row.amendReason}`, { muted: true, size: 7.5 });

@@ -11,14 +11,14 @@ import { BillsService } from './bills.service';
 
 export const money = (minor: number) =>
   `₹${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const when = (iso: string) =>
+const when = (iso: string, timeZone: string) =>
   new Date(iso).toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
+    timeZone,
   });
 const MODES: Record<string, string> = {
   cash: 'Cash',
@@ -59,6 +59,10 @@ export class BillPrintService {
     });
   }
 
+  private zone(db: Db, tenantId: string, branchId: string) {
+    return this.settings.value<string>(db, tenantId, 'general.timeZone', { scopeType: 'branch', scopeId: branchId });
+  }
+
   private footer(db: Db, tenantId: string, branchId: string) {
     return this.settings.value<string>(db, tenantId, 'print.footerNote', {
       scopeType: 'branch',
@@ -68,10 +72,12 @@ export class BillPrintService {
 
   async billPdf(db: Db, tenantId: string, id: string) {
     const bill = await this.bills.get(db, id);
-    const [size, footer] = await Promise.all([
+    const [size, footer, tz] = await Promise.all([
       this.paper(db, tenantId, bill.branchId),
       this.footer(db, tenantId, bill.branchId),
+      this.zone(db, tenantId, bill.branchId),
     ]);
+    const at = (iso: string) => when(iso, tz);
     await this.audit.record(db, {
       tenantId,
       action: 'bill.printed',
@@ -82,10 +88,10 @@ export class BillPrintService {
     const bytes = await this.pdf.render(size, { title: `Bill ${bill.number}` }, (w) => {
       this.header(w, bill, bill.issuer.gstin ? 'Tax invoice / Bill of supply' : 'Bill');
       if (bill.status === 'cancelled')
-        w.banner(`Cancelled on ${when(bill.cancelledAt!)}: ${bill.cancelReason}`, 'danger');
+        w.banner(`Cancelled on ${at(bill.cancelledAt!)}: ${bill.cancelReason}`, 'danger');
       w.pairs([
         ['Bill', bill.number],
-        ['Date', when(bill.issuedAt)],
+        ['Date', at(bill.issuedAt)],
         ['Visit', bill.encounterNumber],
       ]);
       w.pairs([
@@ -131,7 +137,7 @@ export class BillPrintService {
           ],
           received.map((p) => [
             p.receiptNumber,
-            when(p.receivedAt),
+            at(p.receivedAt),
             MODES[p.mode] ?? p.mode,
             money(p.amountMinor),
           ]),
@@ -152,10 +158,12 @@ export class BillPrintService {
     if (!row) throw Errors.notFound('Payment');
     const bill = await this.bills.get(db, row.billId);
     const p: Payment = bill.payments.find((x) => x.id === paymentId)!;
-    const [size, footer] = await Promise.all([
+    const [size, footer, tz] = await Promise.all([
       this.paper(db, tenantId, bill.branchId),
       this.footer(db, tenantId, bill.branchId),
+      this.zone(db, tenantId, bill.branchId),
     ]);
+    const at = (iso: string) => when(iso, tz);
     await this.audit.record(db, {
       tenantId,
       action: 'payment.receipt_printed',
@@ -165,10 +173,10 @@ export class BillPrintService {
     });
     const bytes = await this.pdf.render(size, { title: `Receipt ${p.receiptNumber}` }, (w) => {
       this.header(w, bill, 'Payment receipt');
-      if (p.status === 'voided') w.banner(`Voided on ${when(p.voidedAt!)}: ${p.voidReason}`, 'danger');
+      if (p.status === 'voided') w.banner(`Voided on ${at(p.voidedAt!)}: ${p.voidReason}`, 'danger');
       w.pairs([
         ['Receipt', p.receiptNumber],
-        ['Date', when(p.receivedAt)],
+        ['Date', at(p.receivedAt)],
       ]);
       w.pairs([
         ['Patient', bill.patient.name],

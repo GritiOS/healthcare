@@ -38,7 +38,7 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 08 | Appointment management | Implementation | Done (approved 2026-12-12) |
 | 09 | OPD & consultation | Implementation | Done (approved 2026-12-12) |
 | 10 | EMR & clinical assessment | Implementation | Done (approved 2026-12-12) |
-| 11 | Diagnosis & prescription | Implementation | Designing |
+| 11 | Diagnosis & prescription | Implementation | In review |
 | 12 | Laboratory & radiology | Implementation | Not started |
 | 13 | Billing & pharmacy | Implementation | Not started |
 | 14 | IPD & nursing | Implementation | Not started |

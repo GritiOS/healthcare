@@ -366,3 +366,24 @@ working.
 
 Changed: `POST /api/v1/visits/{id}/complete` answers `409 drafts_open` (with `drafts`) while unsigned notes exist,
 unless `draftsReason` is given. `POST /api/v1/patients/{id}/documents` accepts `encounterId`.
+
+### Phase 11
+
+Diagnosis and prescription are clinical document kinds and use the Phase 10 document endpoints (create, edit, sign,
+amend, history). PDFs are rendered from signed versions on every request and are never stored; printing is audited.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/visits/{id}/documents` | `clinical_document:write`, visit doctor | Also `kind: diagnosis` (`content.entries`: `code {versionId, code}`, `termId` or `text`; `type`; `certainty`; `note`) and `kind: prescription` (`content.items`, `advice`, `reviewDate`); one current each per visit (`409 diagnosis_exists` / `prescription_exists`). Drafts of prescriptions carry `alerts` |
+| POST | `/api/v1/clinical-documents/{id}/sign` | author, draft only | Optional `allergyReason`. Diagnosis: `422 primary`, `422 coding_required`. Prescription: `422 empty`, `422 controlled`, `409 registration_missing`, `409 allergy_alert` (with `alerts`); returns `documentNumber` |
+| POST | `/api/v1/clinical-documents/{id}/amend` | author, signed only | Optional `allergyReason`; prescriptions keep their number |
+| GET | `/api/v1/visits/{id}/prescription` | `prescription:view` | The visit's current signed prescription |
+| GET | `/api/v1/patients/{id}/prescriptions[?limit]` | `prescription:view` | Signed prescriptions across visits |
+| GET | `/api/v1/clinical-documents/{id}/pdf` | `prescription:view` | `application/pdf`, `no-store`; signed and superseded versions only (`409` for drafts) |
+| POST | `/api/v1/clinical-documents/{id}/share` | `prescription:view` | `{channel: "email"}`; current signed version; `409 no_email`, `409 opted_out`; 202 `{queued, recipient}` (masked) |
+| GET · POST | `/api/v1/visits/{id}/orders` | `order:view` · `order:create` | `items[] {serviceId, priority, clinicalNote}` of lab, radiology or procedure services (`422 not_orderable`); open or completed visits; numbered and charged at the tariff (`charge: null` when not priced). Blocked in read-only subscription states |
+| GET | `/api/v1/patients/{id}/orders[?limit]` | `order:view` | Orders across visits |
+| POST | `/api/v1/orders/{id}/cancel` | `order:create` | `If-Match`, reason; cancels the unbilled charge; `409 order_billed` |
+| GET · POST | `/api/v1/doctor-sets[?kind]` | `clinical_document:write` | The caller's own prescription and order sets; `409 duplicate_name` |
+| PATCH | `/api/v1/doctor-sets/{id}` | `clinical_document:write`, owner | `If-Match`; `name`, `items`, `isActive` |
+| GET | `/api/v1/bills/{id}/pdf` · `/api/v1/payments/{id}/receipt` | `bill:view` | Bill and receipt PDFs |

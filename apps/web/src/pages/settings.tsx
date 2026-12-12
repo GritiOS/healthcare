@@ -146,6 +146,7 @@ const DOC_LABELS: Record<(typeof DOCUMENT_TYPES)[number], string> = {
   visit: 'OPD visit',
   prescription: 'Prescription',
   lab_order: 'Lab order',
+  service_order: 'Radiology and procedure order',
   bill: 'Bill / invoice',
   receipt: 'Receipt',
   admission: 'IPD admission',

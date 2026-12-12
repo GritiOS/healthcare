@@ -1,6 +1,6 @@
 # Phase 11 – Diagnosis & Prescription
 
-Status: **In progress** · Date: 2026-12-12 · Roadmap row 11 · Modules: I (Diagnosis), J (Prescription), Order
+Status: **In review** · Date: 2026-12-12 · Roadmap row 11 · Modules: I (Diagnosis), J (Prescription), Order
 service (investigation and procedure orders, ADJ-09), PDF rendering (ADJ-08), sharing through the notification
 service
 
@@ -30,13 +30,13 @@ Recommended options taken (routine):
 | R11-5 | Safety checks, computed from the patient's record and shown while writing: a line that matches an active medication allergy (same medicine, or the allergy substance found in the generic or brand name) blocks signing unless the doctor gives a reason, which is stored with the signed content; the same generic twice and an unknown allergy status are warnings only. These are record matches, not clinical advice. |
 | R11-6 | Investigation and procedure orders are their own records with their own status (PATIENT_WORKFLOW §2.4): *ordered* or *cancelled* in Phase 11; Phase 12 adds processing statuses. Each order is for one lab, radiology or procedure service, numbered from `numbering.lab_order` (lab) or `numbering.service_order` (radiology and procedures, new). |
 | R11-7 | An order posts a charge to the visit at the tariff price (ADJ-05/09). Without a tariff the order is recorded without a charge and marked *not priced*. Cancelling needs a reason and cancels the unbilled charge; a billed order cannot be cancelled until refunds exist (Phase 13). |
-| R11-8 | Orders are placed on open visits by holders of `order:create`: the visit's doctor, or the desk entering a doctor's written advice (role matrix "as advised"); the visit's doctor is recorded as the advising doctor. |
+| R11-8 | Orders are placed on open or completed visits (the desk often enters the advice after the consultation) by holders of `order:create`: the visit's doctor, or the desk entering a doctor's written advice (role matrix "as advised"); the visit's doctor is recorded as the advising doctor. |
 | R11-9 | Doctors keep personal **sets**: named prescription sets and order sets, applied to a visit in one step and editable afterwards. Organization-wide favourites for diagnoses are the Phase 06 diagnosis list. |
 | R11-10 | The prescription PDF is rendered on the server from the signed version (never stored, so it always matches the record): organization, hospital and branch header; doctor name, qualifications and registration; patient name, UHID, age and sex; visit number and date; latest vitals; diagnoses (setting `prescription.showDiagnosis`); medicines; investigations advised (the visit's orders); advice; review date; electronic signature line with time, version and hash. A4 or A5 (`print.paperSize`); footer note (`print.footerNote`). Superseded versions print with a "replaced" banner. |
 | R11-11 | Print language: English (D-09 technical part). Other languages can be added to the layout later without data changes. |
 | R11-12 | Sharing: email only (SMS and WhatsApp wait for D-15). A user with view access sends the signed prescription PDF to the patient's recorded email on request; refused when the patient opted out of email (Phase 08). The message is queued in the notification service, counts towards the email quota, and the PDF is rendered at sending time. |
 | R11-13 | Bill and receipt PDFs use the same renderer (R9-11). |
-| R11-14 | Access follows ROLE_PERMISSION_MATRIX §6: clinicians read prescriptions through `clinical_document:view`; pharmacists read and print them through `prescription:view`; receptionists do not (a custom role can add it). |
+| R11-14 | Access follows ROLE_PERMISSION_MATRIX §6: clinicians (Department Head, Doctor, Nurse) and pharmacists read, print and email signed prescriptions through `prescription:view`; only clinicians read the rest of the record (`clinical_document:view`); receptionists do not (a custom role can add it). |
 
 ## 3. Scope
 
@@ -72,9 +72,9 @@ Recommended options taken (routine):
 
 | Permission | Meaning | Default roles |
 |---|---|---|
-| `prescription:view` | Read, print and email signed prescriptions | Pharmacist (clinicians already read them with `clinical_document:view`) |
-| `order:view` | See orders | Department Head, Receptionist, Doctor, Nurse, Lab Technician, Radiologist, Billing Executive |
-| `order:create` | Place and cancel orders | Receptionist (as advised), Doctor |
+| `prescription:view` | Read, print and email signed prescriptions | Department Head, Doctor, Nurse, Pharmacist |
+| `order:view` | See orders | Branch Admin, Department Head, Receptionist, Doctor, Nurse, Lab Technician, Radiologist, Billing Executive |
+| `order:create` | Place and cancel orders | Branch Admin, Receptionist (as advised), Doctor |
 
 Diagnosis and prescription writing use `clinical_document:write` (Doctor). Owner and Hospital Admin hold all keys.
 

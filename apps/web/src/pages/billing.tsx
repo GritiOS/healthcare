@@ -22,6 +22,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useMasterOptions, optionLabel } from '../lib/data';
 import { BranchPicker, useBranchChoice } from './appointments';
+import { usePdf } from './prescribing';
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -69,6 +70,7 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
   const api = useApi();
   const qc = useQueryClient();
   const access = useAccess();
+  const pdf = usePdf();
   const [dialog, setDialog] = useState<DialogState>(null);
   const billing = useQuery({
     queryKey: ['billing', visit.id],
@@ -151,6 +153,7 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
               },
             ]}
           />
+          {pdf.error && <Alert>{pdf.error}</Alert>}
           {b.bills.map((bill) => (
             <div key={bill.id} className="rounded-md p-3 ring-1 ring-slate-200">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -187,6 +190,13 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
                   >
                     Print bill
                   </a>
+                  <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
+                    onClick={() => void pdf.open(`/api/v1/bills/${bill.id}/pdf`)}
+                  >
+                    Bill PDF
+                  </Button>
                 </span>
               </div>
               {bill.cancelReason && (
@@ -213,6 +223,13 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
                           >
                             Print receipt
                           </a>
+                          <button
+                            type="button"
+                            className="text-xs text-teal-700 hover:underline"
+                            onClick={() => void pdf.open(`/api/v1/payments/${p.id}/receipt`)}
+                          >
+                            Receipt PDF
+                          </button>
                           {access.has('bill:cancel') && (
                             <button
                               type="button"

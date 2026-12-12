@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import type Redis from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PatientLinkRegistry } from '../../src/modules/patients';
@@ -519,6 +520,8 @@ describe('AC-05 / AC-06 PDF and email', () => {
     expect(pdf.headers['content-type']).toBe('application/pdf');
     expect(pdf.headers['cache-control']).toBe('no-store');
     expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    // Set PDF_OUT to a folder to look at the rendered documents.
+    if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}/prescription.pdf`, pdf.body as Buffer);
     expect((await reception.get(`/api/v1/clinical-documents/${d.id}/pdf`)).status).toBe(403);
     expect((await doctor.agent.get(`/api/v1/clinical-documents/${dx.id}/pdf`)).status).toBe(404);
 
@@ -585,6 +588,7 @@ describe('AC-05 / AC-06 PDF and email', () => {
     const billPdf = await billing.get(`/api/v1/bills/${bill.id}/pdf`).buffer(true);
     expect(billPdf.status).toBe(200);
     expect((billPdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}/bill.pdf`, billPdf.body as Buffer);
     const receipt = await billing.get(`/api/v1/payments/${paid.body.payments[0].id}/receipt`).buffer(true);
     expect(receipt.status).toBe(200);
     expect(receipt.headers['content-type']).toBe('application/pdf');
