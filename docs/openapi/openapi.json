@@ -29968,6 +29968,7 @@
                 "visit",
                 "prescription",
                 "lab_order",
+                "service_order",
                 "bill",
                 "receipt",
                 "admission"
@@ -49187,7 +49188,8 @@
                       "type": "string",
                       "enum": [
                         "consultation",
-                        "manual"
+                        "manual",
+                        "order"
                       ]
                     },
                     "status": {
@@ -49828,6 +49830,30 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "Billing"
+        ],
+        "x-permission": "bill:view"
+      }
+    },
+    "/api/v1/bills/{id}/pdf": {
+      "get": {
+        "operationId": "BillsController_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bill PDF (printing is logged)"
           }
         },
         "tags": [
@@ -50564,6 +50590,30 @@
           "Billing"
         ],
         "x-permission": "payment:collect"
+      }
+    },
+    "/api/v1/payments/{id}/receipt": {
+      "get": {
+        "operationId": "PaymentsController_receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receipt PDF of a payment (printing is logged)"
+          }
+        },
+        "tags": [
+          "Billing"
+        ],
+        "x-permission": "bill:view"
       }
     },
     "/api/v1/payments/{id}/void": {
@@ -57035,7 +57085,8 @@
                             "type": "string",
                             "enum": [
                               "consultation",
-                              "manual"
+                              "manual",
+                              "order"
                             ]
                           },
                           "status": {
@@ -57525,7 +57576,8 @@
                       "type": "string",
                       "enum": [
                         "consultation",
-                        "manual"
+                        "manual",
+                        "order"
                       ]
                     },
                     "status": {
@@ -58149,7 +58201,9 @@
                             "enum": [
                               "vitals",
                               "consultation_note",
-                              "template_note"
+                              "template_note",
+                              "diagnosis",
+                              "prescription"
                             ]
                           },
                           "title": {
@@ -58438,6 +58492,54 @@
                               "additionalProperties": false
                             }
                           },
+                          "documentNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "alerts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "allergy",
+                                    "duplicate",
+                                    "allergy_status_unknown",
+                                    "controlled"
+                                  ]
+                                },
+                                "item": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "item",
+                                "message",
+                                "blocking"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "isMine": {
                             "type": "boolean"
                           },
@@ -58473,6 +58575,8 @@
                           "errorReason",
                           "errorAt",
                           "addenda",
+                          "documentNumber",
+                          "alerts",
                           "isMine",
                           "version"
                         ],
@@ -58579,6 +58683,257 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "diagnosis"
+                      },
+                      "content": {
+                        "type": "object",
+                        "properties": {
+                          "entries": {
+                            "default": [],
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "object",
+                                  "properties": {
+                                    "versionId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "code": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 40
+                                    }
+                                  },
+                                  "required": [
+                                    "versionId",
+                                    "code"
+                                  ]
+                                },
+                                "termId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 300
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "primary",
+                                    "secondary"
+                                  ]
+                                },
+                                "certainty": {
+                                  "type": "string",
+                                  "enum": [
+                                    "provisional",
+                                    "confirmed",
+                                    "differential"
+                                  ]
+                                },
+                                "note": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "certainty"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "content"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "prescription"
+                      },
+                      "content": {
+                        "type": "object",
+                        "properties": {
+                          "items": {
+                            "default": [],
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "medicineId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "genericName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "brandName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "form": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 50
+                                },
+                                "strength": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "route": {
+                                  "type": "string",
+                                  "enum": [
+                                    "oral",
+                                    "iv",
+                                    "im",
+                                    "sc",
+                                    "topical",
+                                    "inhalation",
+                                    "nasal",
+                                    "ophthalmic",
+                                    "otic",
+                                    "rectal",
+                                    "vaginal",
+                                    "sublingual",
+                                    "transdermal",
+                                    "other"
+                                  ]
+                                },
+                                "dose": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "frequency": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "timing": {
+                                  "type": "string",
+                                  "enum": [
+                                    "before_food",
+                                    "after_food",
+                                    "with_food",
+                                    "empty_stomach",
+                                    "bedtime"
+                                  ]
+                                },
+                                "duration": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 999
+                                        },
+                                        "unit": {
+                                          "type": "string",
+                                          "enum": [
+                                            "days",
+                                            "weeks",
+                                            "months"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "unit"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "continue"
+                                    }
+                                  ]
+                                },
+                                "quantity": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 50
+                                },
+                                "instructions": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 300
+                                }
+                              },
+                              "required": [
+                                "genericName"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "advice": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "reviewDate": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "allergyOverride": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 500
+                              },
+                              "substances": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "substances"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "content"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "template_note"
                       },
                       "templateVersionId": {
@@ -58641,7 +58996,7 @@
         },
         "responses": {
           "201": {
-            "description": "Start a consultation note or template note (draft)",
+            "description": "Start a consultation note, template note, diagnosis or prescription (draft)",
             "content": {
               "application/json": {
                 "schema": {
@@ -58663,7 +59018,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -58952,6 +59309,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -58987,6 +59392,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -59115,7 +59522,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -59404,6 +59813,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -59439,6 +59896,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -59475,7 +59934,9 @@
               "enum": [
                 "vitals",
                 "consultation_note",
-                "template_note"
+                "template_note",
+                "diagnosis",
+                "prescription"
               ]
             }
           },
@@ -59520,7 +59981,9 @@
                             "enum": [
                               "vitals",
                               "consultation_note",
-                              "template_note"
+                              "template_note",
+                              "diagnosis",
+                              "prescription"
                             ]
                           },
                           "title": {
@@ -59809,6 +60272,54 @@
                               "additionalProperties": false
                             }
                           },
+                          "documentNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "alerts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "allergy",
+                                    "duplicate",
+                                    "allergy_status_unknown",
+                                    "controlled"
+                                  ]
+                                },
+                                "item": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "item",
+                                "message",
+                                "blocking"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "isMine": {
                             "type": "boolean"
                           },
@@ -59844,6 +60355,8 @@
                           "errorReason",
                           "errorAt",
                           "addenda",
+                          "documentNumber",
+                          "alerts",
                           "isMine",
                           "version"
                         ],
@@ -59906,7 +60419,9 @@
                           "enum": [
                             "vitals",
                             "consultation_note",
-                            "template_note"
+                            "template_note",
+                            "diagnosis",
+                            "prescription"
                           ]
                         },
                         "title": {
@@ -60195,6 +60710,54 @@
                             "additionalProperties": false
                           }
                         },
+                        "documentNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "alerts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "allergy",
+                                  "duplicate",
+                                  "allergy_status_unknown",
+                                  "controlled"
+                                ]
+                              },
+                              "item": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "blocking": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "item",
+                              "message",
+                              "blocking"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "isMine": {
                           "type": "boolean"
                         },
@@ -60230,6 +60793,8 @@
                         "errorReason",
                         "errorAt",
                         "addenda",
+                        "documentNumber",
+                        "alerts",
                         "isMine",
                         "version"
                       ],
@@ -60256,7 +60821,9 @@
                             "enum": [
                               "vitals",
                               "consultation_note",
-                              "template_note"
+                              "template_note",
+                              "diagnosis",
+                              "prescription"
                             ]
                           },
                           "title": {
@@ -60545,6 +61112,54 @@
                               "additionalProperties": false
                             }
                           },
+                          "documentNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "alerts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "allergy",
+                                    "duplicate",
+                                    "allergy_status_unknown",
+                                    "controlled"
+                                  ]
+                                },
+                                "item": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "item",
+                                "message",
+                                "blocking"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "isMine": {
                             "type": "boolean"
                           },
@@ -60580,6 +61195,8 @@
                           "errorReason",
                           "errorAt",
                           "addenda",
+                          "documentNumber",
+                          "alerts",
                           "isMine",
                           "version"
                         ],
@@ -60660,7 +61277,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -60949,6 +61568,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -60984,6 +61651,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -61012,9 +61681,26 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "allergyReason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Sign a draft (author only; stores a content hash)",
+            "description": "Sign a draft (author only; stores a content hash). Prescriptions: registration needed, allergy matches need a reason, the number is issued",
             "content": {
               "application/json": {
                 "schema": {
@@ -61036,7 +61722,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -61325,6 +62013,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -61360,6 +62096,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -61432,7 +62170,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -61721,6 +62461,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -61756,6 +62544,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -61802,6 +62592,11 @@
                       "type": "string"
                     },
                     "additionalProperties": {}
+                  },
+                  "allergyReason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
                   }
                 },
                 "required": [
@@ -61836,7 +62631,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -62125,6 +62922,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -62160,6 +63005,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -62232,7 +63079,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -62521,6 +63370,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -62556,6 +63453,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -62628,7 +63527,9 @@
                       "enum": [
                         "vitals",
                         "consultation_note",
-                        "template_note"
+                        "template_note",
+                        "diagnosis",
+                        "prescription"
                       ]
                     },
                     "title": {
@@ -62917,6 +63818,54 @@
                         "additionalProperties": false
                       }
                     },
+                    "documentNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "allergy",
+                              "duplicate",
+                              "allergy_status_unknown",
+                              "controlled"
+                            ]
+                          },
+                          "item": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "item",
+                          "message",
+                          "blocking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "isMine": {
                       "type": "boolean"
                     },
@@ -62952,6 +63901,8 @@
                     "errorReason",
                     "errorAt",
                     "addenda",
+                    "documentNumber",
+                    "alerts",
                     "isMine",
                     "version"
                   ],
@@ -62965,6 +63916,2351 @@
           "Clinical documents"
         ],
         "x-permission": "clinical_document:void"
+      }
+    },
+    "/api/v1/visits/{id}/prescription": {
+      "get": {
+        "operationId": "PrescriptionsController_forVisit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signed prescription of a visit (viewing is logged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "type": "string"
+                          },
+                          "versionNo": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "vitals",
+                              "consultation_note",
+                              "template_note",
+                              "diagnosis",
+                              "prescription"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "encounterNumber": {
+                            "type": "string"
+                          },
+                          "serviceDate": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "branchId": {
+                            "type": "string"
+                          },
+                          "template": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "versionId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "definition": {
+                                    "type": "object",
+                                    "properties": {
+                                      "sections": {
+                                        "maxItems": 50,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string",
+                                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                            },
+                                            "title": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 200
+                                            },
+                                            "fields": {
+                                              "maxItems": 100,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                                  },
+                                                  "label": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "type": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "text",
+                                                      "textarea",
+                                                      "number",
+                                                      "select",
+                                                      "multiselect",
+                                                      "checkbox",
+                                                      "date"
+                                                    ]
+                                                  },
+                                                  "required": {
+                                                    "default": false,
+                                                    "type": "boolean"
+                                                  },
+                                                  "help": {
+                                                    "type": "string",
+                                                    "maxLength": 300
+                                                  },
+                                                  "unit": {
+                                                    "type": "string",
+                                                    "maxLength": 30
+                                                  },
+                                                  "min": {
+                                                    "type": "number"
+                                                  },
+                                                  "max": {
+                                                    "type": "number"
+                                                  },
+                                                  "options": {
+                                                    "maxItems": 50,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 100
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "id",
+                                                  "label",
+                                                  "type",
+                                                  "required"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "title",
+                                            "fields"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "sections"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "versionId",
+                                  "name",
+                                  "number",
+                                  "definition"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "content": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "bmi": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "flags": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "high"
+                              ]
+                            }
+                          },
+                          "recordedAt": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "final",
+                              "superseded",
+                              "discarded",
+                              "entered_in_error"
+                            ]
+                          },
+                          "amendReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "signedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "contentSha256": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "supersededAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "discardReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "errorReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "errorAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "addenda": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "author": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "createdAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "text",
+                                "author",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "documentNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "alerts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "allergy",
+                                    "duplicate",
+                                    "allergy_status_unknown",
+                                    "controlled"
+                                  ]
+                                },
+                                "item": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "item",
+                                "message",
+                                "blocking"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "isMine": {
+                            "type": "boolean"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "documentId",
+                          "versionNo",
+                          "kind",
+                          "title",
+                          "encounterId",
+                          "encounterNumber",
+                          "serviceDate",
+                          "patientId",
+                          "branchId",
+                          "template",
+                          "content",
+                          "bmi",
+                          "flags",
+                          "recordedAt",
+                          "author",
+                          "status",
+                          "amendReason",
+                          "signedAt",
+                          "contentSha256",
+                          "supersededAt",
+                          "discardReason",
+                          "errorReason",
+                          "errorAt",
+                          "addenda",
+                          "documentNumber",
+                          "alerts",
+                          "isMine",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Prescriptions"
+        ],
+        "x-permission": "prescription:view"
+      }
+    },
+    "/api/v1/patients/{id}/prescriptions": {
+      "get": {
+        "operationId": "PrescriptionsController_forPatient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed prescriptions of a patient (viewing is logged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "type": "string"
+                          },
+                          "versionNo": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "vitals",
+                              "consultation_note",
+                              "template_note",
+                              "diagnosis",
+                              "prescription"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "encounterNumber": {
+                            "type": "string"
+                          },
+                          "serviceDate": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "branchId": {
+                            "type": "string"
+                          },
+                          "template": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "versionId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "definition": {
+                                    "type": "object",
+                                    "properties": {
+                                      "sections": {
+                                        "maxItems": 50,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string",
+                                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                            },
+                                            "title": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 200
+                                            },
+                                            "fields": {
+                                              "maxItems": 100,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string",
+                                                    "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                                  },
+                                                  "label": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "type": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "text",
+                                                      "textarea",
+                                                      "number",
+                                                      "select",
+                                                      "multiselect",
+                                                      "checkbox",
+                                                      "date"
+                                                    ]
+                                                  },
+                                                  "required": {
+                                                    "default": false,
+                                                    "type": "boolean"
+                                                  },
+                                                  "help": {
+                                                    "type": "string",
+                                                    "maxLength": 300
+                                                  },
+                                                  "unit": {
+                                                    "type": "string",
+                                                    "maxLength": 30
+                                                  },
+                                                  "min": {
+                                                    "type": "number"
+                                                  },
+                                                  "max": {
+                                                    "type": "number"
+                                                  },
+                                                  "options": {
+                                                    "maxItems": 50,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 100
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "id",
+                                                  "label",
+                                                  "type",
+                                                  "required"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "title",
+                                            "fields"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "sections"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "versionId",
+                                  "name",
+                                  "number",
+                                  "definition"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "content": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "bmi": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "flags": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "enum": [
+                                "low",
+                                "high"
+                              ]
+                            }
+                          },
+                          "recordedAt": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "final",
+                              "superseded",
+                              "discarded",
+                              "entered_in_error"
+                            ]
+                          },
+                          "amendReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "signedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "contentSha256": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "supersededAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "discardReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "errorReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "errorAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "addenda": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "author": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "createdAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "text",
+                                "author",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "documentNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "alerts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "allergy",
+                                    "duplicate",
+                                    "allergy_status_unknown",
+                                    "controlled"
+                                  ]
+                                },
+                                "item": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "item",
+                                "message",
+                                "blocking"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "isMine": {
+                            "type": "boolean"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "documentId",
+                          "versionNo",
+                          "kind",
+                          "title",
+                          "encounterId",
+                          "encounterNumber",
+                          "serviceDate",
+                          "patientId",
+                          "branchId",
+                          "template",
+                          "content",
+                          "bmi",
+                          "flags",
+                          "recordedAt",
+                          "author",
+                          "status",
+                          "amendReason",
+                          "signedAt",
+                          "contentSha256",
+                          "supersededAt",
+                          "discardReason",
+                          "errorReason",
+                          "errorAt",
+                          "addenda",
+                          "documentNumber",
+                          "alerts",
+                          "isMine",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Prescriptions"
+        ],
+        "x-permission": "prescription:view"
+      }
+    },
+    "/api/v1/clinical-documents/{id}/pdf": {
+      "get": {
+        "operationId": "PrescriptionsController_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prescription PDF of a signed version (printing is logged)"
+          }
+        },
+        "tags": [
+          "Prescriptions"
+        ],
+        "x-permission": "prescription:view"
+      }
+    },
+    "/api/v1/clinical-documents/{id}/share": {
+      "post": {
+        "operationId": "PrescriptionsController_share",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "type": "string",
+                    "const": "email"
+                  }
+                },
+                "required": [
+                  "channel"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Email the signed prescription to the patient's recorded address (queued)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "boolean"
+                    },
+                    "recipient": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "queued",
+                    "recipient"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Prescriptions"
+        ],
+        "x-permission": "prescription:view"
+      }
+    },
+    "/api/v1/visits/{id}/orders": {
+      "get": {
+        "operationId": "OrdersController_forVisit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orders of a visit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "encounterNumber": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "branchId": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "lab",
+                                  "radiology",
+                                  "procedure"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "name",
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "priority": {
+                            "type": "string",
+                            "enum": [
+                              "routine",
+                              "urgent"
+                            ]
+                          },
+                          "clinicalNote": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "advisedBy": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "orderedBy": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "orderedAt": {
+                            "type": "string"
+                          },
+                          "charge": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "amountMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "status": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "amountMinor",
+                                  "status"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ordered",
+                              "cancelled"
+                            ]
+                          },
+                          "cancelReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cancelledAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "encounterId",
+                          "encounterNumber",
+                          "patientId",
+                          "branchId",
+                          "service",
+                          "priority",
+                          "clinicalNote",
+                          "advisedBy",
+                          "orderedBy",
+                          "orderedAt",
+                          "charge",
+                          "status",
+                          "cancelReason",
+                          "cancelledAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Orders"
+        ],
+        "x-permission": "order:view"
+      },
+      "post": {
+        "operationId": "OrdersController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "serviceId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "priority": {
+                          "default": "routine",
+                          "type": "string",
+                          "enum": [
+                            "routine",
+                            "urgent"
+                          ]
+                        },
+                        "clinicalNote": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        }
+                      },
+                      "required": [
+                        "serviceId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order lab, radiology or procedure services (numbered; charged at the tariff)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "encounterNumber": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "branchId": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "lab",
+                                  "radiology",
+                                  "procedure"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "name",
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "priority": {
+                            "type": "string",
+                            "enum": [
+                              "routine",
+                              "urgent"
+                            ]
+                          },
+                          "clinicalNote": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "advisedBy": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "orderedBy": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "orderedAt": {
+                            "type": "string"
+                          },
+                          "charge": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "amountMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "status": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "amountMinor",
+                                  "status"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ordered",
+                              "cancelled"
+                            ]
+                          },
+                          "cancelReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cancelledAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "encounterId",
+                          "encounterNumber",
+                          "patientId",
+                          "branchId",
+                          "service",
+                          "priority",
+                          "clinicalNote",
+                          "advisedBy",
+                          "orderedBy",
+                          "orderedAt",
+                          "charge",
+                          "status",
+                          "cancelReason",
+                          "cancelledAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Orders"
+        ],
+        "x-permission": "order:create"
+      }
+    },
+    "/api/v1/patients/{id}/orders": {
+      "get": {
+        "operationId": "OrdersController_forPatient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orders of a patient across visits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "encounterNumber": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "branchId": {
+                            "type": "string"
+                          },
+                          "service": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "lab",
+                                  "radiology",
+                                  "procedure"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "name",
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "priority": {
+                            "type": "string",
+                            "enum": [
+                              "routine",
+                              "urgent"
+                            ]
+                          },
+                          "clinicalNote": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "advisedBy": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "orderedBy": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "orderedAt": {
+                            "type": "string"
+                          },
+                          "charge": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "amountMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "status": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "amountMinor",
+                                  "status"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ordered",
+                              "cancelled"
+                            ]
+                          },
+                          "cancelReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cancelledAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "encounterId",
+                          "encounterNumber",
+                          "patientId",
+                          "branchId",
+                          "service",
+                          "priority",
+                          "clinicalNote",
+                          "advisedBy",
+                          "orderedBy",
+                          "orderedAt",
+                          "charge",
+                          "status",
+                          "cancelReason",
+                          "cancelledAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Orders"
+        ],
+        "x-permission": "order:view"
+      }
+    },
+    "/api/v1/orders/{id}/cancel": {
+      "post": {
+        "operationId": "OrdersController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancel an order with a reason (cancels its unbilled charge)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "encounterId": {
+                      "type": "string"
+                    },
+                    "encounterNumber": {
+                      "type": "string"
+                    },
+                    "patientId": {
+                      "type": "string"
+                    },
+                    "branchId": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "lab",
+                            "radiology",
+                            "procedure"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "name",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "priority": {
+                      "type": "string",
+                      "enum": [
+                        "routine",
+                        "urgent"
+                      ]
+                    },
+                    "clinicalNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "advisedBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "orderedBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "orderedAt": {
+                      "type": "string"
+                    },
+                    "charge": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "status": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "amountMinor",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ordered",
+                        "cancelled"
+                      ]
+                    },
+                    "cancelReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cancelledAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "encounterId",
+                    "encounterNumber",
+                    "patientId",
+                    "branchId",
+                    "service",
+                    "priority",
+                    "clinicalNote",
+                    "advisedBy",
+                    "orderedBy",
+                    "orderedAt",
+                    "charge",
+                    "status",
+                    "cancelReason",
+                    "cancelledAt",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Orders"
+        ],
+        "x-permission": "order:create"
+      }
+    },
+    "/api/v1/doctor-sets": {
+      "get": {
+        "operationId": "DoctorSetsController_list",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "prescription",
+                "orders"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "My prescription and order sets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "prescription",
+                              "orders"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          },
+                          "isActive": {
+                            "type": "boolean"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "name",
+                          "items",
+                          "isActive",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Doctor sets"
+        ],
+        "x-permission": "clinical_document:write"
+      },
+      "post": {
+        "operationId": "DoctorSetsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "prescription"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "medicineId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "genericName": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "brandName": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "form": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 50
+                            },
+                            "strength": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "oral",
+                                "iv",
+                                "im",
+                                "sc",
+                                "topical",
+                                "inhalation",
+                                "nasal",
+                                "ophthalmic",
+                                "otic",
+                                "rectal",
+                                "vaginal",
+                                "sublingual",
+                                "transdermal",
+                                "other"
+                              ]
+                            },
+                            "dose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "frequency": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "timing": {
+                              "type": "string",
+                              "enum": [
+                                "before_food",
+                                "after_food",
+                                "with_food",
+                                "empty_stomach",
+                                "bedtime"
+                              ]
+                            },
+                            "duration": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 999
+                                    },
+                                    "unit": {
+                                      "type": "string",
+                                      "enum": [
+                                        "days",
+                                        "weeks",
+                                        "months"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "unit"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "continue"
+                                }
+                              ]
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 50
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "genericName"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name",
+                      "items"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "orders"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "serviceId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "priority": {
+                              "default": "routine",
+                              "type": "string",
+                              "enum": [
+                                "routine",
+                                "urgent"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "serviceId"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name",
+                      "items"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Create a set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "prescription",
+                        "orders"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "items",
+                    "isActive",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Doctor sets"
+        ],
+        "x-permission": "clinical_document:write"
+      }
+    },
+    "/api/v1/doctor-sets/{id}": {
+      "patch": {
+        "operationId": "DoctorSetsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rename, change or deactivate a set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "prescription",
+                        "orders"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "items",
+                    "isActive",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Doctor sets"
+        ],
+        "x-permission": "clinical_document:write"
       }
     }
   },

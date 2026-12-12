@@ -60,7 +60,10 @@ export class BillPrintService {
   }
 
   private zone(db: Db, tenantId: string, branchId: string) {
-    return this.settings.value<string>(db, tenantId, 'general.timeZone', { scopeType: 'branch', scopeId: branchId });
+    return this.settings.value<string>(db, tenantId, 'general.timeZone', {
+      scopeType: 'branch',
+      scopeId: branchId,
+    });
   }
 
   private footer(db: Db, tenantId: string, branchId: string) {

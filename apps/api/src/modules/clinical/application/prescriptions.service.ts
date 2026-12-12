@@ -166,8 +166,8 @@ export class PrescriptionsService implements OnModuleInit {
     visit: VisitInfo,
   ): Promise<PrintData> {
     const scope = { scopeType: 'branch' as const, scopeId: row.branchId };
-    const [letterhead, prescriber, patient, orders, paperSize, footerNote, showDiagnosis, timeZone] = await Promise.all(
-      [
+    const [letterhead, prescriber, patient, orders, paperSize, footerNote, showDiagnosis, timeZone] =
+      await Promise.all([
         this.source.letterhead(db, row.branchId),
         this.source.prescriber(db, row.authorMembershipId),
         this.source.patient(db, row.patientId),
@@ -176,8 +176,7 @@ export class PrescriptionsService implements OnModuleInit {
         this.settings.value<string>(db, tenantId, 'print.footerNote', scope),
         this.settings.value<boolean>(db, tenantId, 'prescription.showDiagnosis', scope),
         this.settings.value<string>(db, tenantId, 'general.timeZone', scope),
-      ],
-    );
+      ]);
     const current = (kind: 'vitals' | 'diagnosis') =>
       db
         .select()

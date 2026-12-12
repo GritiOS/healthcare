@@ -55,7 +55,10 @@ describe('tokens and field encryption', () => {
     const enc = c.encrypt('JBSWY3DPEHPK3PXP');
     expect(enc).not.toContain('JBSWY3DPEHPK3PXP');
     expect(c.decrypt(enc)).toBe('JBSWY3DPEHPK3PXP');
-    const tampered = enc.slice(0, -2) + (enc.endsWith('A') ? 'BB' : 'AA');
+    // Change a character in the middle: the last base64 character can carry ignored bits, so changing it may not
+    // change the decoded bytes.
+    const mid = Math.floor(enc.length / 2);
+    const tampered = enc.slice(0, mid) + (enc[mid] === 'A' ? 'B' : 'A') + enc.slice(mid + 1);
     expect(() => c.decrypt(tampered)).toThrow();
   });
 });

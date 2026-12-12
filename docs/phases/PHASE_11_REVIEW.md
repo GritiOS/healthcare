@@ -18,10 +18,10 @@ sets all come from the organization or the doctor (D-08, MD-11). Alerts are reco
 |---|---|
 | Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | **@@TESTS@@** |
+| Unit and integration tests | **317 passed (API 261, contracts 47, permissions 6, UI 3)** |
 | New Phase 11 tests | Prescription rule unit tests (allergy, controlled, duplicate, unknown status, diagnosis rules), 8 integration tests (`prescription.e2e.test.ts`), isolation test covers the new tables |
-| Browser end-to-end tests (Playwright) | **@@E2E@@** |
-| OpenAPI | Regenerated: @@OPENAPI@@ |
+| Browser end-to-end tests (Playwright) | **17 passed (16 from Phases 04–10, 1 new)** |
+| OpenAPI | Regenerated: 255 paths (11 new) |
 
 ## 2. Acceptance criteria
 
@@ -61,6 +61,7 @@ dialog, visit orders, patient orders, prescription PDF, bill PDF).
 | F-02 | Medium | The diagnosis editor lost the "list term" or "code" choice until a value was picked (caught by the browser test). | The editor keeps the chosen source as an editor-only field that is never sent. |
 | F-03 | Low | PDFs printed times in a fixed Indian time zone. | Times use the branch's `general.timeZone`; calendar dates print without a shift. |
 | F-04 | Low | Clinicians read prescriptions through two permissions, which made the pharmacy endpoints inconsistent. | `prescription:view` granted to Department Head, Doctor and Nurse; R11-14 updated. |
+| F-05 | Low | The field-encryption unit test (Phase 04) failed about once in many runs: it tampered with the last base64 character, whose low bits can be ignored when decoding. | The test changes a character in the middle. |
 
 ## 5. Known limitations (accepted for this phase)
 
