@@ -30,7 +30,9 @@ import { actorId, CashDay } from './cash-day';
 
 /**
  * Doctor revenue share (AG, R13-11): rules, accruals stored at billing and reversed by credit notes and
- * cancellations (BL-07), statements and payouts. Billed basis only.
+ * cancellations (BL-07), statements and payouts. Billed basis only. Rules and statements are organization data:
+ * any holder of `revenue_share:manage` (checked by the route guard) manages them; payouts are checked against the
+ * paying hospital.
  */
 @Injectable()
 export class RevenueShareService {
@@ -42,12 +44,6 @@ export class RevenueShareService {
     private readonly cashDay: CashDay,
     private readonly settings: SettingsService,
   ) {}
-
-  private async assertOrg(db: Db, tenantId: string, permission: string) {
-    const chain = await this.access.chain(db, 'organization', tenantId);
-    if (!chain) throw Errors.notFound('Organization');
-    this.access.assert(permission, chain, 'Organization');
-  }
 
   private async assertHospital(db: Db, hospitalId: string, permission: string) {
     const chain = await this.access.chain(db, 'hospital', hospitalId);
@@ -82,7 +78,6 @@ export class RevenueShareService {
   }
 
   async listRules(db: Db, tenantId: string, doctorId?: string) {
-    await this.assertOrg(db, tenantId, 'revenue_share:manage');
     const rows = await db
       .select()
       .from(revenueShareRules)
@@ -115,7 +110,6 @@ export class RevenueShareService {
   }
 
   async createRule(db: Db, tenantId: string, input: RevenueShareRuleInput): Promise<RevenueShareRule> {
-    await this.assertOrg(db, tenantId, 'revenue_share:manage');
     await this.entitlements.assertFeature(db, tenantId, 'revenue_share');
     await this.validateRule(db, input);
     const actor = actorId();
@@ -141,7 +135,6 @@ export class RevenueShareService {
     version: number,
     input: RevenueShareRuleInput,
   ): Promise<RevenueShareRule> {
-    await this.assertOrg(db, tenantId, 'revenue_share:manage');
     await this.entitlements.assertFeature(db, tenantId, 'revenue_share');
     const [before] = await db.select().from(revenueShareRules).where(eq(revenueShareRules.id, id));
     if (!before) throw Errors.notFound('Rule');
@@ -373,9 +366,7 @@ export class RevenueShareService {
     db: Db,
     tenantId: string,
     q: { doctorId: string; from: string; to: string },
-    own = false,
   ): Promise<RevenueShareStatement> {
-    if (!own) await this.assertOrg(db, tenantId, 'revenue_share:manage');
     if (q.to < q.from)
       throw Errors.validation([{ field: 'to', code: 'range', message: 'The end is before the start.' }]);
     const tz = await this.orgTimeZone(db, tenantId);
@@ -439,7 +430,7 @@ export class RevenueShareService {
   ownStatement(db: Db, tenantId: string, q: { from: string; to: string }) {
     const me = RequestContextStore.get()?.membershipId;
     if (!me) throw Errors.permissionDenied();
-    return this.statement(db, tenantId, { doctorId: me, ...q }, true);
+    return this.statement(db, tenantId, { doctorId: me, ...q });
   }
 
   private orgTimeZone(db: Db, tenantId: string): Promise<string> {

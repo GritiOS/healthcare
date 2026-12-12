@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Bill, Payment } from '@hms/contracts';
+import type { Payment } from '@hms/contracts';
 import type { IssuerSnapshot } from '../infrastructure/schema';
 import { eq } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';

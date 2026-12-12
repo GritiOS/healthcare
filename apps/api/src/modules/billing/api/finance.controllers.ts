@@ -443,7 +443,7 @@ export class FinanceReportsController extends TenantController {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${kind}-${q.from}-${q.to}.csv"`);
     res.setHeader('Cache-Control', 'no-store');
-    return new StreamableFile(Buffer.from(`﻿${this.reports.toCsv(report)}`, 'utf8'));
+    return new StreamableFile(Buffer.from(`\ufeff${this.reports.toCsv(report)}`, 'utf8'));
   }
 }
 

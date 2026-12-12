@@ -89,8 +89,8 @@ ALTER TABLE app.bills
     AND (payer_coverage_id IS NULL) = (payer_name IS NULL)),
   ADD CONSTRAINT ck_bills_credited CHECK (credited_minor <= total_minor AND credited_payer_minor <= credited_minor
     AND credited_payer_minor <= payer_minor),
-  ADD CONSTRAINT ck_bills_payer_paid CHECK (payer_paid_minor <= paid_minor
-    AND payer_paid_minor <= payer_minor - credited_payer_minor),
+  -- The payer may have paid more than its share after a credit note; that difference is a refund due.
+  ADD CONSTRAINT ck_bills_payer_paid CHECK (payer_paid_minor <= paid_minor AND payer_paid_minor <= payer_minor),
   ADD CONSTRAINT ck_bills_refunded CHECK (refunded_minor <= paid_minor),
   ADD CONSTRAINT fk_bills_discount_approval FOREIGN KEY (tenant_id, discount_approval_id)
     REFERENCES app.discount_approvals (tenant_id, id),
