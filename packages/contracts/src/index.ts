@@ -22,3 +22,5 @@ export * from './clinical';
 export * from './orders';
 export * from './diagnostics';
 export * from './billing';
+export * from './inventory';
+export * from './pharmacy';

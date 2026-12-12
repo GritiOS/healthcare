@@ -79,6 +79,13 @@ export const TENANT_PERMISSIONS = {
   'finance_report:view': 'Finance reports and all day-end closings',
   'revenue_share:manage': 'Doctor revenue share rules, statements and payouts',
   'revenue_share:view_own': "View one's own revenue share statement",
+  'stock:view': 'Stock, batches, ledger, purchase documents, alerts and stock reports',
+  'pharmacy:dispense': 'Dispense prescriptions, counter sales and customer returns',
+  'stock:receive': 'Goods receipts and purchase returns',
+  'stock:adjust': 'Stock adjustments, write-offs and blocking batches',
+  'purchase:order': 'Raise, submit and cancel purchase orders',
+  'purchase:approve': 'Approve purchase orders',
+  'store:manage': 'Stores, reorder levels and vendors',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -193,6 +200,8 @@ export const ROLE_TEMPLATES = {
       'order:create',
       'result:view',
       'radiology:schedule',
+      'stock:view',
+      'store:manage',
     ],
   },
   department_head: {
@@ -359,7 +368,20 @@ export const ROLE_TEMPLATES = {
     name: 'Pharmacist',
     description: 'Pharmacy staff.',
     defaultScope: 'branch',
-    permissions: [...BASE_VIEW, 'patient:view', 'encounter:view', 'prescription:view'],
+    permissions: [
+      ...BASE_VIEW,
+      'patient:view',
+      'encounter:view',
+      'prescription:view',
+      'bill:view',
+      'payment:collect',
+      'billing:close_day',
+      'stock:view',
+      'pharmacy:dispense',
+      'stock:receive',
+      'stock:adjust',
+      'purchase:order',
+    ],
   },
   billing_executive: {
     name: 'Billing Executive',
@@ -402,7 +424,27 @@ export const ROLE_TEMPLATES = {
     name: 'Inventory Manager',
     description: 'Stores and purchase.',
     defaultScope: 'hospital',
-    permissions: BASE_VIEW,
+    permissions: [
+      ...BASE_VIEW,
+      'stock:view',
+      'stock:receive',
+      'stock:adjust',
+      'purchase:order',
+      'purchase:approve',
+      'store:manage',
+    ],
+  },
+  store_keeper: {
+    name: 'Store Keeper',
+    description: 'Receives and issues stock.',
+    defaultScope: 'branch',
+    permissions: [...BASE_VIEW, 'stock:view', 'stock:receive'],
+  },
+  purchase_officer: {
+    name: 'Purchase Officer',
+    description: 'Raises purchase orders with vendors.',
+    defaultScope: 'hospital',
+    permissions: [...BASE_VIEW, 'stock:view', 'purchase:order'],
   },
   hr_manager: {
     name: 'HR Manager',

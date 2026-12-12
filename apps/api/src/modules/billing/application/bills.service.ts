@@ -77,7 +77,10 @@ export class BillsService {
     const [lines, pays, numbers, notes, credited, refundRows] = await Promise.all([
       db.select().from(billLines).where(inArray(billLines.billId, ids)).orderBy(asc(billLines.lineNo)),
       db.select().from(payments).where(inArray(payments.billId, ids)).orderBy(asc(payments.receivedAt)),
-      this.source.encounterNumbers(db, [...new Set(rows.map((r) => r.encounterId))]),
+      this.source.encounterRefs(
+        db,
+        rows.map((r) => r.encounterId),
+      ),
       db
         .select()
         .from(creditNotes)
@@ -88,6 +91,7 @@ export class BillsService {
           billLineId: creditNoteLines.billLineId,
           amount: sql<string>`sum(${creditNoteLines.amountMinor})`,
           tax: sql<string>`sum(${creditNoteLines.taxMinor})`,
+          qty: sql<string>`coalesce(sum(${creditNoteLines.quantity}), 0)`,
         })
         .from(creditNoteLines)
         .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
@@ -96,7 +100,11 @@ export class BillsService {
       db.select().from(refunds).where(inArray(refunds.billId, ids)).orderBy(asc(refunds.paidAt)),
     ]);
     const creditedBy = new Map(
-      credited.map((c) => [c.billLineId, { a: Number(c.amount), t: Number(c.tax) }]),
+      credited.map((c) => [c.billLineId, { a: Number(c.amount), t: Number(c.tax), q: Number(c.qty) }]),
+    );
+    const batches = await this.source.batchRefs(
+      db,
+      lines.map((l) => l.batchId),
     );
     return rows.map((r) => {
       const bal = billBalances(r);
@@ -104,10 +112,18 @@ export class BillsService {
       return {
         id: r.id,
         number: r.number,
+        kind: r.kind,
         branchId: r.branchId,
         encounterId: r.encounterId,
-        encounterNumber: numbers.get(r.encounterId) ?? '',
-        patient: { id: r.patientId, name: r.patientName, uhid: r.patientUhid },
+        encounterNumber: r.encounterId ? (numbers.get(r.encounterId) ?? '') : null,
+        patient: r.patientId ? { id: r.patientId, name: r.patientName, uhid: r.patientUhid ?? '' } : null,
+        customer: r.patientId ? null : { name: r.patientName, phone: r.customerPhone },
+        storeId: r.storeId,
+        prescriptionId: r.prescriptionId,
+        prescriber:
+          r.prescriberName && r.prescriberRegNo
+            ? { name: r.prescriberName, registrationNumber: r.prescriberRegNo }
+            : null,
         issuer: r.issuer,
         lines: lines
           .filter((l) => l.billId === r.id)
@@ -124,6 +140,12 @@ export class BillsService {
             discountMinor: l.discountMinor,
             creditedMinor: creditedBy.get(l.id)?.a ?? 0,
             creditedTaxMinor: creditedBy.get(l.id)?.t ?? 0,
+            medicineId: l.medicineId,
+            batch: l.batchId ? (batches.get(l.batchId) ?? null) : null,
+            schedule: l.schedule,
+            prescriptionItem: l.prescriptionItem,
+            substituteReason: l.substituteReason,
+            returnedQuantity: creditedBy.get(l.id)?.q ?? 0,
           })),
         subtotalMinor: r.subtotalMinor,
         taxMinor: r.taxMinor,
@@ -205,7 +227,7 @@ export class BillsService {
     const billRows = await db
       .select()
       .from(bills)
-      .where(eq(bills.encounterId, encounterId))
+      .where(and(eq(bills.encounterId, encounterId), eq(bills.kind, 'opd')))
       .orderBy(asc(bills.issuedAt));
     const described = await this.describe(db, billRows);
     return {
@@ -225,7 +247,9 @@ export class BillsService {
     const rows = await db
       .select({ id: bills.id })
       .from(bills)
-      .where(and(eq(bills.encounterId, encounterId), sql`${bills.status} <> 'cancelled'`))
+      .where(
+        and(eq(bills.encounterId, encounterId), eq(bills.kind, 'opd'), sql`${bills.status} <> 'cancelled'`),
+      )
       .limit(1);
     return rows.length > 0;
   }
@@ -241,7 +265,7 @@ export class BillsService {
       db
         .select({ encounterId: bills.encounterId, status: bills.status })
         .from(bills)
-        .where(inArray(bills.encounterId, encounterIds)),
+        .where(and(inArray(bills.encounterId, encounterIds), eq(bills.kind, 'opd'))),
     ]);
     return new Map(
       encounterIds.map((id) => [

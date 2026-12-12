@@ -67,7 +67,8 @@ export class CreditNotesService {
         number: r.number,
         branchId: r.branchId,
         bill: { id: b.id, number: b.number, issuedAt: b.issuedAt.toISOString() },
-        patient: { id: r.patientId, name: b.patientName, uhid: b.patientUhid },
+        patient: r.patientId ? { id: r.patientId, name: b.patientName, uhid: b.patientUhid ?? '' } : null,
+        customerName: r.patientId ? null : b.patientName,
         reason: r.reason,
         lines: lines
           .filter((l) => l.cn.creditNoteId === r.id)
@@ -79,6 +80,8 @@ export class CreditNotesService {
             taxRateBp: l.line.taxRateBp,
             amountMinor: l.cn.amountMinor,
             taxMinor: l.cn.taxMinor,
+            quantity: l.cn.quantity,
+            damaged: l.cn.damaged,
           })),
         subtotalMinor: r.subtotalMinor,
         taxMinor: r.taxMinor,

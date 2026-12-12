@@ -2,7 +2,7 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-12 – Phase 13A: Billing completion (in review)
+## 2026-12-12 – Phase 13A: Billing completion (approved)
 
 ### Added
 - Migration `0011_billing_completion`: discount approvals, credit notes and their lines, deposits, refunds, cash
@@ -34,6 +34,9 @@ All notable changes to product behaviour, architecture or documentation. Newest 
 
 ### Fixed
 - Two patient pickers on one page shared a radio group and unchecked each other.
+
+### Decided
+- Phase 13A approved (2026-12-12). P13-1 (GST formats) and P13-2 (drug registers) stay open; part 13B starts.
 
 ## 2026-12-12 – Phase 12: Laboratory & Radiology (approved)
 

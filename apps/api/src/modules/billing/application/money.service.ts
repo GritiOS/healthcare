@@ -39,7 +39,7 @@ export class MoneyService {
         rows.map((r) => r.receivedBy),
       ),
       Promise.all(
-        [...new Set(rows.map((r) => r.patientId))].map(
+        [...new Set(rows.flatMap((r) => (r.patientId ? [r.patientId] : [])))].map(
           async (id) => [id, await this.source.patient(db, id)] as const,
         ),
       ),
@@ -199,7 +199,7 @@ export class MoneyService {
     ]);
     const patients = new Map(
       await Promise.all(
-        [...new Set(rows.map((r) => r.patientId))].map(
+        [...new Set(rows.flatMap((r) => (r.patientId ? [r.patientId] : [])))].map(
           async (id) => [id, await this.source.patient(db, id)] as const,
         ),
       ),
@@ -207,12 +207,13 @@ export class MoneyService {
     return rows.map((r) => {
       const b = billRows.find((x) => x.id === r.billId);
       const d = depRows.find((x) => x.id === r.depositId);
-      const p = patients.get(r.patientId);
+      const p = r.patientId ? patients.get(r.patientId) : null;
       return {
         id: r.id,
         number: r.number,
         branchId: r.branchId,
-        patient: { id: r.patientId, name: p?.name ?? '', uhid: p?.uhid ?? '' },
+        patient: r.patientId ? { id: r.patientId, name: p?.name ?? '', uhid: p?.uhid ?? '' } : null,
+        customerName: r.patientId ? null : (b?.patientName ?? null),
         bill: b ? { id: b.id, number: b.number } : null,
         deposit: d ? { id: d.id, receiptNumber: d.receiptNumber } : null,
         amountMinor: r.amountMinor,
@@ -241,7 +242,7 @@ export class MoneyService {
     base: {
       hospitalId: string;
       branchId: string;
-      patientId: string;
+      patientId: string | null;
       billId: string | null;
       depositId: string | null;
     },

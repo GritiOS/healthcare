@@ -196,6 +196,14 @@ export const billLineSchema = z.object({
   /** Value (before tax) already reversed by credit notes (BL-03). */
   creditedMinor: z.number().int(),
   creditedTaxMinor: z.number().int(),
+  /** Pharmacy lines (Phase 13B): the medicine and batch sold; unitPriceMinor is the MRP, tax included (R13-25). */
+  medicineId: z.string().nullable(),
+  batch: z.object({ id: z.string(), batchNo: z.string(), expiryDate: z.string() }).nullable(),
+  schedule: z.string().nullable(),
+  prescriptionItem: z.number().int().nullable(),
+  substituteReason: z.string().nullable(),
+  /** Units already returned by credit notes. */
+  returnedQuantity: z.number().int(),
 });
 export const billCreditNoteRefSchema = z.object({
   id: z.string(),
@@ -212,13 +220,22 @@ export const billRefundRefSchema = z.object({
   status: z.enum(['paid', 'voided']),
   paidAt: z.string(),
 });
+export const BILL_KINDS = ['opd', 'pharmacy'] as const;
 export const billSchema = z.object({
   id: z.string(),
   number: z.string(),
+  /** `pharmacy`: a pharmacy sale (Phase 13B), with or without a visit. */
+  kind: z.enum(BILL_KINDS),
   branchId: z.string(),
-  encounterId: z.string(),
-  encounterNumber: z.string(),
-  patient: z.object({ id: z.string(), name: z.string(), uhid: z.string() }),
+  encounterId: z.string().nullable(),
+  encounterNumber: z.string().nullable(),
+  /** Null for a walk-in pharmacy customer; see `customer`. */
+  patient: z.object({ id: z.string(), name: z.string(), uhid: z.string() }).nullable(),
+  customer: z.object({ name: z.string(), phone: z.string().nullable() }).nullable(),
+  storeId: z.string().nullable(),
+  prescriptionId: z.string().nullable(),
+  /** External prescriber recorded for Schedule H/H1 counter sales (PH-02). */
+  prescriber: z.object({ name: z.string(), registrationNumber: z.string() }).nullable(),
   issuer: billIssuerSchema,
   lines: z.array(billLineSchema),
   subtotalMinor: z.number().int(),

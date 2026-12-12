@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-12 · Current phase: **13 – Billing & pharmacy (13A billing in review)**
+Last updated: 2026-12-12 · Current phase: **13 – Billing & pharmacy (13A approved; 13B pharmacy in progress)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -21,7 +21,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 10 | EMR & clinical assessment | Done | Approved 2026-12-12 |
 | 11 | Diagnosis & prescription | Done | Approved 2026-12-12 |
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
-| 13 | Billing & pharmacy | 13A in review; 13B next | [13A review](phases/PHASE_13A_REVIEW.md) |
+| 13 | Billing & pharmacy | 13A approved; 13B in progress | [13A review](phases/PHASE_13A_REVIEW.md) |
 | 14 | IPD & nursing | Not started | — |
 | 15 | Hospital operations | Not started | — |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
@@ -55,7 +55,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Order service – lab, radiology and procedure orders, numbered and charged to the visit (ADJ-09) | Done (Phase 11) | Processing statuses, due time and cancel rules from Phase 12 |
 | K Laboratory – definitions (parameters, ranges by sex and age, critical and delta limits), specimens with Code 128 labels, receipt and rejection, send-out, result entry with flags, verification, correction by new version, critical notice and acknowledgement, order and visit report PDFs, email | Done (Phase 12) | No clinical content shipped (D-08); analyzer and HL7 interfaces in Phase 16; walk-in lab patients use direct visits (Phase 13A) |
 | L Radiology – modalities, booking with overlap check and patient email, exam start, report from the organization's sections, finalize, correction, image link, attachments | Done (Phase 12) | PCPNDT Form F not built (P12-1); DICOM/PACS in Phase 16 |
-| Billing completion – discounts with approval, credit notes, refunds, deposits, payer share, direct visits, cashier day-end, finance reports with CSV, doctor revenue share | Done (Phase 13A, in review) | GST invoice format, HSN/SAC and e-invoicing pending (P13-1); insurance claims in Phase 15 (ADJ-11) |
+| Billing completion – discounts with approval, credit notes, refunds, deposits, payer share, direct visits, cashier day-end, finance reports with CSV, doctor revenue share | Done (Phase 13A) | GST invoice format, HSN/SAC and e-invoicing pending (P13-1); insurance claims in Phase 15 (ADJ-11) |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |

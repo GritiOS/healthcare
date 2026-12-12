@@ -169,6 +169,19 @@ export class BillingSource {
     return r.rows.length > 0;
   }
 
+  /** Batch numbers and expiry dates of stock batches (Phase 13B), for pharmacy bill lines. */
+  async batchRefs(
+    db: Db,
+    ids: (string | null)[],
+  ): Promise<Map<string, { id: string; batchNo: string; expiryDate: string }>> {
+    const list = [...new Set(ids.filter((x): x is string => !!x))];
+    if (!list.length) return new Map();
+    const r = await db.execute<{ id: string; batch_no: string; expiry_date: string }>(
+      sql`SELECT id, batch_no, expiry_date::text FROM app.stock_batches WHERE id = ANY(${`{${list.join(',')}}`}::uuid[])`,
+    );
+    return new Map(r.rows.map((x) => [x.id, { id: x.id, batchNo: x.batch_no, expiryDate: x.expiry_date }]));
+  }
+
   async encounterRefs(db: Db, ids: (string | null)[]): Promise<Map<string, string>> {
     return this.encounterNumbers(db, [...new Set(ids.filter((x): x is string => !!x))]);
   }

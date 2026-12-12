@@ -5,7 +5,7 @@ Date: 2026-12-12 · Reviewer: Claude · Scope: [PHASE_13_BILLING_PHARMACY.md](PH
 
 ## 1. Result
 
-**In review — awaiting product-owner approval.**
+Approved by the product owner on 2026-12-12. P13-1 and P13-2 stay open as tax and legal items.
 
 All acceptance criteria AC-A1 to AC-A9 pass. R13-1 to R13-13 are implemented as written; the clarification about
 who advises orders on a direct visit is recorded in R13-8. Two decisions stay open as tax and legal items: **P13-1**

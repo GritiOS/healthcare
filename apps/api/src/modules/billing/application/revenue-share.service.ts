@@ -173,7 +173,11 @@ export class RevenueShareService {
     chargeRows: ChargeRow[],
   ): Promise<number> {
     const byCharge = new Map(chargeRows.map((c) => [c.id, c]));
-    const attributed = lines.filter((l) => byCharge.get(l.chargeId)?.doctorMembershipId);
+    // Pharmacy lines have no charge and earn no share.
+    const attributed = lines.filter(
+      (l): l is BillLineRow & { chargeId: string } =>
+        !!l.chargeId && !!byCharge.get(l.chargeId)?.doctorMembershipId,
+    );
     if (!attributed.length) return 0;
     if (!(await this.entitlements.isFeatureEnabled(db, tenantId, 'revenue_share'))) return 0;
     const date = await this.cashDay.dateOf(db, tenantId, bill.branchId, bill.issuedAt);

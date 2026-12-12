@@ -110,6 +110,14 @@ beforeAll(async () => {
     'hours',
   );
   await setting('general.timeZone', TZ);
+  // Revenue-share statements use the organization's time zone: keep it in step with the branch's.
+  await ok(
+    await api()
+      .put('/api/v1/settings/general.timeZone')
+      .send({ scopeType: 'organization', scopeId: tenant.id, value: TZ }),
+    200,
+    'organization time zone',
+  );
   const staff = async (roleKey: string, prescriber = false) => {
     const u = await addUser(t, tenant.id, [{ roleKey, scopeType: 'branch', scopeId: tenant.branchId }], {
       isPrescriber: prescriber,

@@ -60,6 +60,12 @@ export const PAYMENT_MODE: Record<Payment['mode'], string> = {
   deposit: 'Deposit',
 };
 
+/** The patient with UHID, or the walk-in customer of a pharmacy sale. */
+export const billParty = (b: Pick<Bill, 'patient' | 'customer'>) =>
+  b.patient
+    ? `${b.patient.name} (${b.patient.uhid})`
+    : `${b.customer?.name ?? '—'}${b.customer?.phone ? ` · ${b.customer.phone}` : ''}`;
+
 const taxRate = (bp: number) => `${(bp / 100).toFixed(bp % 100 ? 2 : 0)}%`;
 
 function BillStatus({ status }: { status: Bill['status'] }) {
@@ -1083,17 +1089,20 @@ export function BillsPage() {
                 { header: 'Bill', cell: (b) => <span className="font-mono">{b.number}</span> },
                 {
                   header: 'Visit',
-                  cell: (b) => (
-                    <Link
-                      to="/visits/$id"
-                      params={{ id: b.encounterId }}
-                      className="text-teal-700 hover:underline"
-                    >
-                      {b.encounterNumber}
-                    </Link>
-                  ),
+                  cell: (b) =>
+                    b.encounterId ? (
+                      <Link
+                        to="/visits/$id"
+                        params={{ id: b.encounterId }}
+                        className="text-teal-700 hover:underline"
+                      >
+                        {b.encounterNumber}
+                      </Link>
+                    ) : (
+                      'Pharmacy counter'
+                    ),
                 },
-                { header: 'Patient', cell: (b) => `${b.patient.name} (${b.patient.uhid})` },
+                { header: 'Patient', cell: (b) => billParty(b) },
                 { header: 'Total', cell: (b) => formatMoney(b.totalMinor) },
                 { header: 'Paid', cell: (b) => formatMoney(b.paidMinor) },
                 { header: 'Status', cell: (b) => <BillStatus status={b.status} /> },
@@ -1164,9 +1173,14 @@ export function BillPrintPage({ id, receipt }: { id: string; receipt?: string })
             : issuedOn}
         </p>
         <p>
-          Patient: {b.patient.name} ({b.patient.uhid})
+          {b.patient ? 'Patient' : 'Customer'}: {billParty(b)}
         </p>
-        <p>Visit: {b.encounterNumber}</p>
+        {b.encounterNumber && <p>Visit: {b.encounterNumber}</p>}
+        {b.prescriber && (
+          <p>
+            Prescriber: {b.prescriber.name} (Reg. {b.prescriber.registrationNumber})
+          </p>
+        )}
         {payment && <p>Against bill: {b.number}</p>}
       </div>
       {payment ? (

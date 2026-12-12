@@ -64,13 +64,18 @@ export const creditNoteLineSchema = z.object({
   taxRateBp: z.number().int(),
   amountMinor: money,
   taxMinor: money,
+  /** Units returned (pharmacy returns, R13-26). */
+  quantity: z.number().int().nullable(),
+  damaged: z.boolean(),
 });
 export const creditNoteSchema = z.object({
   id: z.string(),
   number: z.string(),
   branchId: z.string(),
   bill: z.object({ id: z.string(), number: z.string(), issuedAt: z.string() }),
-  patient: patientRef,
+  /** Null for a walk-in pharmacy customer, named in `customerName`. */
+  patient: patientRef.nullable(),
+  customerName: z.string().nullable(),
   reason: z.string(),
   lines: z.array(creditNoteLineSchema),
   subtotalMinor: money,
@@ -148,7 +153,9 @@ export const refundSchema = z.object({
   id: z.string(),
   number: z.string(),
   branchId: z.string(),
-  patient: patientRef,
+  /** Null for a walk-in pharmacy customer, named in `customerName`. */
+  patient: patientRef.nullable(),
+  customerName: z.string().nullable(),
   bill: z.object({ id: z.string(), number: z.string() }).nullable(),
   deposit: z.object({ id: z.string(), receiptNumber: z.string() }).nullable(),
   amountMinor: money,

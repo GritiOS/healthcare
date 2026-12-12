@@ -22,6 +22,11 @@ const NUMBERING_DEFAULTS: [
   ['credit_note', 'credit notes', '{HOSPITAL}/CN/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['refund', 'refunds', '{HOSPITAL}/RF/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['deposit', 'deposit receipts', '{HOSPITAL}/DP/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['pharmacy_bill', 'pharmacy bills', '{HOSPITAL}/PH/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['purchase_order', 'purchase orders', '{HOSPITAL}/PO/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['goods_receipt', 'goods receipts', '{HOSPITAL}/GRN/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['purchase_return', 'purchase returns', '{HOSPITAL}/PR/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['stock_adjustment', 'stock adjustments', '{HOSPITAL}/ADJ/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
   ['admission', 'admissions', '{HOSPITAL}/IP/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
 ];
 
@@ -286,6 +291,27 @@ export const SETTING_DEFINITIONS = [
     scopes: ['organization', 'hospital', 'branch'],
     schema: z.number().int().min(0).max(100),
     defaultValue: 10,
+  }),
+  define({
+    key: 'pharmacy.nearExpiryDays',
+    description: 'Batches expiring within this many days are shown as near expiry.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.number().int().min(1).max(730),
+    defaultValue: 90,
+  }),
+  define({
+    key: 'pharmacy.returnDays',
+    description: 'Medicines can be returned by customers within this many days of the sale.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.number().int().min(0).max(365),
+    defaultValue: 30,
+  }),
+  define({
+    key: 'purchase.allowSelfApproval',
+    description: 'The person who raised a purchase order may also approve it.',
+    scopes: ['organization', 'hospital'],
+    schema: z.boolean(),
+    defaultValue: true,
   }),
   define({
     key: 'report.footerNote',

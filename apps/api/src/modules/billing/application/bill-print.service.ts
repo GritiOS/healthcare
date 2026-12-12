@@ -35,6 +35,18 @@ const MODES: Record<string, string> = {
 const safeName = (n: string) => n.replace(/[^A-Za-z0-9-]+/g, '-');
 
 /** Bill and receipt PDFs (R11-13, R9-11): rendered from the stored bill and its issuer snapshot, never stored. */
+/** Patient name and UHID, or the walk-in customer of a pharmacy sale. */
+const party = (
+  patient: { name: string; uhid: string } | null,
+  customer: string | null,
+): [string, string][] =>
+  patient
+    ? [
+        ['Patient', patient.name],
+        ['UHID', patient.uhid],
+      ]
+    : [['Customer', customer ?? '']];
+
 @Injectable()
 export class BillPrintService {
   constructor(
@@ -105,12 +117,14 @@ export class BillPrintService {
       w.pairs([
         ['Bill', bill.number],
         ['Date', at(bill.issuedAt)],
-        ['Visit', bill.encounterNumber],
+        bill.encounterNumber ? ['Visit', bill.encounterNumber] : ['Sale', 'Pharmacy counter'],
       ]);
-      w.pairs([
-        ['Patient', bill.patient.name],
-        ['UHID', bill.patient.uhid],
-      ]);
+      w.pairs(party(bill.patient, bill.customer?.name ?? null));
+      if (bill.prescriber)
+        w.pairs([
+          ['Prescriber', bill.prescriber.name],
+          ['Registration no.', bill.prescriber.registrationNumber],
+        ]);
       w.space(0.5);
       w.table(
         [
@@ -208,10 +222,7 @@ export class BillPrintService {
         ['Receipt', p.receiptNumber],
         ['Date', at(p.receivedAt)],
       ]);
-      w.pairs([
-        ['Patient', bill.patient.name],
-        ['UHID', bill.patient.uhid],
-      ]);
+      w.pairs(party(bill.patient, bill.customer?.name ?? null));
       w.pairs([
         ['Against bill', bill.number],
         ['Visit', bill.encounterNumber],
@@ -268,10 +279,7 @@ export class BillPrintService {
         ['Against bill', cn.bill.number],
         ['Bill date', at(cn.bill.issuedAt)],
       ]);
-      w.pairs([
-        ['Patient', cn.patient.name],
-        ['UHID', cn.patient.uhid],
-      ]);
+      w.pairs(party(cn.patient, cn.customerName));
       w.pairs([['Reason', cn.reason]]);
       w.space(0.5);
       w.table(
@@ -362,10 +370,7 @@ export class BillPrintService {
         ['Refund', r.number],
         ['Date', at(r.paidAt)],
       ]);
-      w.pairs([
-        ['Patient', r.patient.name],
-        ['UHID', r.patient.uhid],
-      ]);
+      w.pairs(party(r.patient, r.customerName));
       w.pairs([
         [r.bill ? 'Against bill' : 'Against deposit', r.bill?.number ?? r.deposit?.receiptNumber ?? ''],
       ]);
