@@ -64,3 +64,75 @@ export async function signIn(
   }
   return secret;
 }
+
+/** First email to `to` whose subject or text matches `pattern`; returns the first capture group. */
+export async function fromMail(to: string, pattern: RegExp, timeoutMs = 15_000): Promise<string> {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const search = (await (
+      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)
+    ).json()) as { messages: { ID: string }[] };
+    for (const m of search.messages ?? []) {
+      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as {
+        Subject: string;
+        Text: string;
+      };
+      const match = pattern.exec(`${msg.Subject}\n${msg.Text}`);
+      if (match) return match[1]!;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`No email to ${to} matching ${pattern}`);
+}
+
+const API = 'http://localhost:3000';
+
+/** API session for test set-up that has no screen yet or would only slow the browser test down. */
+export async function apiSession(email: string, totpSecret?: string) {
+  const call = async <T>(method: string, path: string, body?: unknown, token?: string, version?: number) => {
+    const res = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(version === undefined ? {} : { 'If-Match': `"${version}"` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = (await res.json().catch(() => ({}))) as T;
+    if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(json)}`);
+    return json;
+  };
+  const step = await call<{ status: string; mfaToken?: string; accessToken?: string }>(
+    'POST',
+    '/api/v1/auth/login',
+    { email, password: PASSWORD },
+  );
+  const session =
+    step.status === 'mfa_required'
+      ? await call<{ accessToken: string }>('POST', '/api/v1/auth/mfa/verify', {
+          mfaToken: step.mfaToken,
+          code: await totp(totpSecret!),
+        })
+      : { accessToken: step.accessToken! };
+  const places = await call<{ data: { kind: string; tenantId: string; membershipId: string }[] }>(
+    'GET',
+    '/api/v1/auth/workplaces',
+    undefined,
+    session.accessToken,
+  );
+  const place = places.data.find((w) => w.kind === 'tenant')!;
+  const { accessToken } = await call<{ accessToken: string }>(
+    'POST',
+    '/api/v1/auth/workplace',
+    { kind: 'tenant', tenantId: place.tenantId },
+    session.accessToken,
+  );
+  return {
+    tenantId: place.tenantId,
+    membershipId: place.membershipId,
+    get: <T>(path: string) => call<T>('GET', path, undefined, accessToken),
+    send: <T>(method: string, path: string, body: unknown, version?: number) =>
+      call<T>(method, path, body, accessToken, version),
+  };
+}

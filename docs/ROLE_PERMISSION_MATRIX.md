@@ -249,3 +249,18 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - A document can be marked entered in error by its uploader or by a holder of `patient:merge` at the document's
   branch.
 
+## 15. Implementation status (Phase 08)
+
+| Permission | Granted by default to |
+|---|---|
+| `appointment:view` (day view, appointments, queue, leave, waitlist) | Branch Admin, Department Head, Receptionist, Doctor, Nurse, Billing Executive |
+| `appointment:book` (book, reschedule, cancel, check in, no-show, link patient, waitlist) | Branch Admin, Receptionist, Doctor |
+| `queue:manage` (walk-in, call, seen, left, returned) | Branch Admin, Receptionist, Doctor, Nurse |
+| `notification:view` (patient message log) | Branch Admin |
+| `schedule:edit` (Phase 06; also doctor leave and blocks) | Unchanged |
+
+- Hospital Owner and Hospital Admin hold all of them.
+- Leave can be recorded by a holder of `schedule:edit` at the branch, or at every branch of the doctor for leave
+  that covers all branches.
+- The public booking page needs no account: an emailed code proves the address, and the manage link allows only
+  viewing and cancelling that booking.

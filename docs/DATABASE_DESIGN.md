@@ -193,6 +193,20 @@ All `app` tables carry `tenant_id`, forced RLS and composite tenant foreign keys
 No patient table grants `DELETE` to the application role. Patient-linked tables added by later phases register with
 the merge service so merges and unmerges move their rows.
 
+### 6.6 Appointments, queue and notifications (Phase 08 — implemented in `migrations/0006_appointments.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.appointments` | Number from `numbering.appointment`; branch, doctor, optional visit type, patient (empty only for unlinked online bookings, which keep requester name, sex, birth year, mobile and verified email); start/end; status requested → booked → checked in → fulfilled, or cancelled / no-show / rescheduled; source desk/phone/online; overbook flag needs a reason; cancellation needs a reason; reschedule links both ways. Cancelled, rescheduled and fulfilled are final (`prevent_finalized_mutation`; only `patient_id` may move on merge) |
+| `app.doctor_leaves` | Leave or block for one branch or all; active/cancelled (cancelled is final) |
+| `app.queue_entries` | Token unique per organization, branch, doctor and day; one per appointment; walk-in or appointment; priority needs a reason; waiting/called/completed/left with call count |
+| `app.waitlist_entries` | Doctor or department, date range; waiting → booked (with the appointment) or cancelled with a reason (final) |
+| `app.notifications` | Channel, template, recipient, resource, essential flag, dedupe key (unique per organization), due time, status pending/sent/failed/skipped/cancelled, skip reason, attempts with back-off |
+| `app.doctor_profiles.online_booking`, `app.patients.communication_opt_outs` | Doctor opt-in for the public page; channels the patient declined |
+
+Bookings for a doctor's day are serialized with a transaction advisory lock. Appointments, tokens and waitlist
+entries are registered with the merge service.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -202,3 +216,4 @@ the merge service so merges and unmerges move their rows.
 | 05 | §6.3 | **Implemented** (`0003_subscriptions.sql`) |
 | 06 | §6.4 | **Implemented** (`0004_master_data.sql`) |
 | 07 | §6.5 | **Implemented** (`0005_patients.sql`) |
+| 08 | §6.6 | **Implemented** (`0006_appointments.sql`) |

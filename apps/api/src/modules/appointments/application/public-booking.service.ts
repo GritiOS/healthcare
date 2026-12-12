@@ -96,6 +96,17 @@ export class PublicBookingService {
     return { branch, s };
   }
 
+  /** Link staff share with patients (the slug is not shown anywhere else in the product). */
+  async link(db: Db, tenantId: string) {
+    const r = await this.db.platformTransaction((pdb) =>
+      pdb.execute<{ slug: string }>(sql`SELECT slug FROM platform.tenants WHERE id = ${tenantId}`),
+    );
+    return {
+      url: `${this.env.BOOKING_APP_URL}/${r.rows[0]!.slug}`,
+      featureEnabled: await this.entitlements.isFeatureEnabled(db, tenantId, 'online_booking'),
+    };
+  }
+
   async info(slug: string): Promise<PublicBookingInfo> {
     const t = await this.tenant(slug);
     return this.db.tenantTransaction(t.id, async (db) => {

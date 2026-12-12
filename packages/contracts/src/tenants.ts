@@ -27,7 +27,9 @@ export const tenantSlugSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9][a-z0-9-]{2,39}$/, 'Use 3–40 characters: a–z, 0–9 and hyphen.');
+  .regex(/^[a-z0-9][a-z0-9-]{2,39}$/, 'Use 3–40 characters: a–z, 0–9 and hyphen.')
+  // Paths of the public booking page that a clinic slug must not shadow (Phase 08).
+  .refine((s) => !['manage', 'api', 'assets'].includes(s), 'This name is reserved. Choose another.');
 
 export const registerTenantSchema = z.object({
   slug: tenantSlugSchema,

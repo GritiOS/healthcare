@@ -28,6 +28,7 @@ import {
 import { MasterResource } from '@hms/contracts';
 import { useState } from 'react';
 import { z } from 'zod';
+import { AppointmentsPage } from './pages/appointments';
 import { AuditPage } from './pages/audit';
 import { DashboardPage } from './pages/dashboard';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
@@ -40,6 +41,8 @@ import { OrganizationPage } from './pages/organization';
 import { PatientRecordPage } from './pages/patient-record';
 import { PatientsPage, RegisterPatientPage } from './pages/patients';
 import { PrivacyNoticePage } from './pages/privacy-notice';
+import { QueuePage } from './pages/queue';
+import { DoctorLeavePage, NotificationsPage, WaitlistPage } from './pages/schedule-pages';
 import { RoleDetailPage, RolesPage } from './pages/roles';
 import { SettingsPage } from './pages/settings';
 import { subscriptionNotice, SubscriptionPage } from './pages/subscription';
@@ -80,6 +83,11 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
   const nav: NavItem[] = [
     { label: 'Overview', to: '/', visible: true },
     { label: 'Patients', to: '/patients', visible: access.has('patient:view') },
+    { label: 'Appointments', to: '/appointments', visible: access.has('appointment:view') },
+    { label: 'Queue', to: '/queue', visible: access.has('appointment:view') },
+    { label: 'Waitlist', to: '/waitlist', visible: access.has('appointment:view') },
+    { label: 'Doctor leave', to: '/doctor-leave', visible: access.has('appointment:view') },
+    { label: 'Patient messages', to: '/notifications', visible: access.has('notification:view') },
     { label: 'Organization', to: '/organization', visible: access.has('organization:view') },
     { label: 'Hospitals', to: '/hospitals', visible: access.has('hospital:view') },
     { label: 'Branches', to: '/branches', visible: access.has('branch:view') },
@@ -225,6 +233,11 @@ const routes = [
       return <PatientRecordPage key={id} id={id} />;
     },
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/appointments', component: AppointmentsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/queue', component: QueuePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/waitlist', component: WaitlistPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/doctor-leave', component: DoctorLeavePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/notifications', component: NotificationsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/privacy-notice', component: PrivacyNoticePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/organization', component: OrganizationPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/hospitals', component: HospitalsPage }),

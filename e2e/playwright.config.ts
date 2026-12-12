@@ -30,5 +30,11 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
     },
+    {
+      command: 'pnpm --filter @hms/booking dev',
+      url: 'http://localhost:5175',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
   ],
 });

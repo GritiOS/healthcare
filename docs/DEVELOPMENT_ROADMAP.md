@@ -34,8 +34,8 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 04 | Authentication & RBAC | Implementation | Done (approved 2026-12-11) |
 | 05 | Subscription management | Implementation | Done (approved 2026-12-11) |
 | 06 | Master data management | Implementation | Done (approved 2026-12-11) |
-| 07 | Patient management | Implementation | In review |
-| 08 | Appointment management | Implementation | Not started |
+| 07 | Patient management | Implementation | Done (approved 2026-12-12) |
+| 08 | Appointment management | Implementation | In review |
 | 09 | OPD & consultation | Implementation | Not started |
 | 10 | EMR & clinical assessment | Implementation | Not started |
 | 11 | Diagnosis & prescription | Implementation | Not started |
@@ -81,7 +81,7 @@ moves a minimal foundation earlier or assigns an unplaced item.
 | ADJ-03 | Audit logs are in Phase 04, but Phase 03 tenant changes must already be audited. | Audit **core** (event writing) in Phase 03; audit **viewer** and access logs in Phase 04. |
 | ADJ-04 | Phase 03 needs branch limits and Phase 04 needs user limits before the subscription engine (Phase 05). | Phase 03 defines the Entitlement service **interface** with a configurable default (no hard-coded limits); Phase 05 supplies the real engine behind the same interface. |
 | ADJ-05 | OPD workflow (Phase 09) and prescription integration (Phase 11) include billing and payment, but billing is built in Phase 13. | **Charge service + basic OPD bill, payment and receipt** in Phase 09 (consultation charges only). Phase 11–12 post charges to it. Phase 13 completes billing (discounts, taxes, refunds, outstanding, reports, insurance billing). |
-| ADJ-06 | Appointment reminders (Phase 08) need SMS/WhatsApp/email, which are listed in Phase 16. | **Notification service** in Phase 08 with email and one SMS/WhatsApp provider adapter. Phase 16 adds remaining providers and push. |
+| ADJ-06 | Appointment reminders (Phase 08) need SMS/WhatsApp/email, which are listed in Phase 16. | **Notification service** in Phase 08 with email and one SMS/WhatsApp provider adapter. Phase 16 adds remaining providers and push. *Updated by D-15 (2026-12-12): Phase 08 ships email only; SMS/WhatsApp messages are recorded as skipped until a provider is chosen.* |
 | ADJ-07 | Online booking (Phase 08) needs a patient-facing channel; the patient portal is not in the roadmap. | Phase 08 delivers a minimal public booking page with OTP verification only. A full patient portal is unscheduled (§6). |
 | ADJ-08 | Patient documents (Phase 07), attachments (Phase 10) and prescription PDFs (Phase 11) need file storage and PDF rendering. | Documents service in Phase 07; PDF rendering added in Phase 11. |
 | ADJ-09 | Investigation orders are placed in Phase 11 but laboratory/radiology arrive in Phase 12. | Order service in Phase 11 (orders recorded, printed, charged); Phase 12 adds departmental processing. |

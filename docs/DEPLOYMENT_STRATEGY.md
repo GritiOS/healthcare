@@ -17,12 +17,12 @@ Real patient data never leaves production. Support reproduction uses synthetic d
 
 | Component | Where | Notes |
 |---|---|---|
-| Staff web app, admin console | Static hosting (e.g. Cloudflare Pages) | `pnpm --filter @hms/web build`, `VITE_API_URL=https://api.<domain>` |
-| API + worker | One always-free VM in Mumbai or Hyderabad, Docker Compose (`infra/deploy/compose.yaml`) | Same image, two services |
+| Staff web app, admin console, public booking page | Static hosting (e.g. Cloudflare Pages) | `pnpm --filter @hms/web build` (and `@hms/admin`, `@hms/booking`), `VITE_API_URL=https://api.<domain>`; the booking page needs an SPA fallback to `index.html` and its URL in `BOOKING_APP_URL` |
+| API + worker | One always-free VM in Mumbai or Hyderabad, Docker Compose (`infra/deploy/compose.yaml`) | Same image, two services; the worker runs subscription, notification (every minute) and no-show (every 15 minutes) jobs |
 | PostgreSQL 17 | Same VM (container, persistent volume) | Migrations and role passwords applied by the `migrate` service |
 | Redis 7 | Same VM (container, append-only file, password) | BullMQ queues, rate limits, caches |
 | TLS | Caddy on the VM (automatic certificates) | Only the API domain is exposed |
-| Email | Free SMTP tier | `SMTP_URL`, `MAIL_FROM` |
+| Email | Free SMTP tier | `SMTP_URL`, `MAIL_FROM`; appointment emails count against each organization's `limit.email_monthly` (D-15: SMS/WhatsApp later) |
 | Patient files | `files` volume at `/data/files` (`STORAGE_DRIVER=local`), encrypted with `DATA_ENCRYPTION_KEY` | Or `STORAGE_DRIVER=s3` with `S3_*` settings for any S3-compatible store |
 | Backups | `backup` service: nightly `pg_dump`, 14 days on the VM | Off-VM copy required before real data (§3a); the `files` volume is not in the dump and must be copied too |
 

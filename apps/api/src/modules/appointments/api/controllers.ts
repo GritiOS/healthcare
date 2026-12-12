@@ -15,6 +15,7 @@ import {
   createWaitlistSchema,
   CreateWaitlistInput,
   leaveListQuerySchema,
+  onlineBookingLinkSchema,
   leaveListSchema,
   leaveSchema,
   leaveWithAffectedSchema,
@@ -51,6 +52,7 @@ import { AccessService, RequirePermission } from '../../../platform/authorizatio
 import { RequestContextStore } from '../../../platform/context';
 import { DatabaseService, Db } from '../../../platform/database';
 import { ApiContract, IfMatchVersion, Public, ZBody, ZQuery } from '../../../platform/http';
+import { AllowWhenReadOnly } from '../../../platform/tenancy';
 import { AppointmentsService } from '../application/appointments.service';
 import { LeavesService } from '../application/leaves.service';
 import { PublicBookingService } from '../application/public-booking.service';
@@ -78,8 +80,16 @@ export class ScheduleController extends TenantController {
     db: DatabaseService,
     private readonly scheduling: SchedulingService,
     private readonly access: AccessService,
+    private readonly booking: PublicBookingService,
   ) {
     super(db);
+  }
+
+  @Get('online-booking-link')
+  @RequirePermission('appointment:view')
+  @ApiContract({ summary: 'Public booking page of the organization', response: onlineBookingLinkSchema })
+  onlineBookingLink() {
+    return this.tx((db, t) => this.booking.link(db, t));
   }
 
   @Get('day')
@@ -198,6 +208,7 @@ export class AppointmentsController extends TenantController {
   @Post(':id/cancel')
   @HttpCode(200)
   @RequirePermission('appointment:book')
+  @AllowWhenReadOnly()
   @ApiContract({
     summary: 'Cancel (reason required, AP-03)',
     body: reasonBodySchema,
@@ -214,6 +225,7 @@ export class AppointmentsController extends TenantController {
   @Post(':id/check-in')
   @HttpCode(200)
   @RequirePermission('appointment:book')
+  @AllowWhenReadOnly()
   @ApiContract({
     summary: 'Check in on the appointment day: issues a token (AP-06)',
     body: checkInSchema,
@@ -248,6 +260,7 @@ export class AppointmentsController extends TenantController {
   @Post(':id/no-show')
   @HttpCode(200)
   @RequirePermission('appointment:book')
+  @AllowWhenReadOnly()
   @ApiContract({ summary: 'Mark as no-show (after the start time)', response: appointmentSchema })
   noShow(@Param('id', uuid) id: string, @IfMatchVersion() version: number) {
     return this.tx((db, t) => this.appointments.markNoShow(db, t, id, version));
@@ -256,6 +269,7 @@ export class AppointmentsController extends TenantController {
   @Post(':id/undo-no-show')
   @HttpCode(200)
   @RequirePermission('appointment:book')
+  @AllowWhenReadOnly()
   @ApiContract({ summary: 'Undo a no-show on the appointment day (AP-07)', response: appointmentSchema })
   undoNoShow(@Param('id', uuid) id: string, @IfMatchVersion() version: number) {
     return this.tx((db, t) => this.appointments.undoNoShow(db, t, id, version));
@@ -286,6 +300,7 @@ export class QueueController extends TenantController {
 
   @Post('walk-in')
   @RequirePermission('queue:manage')
+  @AllowWhenReadOnly()
   @ApiContract({
     summary: 'Issue a walk-in token',
     body: walkInSchema,
@@ -299,6 +314,7 @@ export class QueueController extends TenantController {
   @Post(':id/call')
   @HttpCode(200)
   @RequirePermission('queue:manage')
+  @AllowWhenReadOnly()
   @ApiContract({ summary: 'Call (or call again)', response: queueEntrySchema })
   call(@Param('id', uuid) id: string) {
     return this.tx((db, t) => this.queue.act(db, t, id, 'call'));
@@ -307,6 +323,7 @@ export class QueueController extends TenantController {
   @Post(':id/complete')
   @HttpCode(200)
   @RequirePermission('queue:manage')
+  @AllowWhenReadOnly()
   @ApiContract({ summary: 'Mark as seen', response: queueEntrySchema })
   complete(@Param('id', uuid) id: string) {
     return this.tx((db, t) => this.queue.act(db, t, id, 'complete'));
@@ -315,6 +332,7 @@ export class QueueController extends TenantController {
   @Post(':id/left')
   @HttpCode(200)
   @RequirePermission('queue:manage')
+  @AllowWhenReadOnly()
   @ApiContract({ summary: 'Patient left without being seen', response: queueEntrySchema })
   left(@Param('id', uuid) id: string) {
     return this.tx((db, t) => this.queue.act(db, t, id, 'left'));
@@ -323,6 +341,7 @@ export class QueueController extends TenantController {
   @Post(':id/return')
   @HttpCode(200)
   @RequirePermission('queue:manage')
+  @AllowWhenReadOnly()
   @ApiContract({
     summary: 'Patient came back: waiting again with the same token',
     response: queueEntrySchema,
@@ -415,6 +434,7 @@ export class WaitlistController extends TenantController {
   @Post(':id/cancel')
   @HttpCode(200)
   @RequirePermission('appointment:book')
+  @AllowWhenReadOnly()
   @ApiContract({
     summary: 'Remove from the waitlist (reason required)',
     body: reasonBodySchema,

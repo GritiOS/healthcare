@@ -164,6 +164,7 @@ function ProfileForm({ doctor, onDone }: { doctor: Doctor; onDone: () => void })
     specialtyIds: p?.specialtyIds ?? [],
     departmentIds: p?.departmentIds ?? [],
     consultationMinutes: String(p?.consultationMinutes ?? 15),
+    onlineBooking: p?.onlineBooking ?? false,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -180,6 +181,7 @@ function ProfileForm({ doctor, onDone }: { doctor: Doctor; onDone: () => void })
       specialtyIds: v.specialtyIds,
       departmentIds: v.departmentIds,
       consultationMinutes: Number(v.consultationMinutes),
+      onlineBooking: v.onlineBooking,
     });
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
@@ -247,6 +249,14 @@ function ProfileForm({ doctor, onDone }: { doctor: Doctor; onDone: () => void })
             />
           )}
         </Field>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={v.onlineBooking}
+            onChange={(e) => setV({ ...v, onlineBooking: e.target.checked })}
+          />
+          Patients can book this doctor on the online booking page (where the branch has turned it on)
+        </label>
         <Field label="Primary specialty" error={errors.primarySpecialtyId}>
           {(f) => (
             <Select

@@ -381,5 +381,11 @@ export const publicAppointmentSchema = z.object({
 export type PublicAppointment = z.infer<typeof publicAppointmentSchema>;
 export const publicBookResultSchema = publicAppointmentSchema.extend({ manageToken: z.string() });
 export const publicCancelSchema = z.object({ reason: text(500).optional() });
+/** The organization's public booking page, for staff to share (R8-2). */
+export const onlineBookingLinkSchema = z.object({
+  url: z.string(),
+  /** False when the plan does not include online booking. */
+  featureEnabled: z.boolean(),
+});
 /** Header that carries the manage token (kept out of URLs). */
 export const MANAGE_TOKEN_HEADER = 'x-booking-manage-token';

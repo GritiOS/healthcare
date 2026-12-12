@@ -1,4 +1,7 @@
-/** Local E2E environment: API on :3000 (local database), web on :5173, admin on :5174, Mailpit on :8025. */
+/**
+ * Local E2E environment: API on :3000 (local database), web on :5173, admin on :5174, booking page on :5175,
+ * Mailpit on :8025.
+ */
 export const API_ENV: Record<string, string> = {
   APP_ENV: 'local',
   PORT: '3000',
@@ -14,6 +17,7 @@ export const API_ENV: Record<string, string> = {
   SMTP_URL: 'smtp://localhost:1025',
   WEB_APP_URL: 'http://localhost:5173',
   ADMIN_APP_URL: 'http://localhost:5174',
+  BOOKING_APP_URL: 'http://localhost:5175',
   CORS_ORIGINS: 'http://localhost:5173,http://localhost:5174',
   COOKIE_SECURE: 'false',
   AUTH_IP_LIMIT_FACTOR: '1000',

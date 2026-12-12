@@ -2,7 +2,35 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-11 – Phase 07: Patient Management (in review)
+## 2026-12-12 – Phase 08: Appointment Management (in review)
+
+### Added
+- Migration `0006_appointments`: appointments, doctor leave and blocks, queue tokens, waitlist, notifications; doctor
+  online-booking opt-in; patient communication opt-outs; feature `feature.online_booking` (on by default).
+- Day schedule in the branch time zone from doctor availability, branch holidays, leave and blocks; slot capacity
+  and overbooking with a reason and a per-session limit; concurrent bookings serialized per doctor and day.
+- Booking by desk and phone, online requests and auto-confirmation, reschedule (new linked appointment), cancel with
+  reason, check-in with token, no-show (manual and automatic after the session plus grace) and undo, link an online
+  booking to a registered patient; final statuses protected by a database trigger.
+- Tokens per doctor, branch and day; queue in arrival or appointments-first order with priority (reason required);
+  call, seen, left, returned; walk-ins.
+- Waitlist by doctor or department and date range, closed when booked.
+- Notification service: email channel, built-in texts without clinical content, reminders, retries with back-off,
+  opt-outs, `limit.email_monthly` quota (reminders stop, essential messages still go); SMS/WhatsApp recorded as
+  skipped. Worker jobs: notification dispatch (every minute) and no-shows (every 15 minutes).
+- Public booking page (`apps/booking`, port 5175): branches and opted-in doctors, free times only, 6-digit email code,
+  booking, manage link to view or cancel; limits per contact; refused on read-only subscriptions.
+- Web: Appointments day view (book, overbook, reschedule, cancel, check in, no-show, link patient, confirm/reject,
+  online booking link), Queue, Waitlist, Doctor leave, Patient messages log; patient Appointments tab, timeline
+  labels, email opt-out; doctor online-booking switch.
+- Permissions `appointment:view`, `appointment:book`, `queue:manage`, `notification:view`.
+- Settings: 13 keys under `appointments.*`, `queue.*`, `notifications.*`, `booking.*`.
+- Tenant slugs `manage`, `api` and `assets` are reserved (booking page paths).
+
+### Decided
+- Phase 07 approved (2026-12-12). P8-1 / D-15: email now, SMS/WhatsApp later (product owner, 2026-12-12).
+
+## 2026-12-11 – Phase 07: Patient Management (approved)
 
 ### Added
 - Migration `0005_patients`: patients, identifiers, contacts, coverages, allergies, medications, histories, privacy

@@ -1,6 +1,6 @@
 # Phase 07 – Patient Management
 
-Status: **In review** · Date: 2026-12-11 · Roadmap row 07 · Modules: D (patients), Documents service (ADJ-08)
+Status: **Done** (approved 2026-12-12) · Date: 2026-12-11 · Roadmap row 07 · Modules: D (patients), Documents service (ADJ-08)
 
 ## 1. Objective
 

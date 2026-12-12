@@ -53,7 +53,9 @@ services:
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?required}
       WEB_APP_URL: ${WEB_APP_URL:?required}
       ADMIN_APP_URL: ${ADMIN_APP_URL:?required}
-      CORS_ORIGINS: ${WEB_APP_URL},${ADMIN_APP_URL}
+      # Public booking page (Phase 08); its links go into patient emails.
+      BOOKING_APP_URL: ${BOOKING_APP_URL:?required}
+      CORS_ORIGINS: ${WEB_APP_URL},${ADMIN_APP_URL},${BOOKING_APP_URL}
       COOKIE_SECURE: 'true'
       COOKIE_SAMESITE: ${COOKIE_SAMESITE:-none}
       MAIL_TRANSPORT: smtp

@@ -36,11 +36,13 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from '@tanstack/react-router';
 import { ReactNode, useState } from 'react';
 import { optionLabel, useBranches, useMasterOptions } from '../lib/data';
+import { PatientAppointments } from './appointments';
 import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
 
-type Tab = 'overview' | 'summary' | 'documents' | 'consent' | 'timeline';
+type Tab = 'overview' | 'appointments' | 'summary' | 'documents' | 'consent' | 'timeline';
 const TABS: [Tab, string][] = [
   ['overview', 'Overview'],
+  ['appointments', 'Appointments'],
   ['summary', 'Clinical summary'],
   ['documents', 'Documents'],
   ['consent', 'Privacy consent'],
@@ -235,6 +237,7 @@ export function PatientRecordPage({ id }: { id: string }) {
       </div>
       <div role="tabpanel">
         {tab === 'overview' && <OverviewTab patient={p} readOnly={readOnly} />}
+        {tab === 'appointments' && <PatientAppointments patientId={p.id} />}
         {tab === 'summary' && <SummaryTab patient={p} readOnly={readOnly} />}
         {tab === 'documents' && <DocumentsTab patient={p} readOnly={readOnly} />}
         {tab === 'consent' && <ConsentTab patient={p} readOnly={readOnly} />}
@@ -298,6 +301,10 @@ function OverviewTab({ patient: p, readOnly }: { patient: Patient; readOnly: boo
             ['Mobile', p.mobile ?? '—'],
             ['Alternate mobile', p.alternateMobile ?? '—'],
             ['Email', p.email ?? '—'],
+            [
+              'Appointment emails',
+              p.communicationOptOuts.includes('email') ? 'Opted out' : p.email ? 'Sent' : 'No email address',
+            ],
             ['Address', address || '—'],
             ['Blood group', p.bloodGroup ?? '—'],
             ['Marital status', p.maritalStatus ? titleCase(p.maritalStatus) : '—'],
@@ -680,6 +687,7 @@ function EditPatientForm({ patient: p, onDone }: { patient: Patient; onDone: () 
     preferredLanguage: p.preferredLanguage ?? '',
     categoryId: p.categoryId ?? '',
     identified: false,
+    emailOptOut: p.communicationOptOuts.includes('email'),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -706,6 +714,10 @@ function EditPatientForm({ patient: p, onDone }: { patient: Patient; onDone: () 
       occupation: opt(v.occupation),
       preferredLanguage: opt(v.preferredLanguage),
       categoryId: opt(v.categoryId),
+      communicationOptOuts: [
+        ...p.communicationOptOuts.filter((c) => c !== 'email'),
+        ...(v.emailOptOut ? (['email'] as const) : []),
+      ],
     };
     if (v.birthMode === 'age' && v.ageYears !== '') body.ageYears = Number(v.ageYears);
     else if (v.birthMode === 'date' && v.birthDate && v.birthDate !== p.birthDate)
@@ -802,6 +814,14 @@ function EditPatientForm({ patient: p, onDone }: { patient: Patient; onDone: () 
         {text('mobile', 'Mobile', 'tel')}
         {text('alternateMobile', 'Alternate mobile', 'tel')}
         {text('email', 'Email', 'email')}
+        <label className="flex items-center gap-2 self-end pb-2 text-sm">
+          <input
+            type="checkbox"
+            checked={v.emailOptOut}
+            onChange={(e) => setV({ ...v, emailOptOut: e.target.checked })}
+          />
+          Do not send appointment emails
+        </label>
         {text('line1', 'Address')}
         {text('city', 'City / village')}
         {text('state', 'State')}
@@ -1706,6 +1726,24 @@ const ACTION_LABEL: Record<string, string> = {
   'patient.merged_in': 'Duplicate merged into this record',
   'patient.merged_into': 'Merged into another record',
   'patient.unmerged': 'Merge undone',
+  'appointment.booked': 'Appointment booked',
+  'appointment.requested': 'Appointment requested online',
+  'appointment.confirmed': 'Appointment confirmed',
+  'appointment.rejected': 'Online request rejected',
+  'appointment.rescheduled': 'Appointment moved',
+  'appointment.cancelled': 'Appointment cancelled',
+  'appointment.updated': 'Appointment notes changed',
+  'appointment.patient_linked': 'Online booking linked to this record',
+  'appointment.checked_in': 'Checked in',
+  'appointment.no_show': 'Did not attend',
+  'appointment.no_show_undone': 'No-show undone',
+  'queue.token_issued': 'Token issued',
+  'queue.called': 'Called in',
+  'queue.completed': 'Seen',
+  'queue.left': 'Left the queue',
+  'queue.returned': 'Returned to the queue',
+  'waitlist.added': 'Added to the waitlist',
+  'waitlist.cancelled': 'Removed from the waitlist',
 };
 
 interface TimelinePage {
@@ -1737,7 +1775,7 @@ function TimelineTab({ patientId }: { patientId: string }) {
       title="Timeline"
       actions={
         <span className="text-xs text-slate-500">
-          Visits and clinical notes appear here from the OPD phase.
+          Consultations and clinical notes appear here from the OPD phase.
         </span>
       }
     >

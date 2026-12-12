@@ -693,6 +693,8 @@ describe('AC-07 public booking page', () => {
   }
 
   it('is off until the branch enables it and the doctor opts in (R8-2)', async () => {
+    const link = await api().get('/api/v1/schedule/online-booking-link');
+    expect(link.body).toEqual({ url: `http://localhost:5175/${slug}`, featureEnabled: true });
     const info = await t.anonymous().get(`/api/v1/public/booking/${slug}`);
     expect(info.status).toBe(200);
     expect(info.body).toMatchObject({ branches: [], doctors: [] });
@@ -912,6 +914,8 @@ describe('AC-07 public booking page', () => {
     expect(second.status).toBe(409);
     expect(second.body.code).toBe('too_many_bookings');
 
+    const keep = await booked((await patient()).id, at(5, '11:00'));
+    const p2 = await patient();
     const redis = t.app.get<Redis>(REDIS);
     await redis.set(`subscription-status:${tenant.id}`, 'expired', 'EX', 60);
     try {
@@ -922,6 +926,25 @@ describe('AC-07 public booking page', () => {
         .send({ email: uniqueEmail('ro') });
       expect(code.status).toBe(409);
       expect(code.body.code).toBe('booking_unavailable');
+      // AP-11: staff cannot book, but care goes on (cancellation, walk-in).
+      const refused = await api()
+        .post('/api/v1/appointments')
+        .send({
+          branchId: tenant.branchId,
+          doctorId: doctor.membershipId,
+          patientId: p2.id,
+          startsAt: at(5, '11:15'),
+        });
+      expect(refused.body.type).toBe('/problems/subscription-restricted');
+      const cancelled = await api()
+        .post(`/api/v1/appointments/${keep.id}/cancel`)
+        .set(ifMatch(keep.version))
+        .send({ reason: 'Clinic closed that day' });
+      expect(cancelled.status).toBe(200);
+      const walkIn = await api()
+        .post('/api/v1/queue/walk-in')
+        .send({ branchId: tenant.branchId, doctorId: doctor2.membershipId, patientId: p2.id });
+      expect(walkIn.status).toBe(201);
     } finally {
       await redis.del(`subscription-status:${tenant.id}`);
     }

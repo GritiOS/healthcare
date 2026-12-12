@@ -283,3 +283,35 @@ Patient data is PHI: identifiers never appear in URLs (search is a `POST`), file
 
 A file over 10 MB returns `422` with `errors[].field = file`, `code = too_large`.
 
+### Phase 08
+
+Times are ISO 8601 instants; dates are calendar dates in the branch time zone (`general.timeZone`). Every state
+change needs `If-Match`. Notes carry no clinical content.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/schedule/day?branchId&date[&doctorId]` | `appointment:view` at the branch | Doctors working that day, sessions with overbooking counts, leave and blocks, slots (`capacity`, `booked`, `available`, `unavailableReason` past/leave/block), holiday |
+| GET | `/api/v1/schedule/online-booking-link` | `appointment:view` | The organization's public booking URL and whether the plan includes it |
+| GET / POST | `/api/v1/appointments` | `appointment:view` / `appointment:book` | List needs `branchId` or `patientId` (`from`, `to`, `doctorId`, `status`, cursor). Book: `409 slot_full`, `409 overbook_limit` (with `overbook.reason`), `409 already_booked` (one per patient per doctor per day), `422` `not_a_slot`/`past`/`leave`/`block`/`holiday`/`too_far`; optional `waitlistEntryId` closes that entry |
+| GET / PATCH | `/api/v1/appointments/{id}` | `appointment:view` / `appointment:book` | PATCH notes or visit type |
+| POST | `/api/v1/appointments/{id}/confirm` · `/reject` | `appointment:book` | Online requests; reject needs a reason |
+| POST | `/api/v1/appointments/{id}/reschedule` | `appointment:book` | New appointment linked both ways; the original becomes *Rescheduled* |
+| POST | `/api/v1/appointments/{id}/cancel` | `appointment:book` | Reason required; final |
+| POST | `/api/v1/appointments/{id}/check-in` | `appointment:book` | Appointment day only, patient linked; issues a token (optional `priority.reason`) |
+| POST | `/api/v1/appointments/{id}/link-patient` | `appointment:book` | Online bookings only |
+| POST | `/api/v1/appointments/{id}/no-show` · `/undo-no-show` | `appointment:book` | After the start time; undo on the same day |
+| GET | `/api/v1/queue?branchId[&date][&doctorId]` | `appointment:view` | Entries with positions in the branch's `queue.order` |
+| POST | `/api/v1/queue/walk-in` | `queue:manage` | `409 already_in_queue` if the patient already holds an open token with the doctor today |
+| POST | `/api/v1/queue/{id}/call` · `/complete` · `/left` · `/return` | `queue:manage` | Today's queue only |
+| GET / POST | `/api/v1/doctor-leaves` | `appointment:view` / `schedule:edit` | Create returns the leave and the `affected` appointments (none cancelled) |
+| GET | `/api/v1/doctor-leaves/{id}` · POST `/{id}/cancel` | `appointment:view` / `schedule:edit` | |
+| GET / POST | `/api/v1/waitlist` · POST `/{id}/cancel` | `appointment:view` / `appointment:book` | Filter by `date` and `doctorId` (includes the doctor's departments) |
+| GET | `/api/v1/notifications` | `notification:view` | Delivery log with masked recipients |
+| GET | `/api/v1/public/booking/{slug}` · `/slots` | Public | Branches and opted-in doctors; slots show only start time and availability |
+| POST | `/api/v1/public/booking/{slug}/email-code` · `/email-code/verify` | Public | 6-digit code, 10 minutes, 5 attempts, rate-limited; returns a 30-minute booking token |
+| POST | `/api/v1/public/booking/{slug}/appointments` | Public (booking token) | `409 too_many_bookings`; returns a manage token |
+| GET | `/api/v1/public/booking/manage` · POST `/manage/cancel` | Public (`X-Booking-Manage-Token` header) | Follows clinic reschedules; cancellation until `booking.cancelCutoffHours` |
+
+With a read-only subscription, new bookings (staff and online) are refused; cancellation, check-in, no-show and
+queue actions still work (AP-11).
+

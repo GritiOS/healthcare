@@ -1,6 +1,6 @@
 # Phase 08 – Appointment Management
 
-Status: **In progress** · Date: 2026-12-12 · Roadmap row 08 · Modules: E (appointments), part of F (tokens and queue),
+Status: **In review** · Date: 2026-12-12 · Roadmap row 08 · Modules: E (appointments), part of F (tokens and queue),
 Scheduling service, Notification service (ADJ-06), public booking page (ADJ-07)
 
 ## 1. Objective
