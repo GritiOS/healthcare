@@ -616,6 +616,9 @@ export const DOCUMENT_TYPES = [
   'specimen',
   'bill',
   'receipt',
+  'credit_note',
+  'refund',
+  'deposit',
   'admission',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];

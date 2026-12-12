@@ -19,6 +19,9 @@ const NUMBERING_DEFAULTS: [
   ['specimen', 'lab specimens', '{BRANCH}/SP/{YY}{MM}/{SEQ:6}', 'monthly', 'branch'],
   ['bill', 'bills', '{HOSPITAL}/BL/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['receipt', 'receipts', '{HOSPITAL}/RC/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['credit_note', 'credit notes', '{HOSPITAL}/CN/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['refund', 'refunds', '{HOSPITAL}/RF/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['deposit', 'deposit receipts', '{HOSPITAL}/DP/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['admission', 'admissions', '{HOSPITAL}/IP/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
 ];
 
@@ -275,6 +278,14 @@ export const SETTING_DEFINITIONS = [
     scopes: ['organization', 'hospital', 'branch'],
     schema: z.boolean(),
     defaultValue: true,
+  }),
+  define({
+    key: 'billing.discountLimitPercent',
+    description:
+      'Largest discount, as a percentage of the bill, that billing staff may give without an approval.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.number().int().min(0).max(100),
+    defaultValue: 10,
   }),
   define({
     key: 'report.footerNote',

@@ -41,11 +41,14 @@ export const worklistQuerySchema = z.object({ branchId: z.uuid(), date: isoDate.
 export const visitSchema = z.object({
   id: z.string(),
   number: z.string(),
-  type: z.literal('opd'),
+  /** `direct`: walk-in visit for tests or procedures, without a staff doctor or token (R13-8). */
+  type: z.enum(['opd', 'direct']),
   branchId: z.string(),
   branchName: z.string(),
   department: ref.nullable(),
-  doctor: ref,
+  /** Null on direct visits. */
+  doctor: ref.nullable(),
+  referringDoctor: z.string().nullable(),
   patient: z.object({
     id: z.string(),
     name: z.string(),
@@ -61,7 +64,7 @@ export const visitSchema = z.object({
   queueStatus: z.string().nullable(),
   visitType: ref.nullable(),
   serviceDate: z.string(),
-  source: z.enum(['appointment', 'walk_in', 'referral']),
+  source: z.enum(['appointment', 'walk_in', 'referral', 'direct']),
   category: z.enum(['new', 'follow_up']),
   freeFollowUpOf: z.object({ id: z.string(), number: z.string() }).nullable(),
   referredFrom: z.object({ id: z.string(), number: z.string(), doctor: ref }).nullable(),
@@ -99,6 +102,15 @@ export const completeVisitSchema = z.object({
 export type CompleteVisitInput = z.infer<typeof completeVisitSchema>;
 export const endVisitSchema = z.object({ reason: reasonSchema });
 export const reassignVisitSchema = z.object({ doctorId: z.uuid() });
+/** Direct visit for tests or procedures (R13-8). */
+export const createDirectVisitSchema = z.object({
+  branchId: z.uuid(),
+  patientId: z.uuid(),
+  departmentId: z.uuid().optional(),
+  referringDoctor: text(200).optional(),
+  reason: text(500).optional(),
+});
+export type CreateDirectVisitInput = z.infer<typeof createDirectVisitSchema>;
 export const referVisitSchema = z.object({
   doctorId: z.uuid(),
   visitTypeId: z.uuid().optional(),
@@ -109,6 +121,10 @@ export type ReferVisitInput = z.infer<typeof referVisitSchema>;
 // ------------------------------------------------------------------------------------------------ billing
 export const PAYMENT_MODES = ['cash', 'card', 'upi', 'bank_transfer', 'other'] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
+/** Payment modes on a bill: money modes plus an applied deposit (R13-6). */
+export const BILL_PAYMENT_MODES = [...PAYMENT_MODES, 'deposit'] as const;
+export const BILL_STATUSES = ['issued', 'partially_paid', 'paid', 'credited', 'cancelled'] as const;
+export type BillStatus = (typeof BILL_STATUSES)[number];
 
 export const chargeSchema = z.object({
   id: z.string(),
@@ -121,6 +137,8 @@ export const chargeSchema = z.object({
   taxRateBp: z.number().int(),
   taxMinor: z.number().int(),
   origin: z.enum(['consultation', 'manual', 'order']),
+  /** Doctor the charge is attributed to for revenue share (R13-11). */
+  doctor: ref.nullable(),
   status: z.enum(['unbilled', 'billed', 'cancelled']),
   billId: z.string().nullable(),
   cancelReason: z.string().nullable(),
@@ -130,6 +148,8 @@ export type Charge = z.infer<typeof chargeSchema>;
 export const addChargeSchema = z.object({
   serviceId: z.uuid(),
   quantity: z.number().int().min(1).max(1000).default(1),
+  /** Attributed doctor (revenue share); defaults to the visit's doctor. */
+  doctorId: z.uuid().optional(),
 });
 export type AddChargeInput = z.infer<typeof addChargeSchema>;
 export const cancelChargeSchema = z.object({ reason: reasonSchema });
@@ -139,8 +159,11 @@ export const paymentSchema = z.object({
   receiptNumber: z.string(),
   billId: z.string(),
   amountMinor: z.number().int(),
-  mode: z.enum(PAYMENT_MODES),
+  mode: z.enum(BILL_PAYMENT_MODES),
   reference: z.string().nullable(),
+  /** Paid by the payer (insurer, corporate) rather than the patient (R13-7). */
+  payer: z.boolean(),
+  depositId: z.string().nullable(),
   receivedAt: z.string(),
   receivedBy: z.string().nullable(),
   status: z.enum(['received', 'voided']),
@@ -159,6 +182,7 @@ export const billIssuerSchema = z.object({
   branch: z.string(),
 });
 export const billLineSchema = z.object({
+  id: z.string(),
   lineNo: z.number().int(),
   description: z.string(),
   sacHsn: z.string().nullable(),
@@ -167,6 +191,26 @@ export const billLineSchema = z.object({
   amountMinor: z.number().int(),
   taxRateBp: z.number().int(),
   taxMinor: z.number().int(),
+  /** Discount taken off this line before tax; amountMinor is after the discount (R13-1). */
+  discountMinor: z.number().int(),
+  /** Value (before tax) already reversed by credit notes (BL-03). */
+  creditedMinor: z.number().int(),
+  creditedTaxMinor: z.number().int(),
+});
+export const billCreditNoteRefSchema = z.object({
+  id: z.string(),
+  number: z.string(),
+  totalMinor: z.number().int(),
+  status: z.enum(['issued', 'cancelled']),
+  issuedAt: z.string(),
+});
+export const billRefundRefSchema = z.object({
+  id: z.string(),
+  number: z.string(),
+  amountMinor: z.number().int(),
+  mode: z.enum(PAYMENT_MODES),
+  status: z.enum(['paid', 'voided']),
+  paidAt: z.string(),
 });
 export const billSchema = z.object({
   id: z.string(),
@@ -180,14 +224,35 @@ export const billSchema = z.object({
   subtotalMinor: z.number().int(),
   taxMinor: z.number().int(),
   totalMinor: z.number().int(),
+  discountMinor: z.number().int(),
+  discountReason: z.string().nullable(),
+  /** Payer share (R13-7); null when the patient pays everything. */
+  payer: z
+    .object({
+      coverageId: z.string(),
+      name: z.string(),
+      amountMinor: z.number().int(),
+      creditedMinor: z.number().int(),
+      paidMinor: z.number().int(),
+      balanceMinor: z.number().int(),
+    })
+    .nullable(),
   paidMinor: z.number().int(),
+  creditedMinor: z.number().int(),
+  refundedMinor: z.number().int(),
+  /** total − credit notes − payments + refunds (R13-3); never below zero. */
   balanceMinor: z.number().int(),
-  status: z.enum(['issued', 'partially_paid', 'paid', 'cancelled']),
+  patientBalanceMinor: z.number().int(),
+  /** Money to give back: payments kept beyond what is owed after credit notes. */
+  refundDueMinor: z.number().int(),
+  status: z.enum(BILL_STATUSES),
   issuedAt: z.string(),
   issuedBy: z.string().nullable(),
   cancelReason: z.string().nullable(),
   cancelledAt: z.string().nullable(),
   payments: z.array(paymentSchema),
+  creditNotes: z.array(billCreditNoteRefSchema),
+  refunds: z.array(billRefundRefSchema),
   version: z.number().int(),
 });
 export type Bill = z.infer<typeof billSchema>;
@@ -196,12 +261,33 @@ export const billListSchema = z.object({
   date: z.string(),
   data: z.array(billSchema.omit({ lines: true, issuer: true })),
 });
+/** Options when issuing a bill: discount (R13-1) and payer share (R13-7). */
+export const issueBillSchema = z
+  .object({
+    discount: z
+      .object({
+        kind: z.enum(['percent', 'amount']),
+        /** Percent with up to two decimals, or an amount in paise. */
+        value: z.number().positive(),
+        reason: reasonSchema,
+        approvalId: z.uuid().optional(),
+      })
+      .optional(),
+    payer: z.object({ coverageId: z.uuid(), amountMinor: z.number().int().min(1) }).optional(),
+  })
+  .refine((b) => !b.discount || b.discount.kind !== 'percent' || b.discount.value <= 100, {
+    path: ['discount', 'value'],
+    message: 'A percentage cannot be more than 100.',
+  });
+export type IssueBillInput = z.infer<typeof issueBillSchema>;
 export const cancelBillSchema = z.object({ reason: reasonSchema });
 export const collectPaymentSchema = z
   .object({
     amountMinor: z.number().int().min(1).max(100_000_000_00),
     mode: z.enum(PAYMENT_MODES),
     reference: text(100).optional(),
+    /** Payment of the payer share (R13-7). */
+    payer: z.boolean().default(false),
   })
   .refine((p) => p.mode === 'cash' || !!p.reference, {
     path: ['reference'],
@@ -209,6 +295,12 @@ export const collectPaymentSchema = z
   });
 export type CollectPaymentInput = z.infer<typeof collectPaymentSchema>;
 export const voidPaymentSchema = z.object({ reason: reasonSchema });
+/** Pays part of the patient share from a deposit balance (R13-6). */
+export const applyDepositSchema = z.object({
+  depositId: z.uuid(),
+  amountMinor: z.number().int().min(1),
+});
+export type ApplyDepositInput = z.infer<typeof applyDepositSchema>;
 
 export const visitBillingSchema = z.object({
   encounterId: z.string(),

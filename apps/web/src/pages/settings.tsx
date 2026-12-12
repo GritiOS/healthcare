@@ -150,6 +150,9 @@ const DOC_LABELS: Record<(typeof DOCUMENT_TYPES)[number], string> = {
   specimen: 'Lab specimen',
   bill: 'Bill / invoice',
   receipt: 'Receipt',
+  credit_note: 'Credit note',
+  refund: 'Refund',
+  deposit: 'Deposit receipt',
   admission: 'IPD admission',
 };
 const RESET_LABELS = {
