@@ -41,14 +41,14 @@ export class ChargesService {
   }
 
   /**
-   * Posts a charge priced by tariff. Returns null for an automatic consultation charge without a tariff; a manual
-   * charge without a tariff is refused.
+   * Posts a charge priced by tariff. Returns null for an automatic consultation or order charge without a tariff
+   * (an order is then "not priced", R11-7); a manual charge without a tariff is refused.
    */
   async post(
     db: Db,
     tenantId: string,
     ctx: ChargeContext,
-    input: { serviceId: string; quantity: number; origin: 'consultation' | 'manual' },
+    input: { serviceId: string; quantity: number; origin: 'consultation' | 'manual' | 'order' },
   ): Promise<ChargeRow | null> {
     const service = await this.source.service(db, input.serviceId);
     if (!service?.isActive) {
@@ -64,7 +64,7 @@ export class ChargesService {
       patientCategoryId: patient?.categoryId ?? undefined,
     });
     if (!tariff) {
-      if (input.origin === 'consultation') return null;
+      if (input.origin !== 'manual') return null;
       throw Errors.validation([
         {
           field: 'serviceId',
@@ -150,6 +150,50 @@ export class ChargesService {
       changes: { encounterId: row.encounterId, amountMinor: row.amountMinor },
     });
     return (await this.describe(db, [after]))[0]!;
+  }
+
+  /**
+   * Cancels the charge of a cancelled order (R11-7). System action: the order's own permission check has already
+   * run. Returns false when the charge is already on a bill.
+   */
+  async cancelForOrder(db: Db, tenantId: string, id: string, reason: string): Promise<boolean> {
+    const [row] = await db.select().from(charges).where(eq(charges.id, id));
+    if (!row || row.status === 'cancelled') return true;
+    if (row.status !== 'unbilled') return false;
+    const [after] = await db
+      .update(charges)
+      .set({
+        status: 'cancelled',
+        cancelReason: reason,
+        cancelledAt: new Date(),
+        cancelledBy: actorId(),
+        version: sql`${charges.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(and(eq(charges.id, id), eq(charges.status, 'unbilled')))
+      .returning();
+    if (!after) return false;
+    await this.audit.record(db, {
+      tenantId,
+      action: 'charge.cancelled',
+      resourceType: 'charge',
+      resourceId: id,
+      branchId: row.branchId,
+      reason,
+      changes: { encounterId: row.encounterId, amountMinor: row.amountMinor, order: true },
+    });
+    return true;
+  }
+
+  /** Current state of charges, for the order list. */
+  async states(db: Db, ids: string[]): Promise<Map<string, { amountMinor: number; status: string }>> {
+    if (!ids.length) return new Map();
+    const rows = await db
+      .select({ id: charges.id, amountMinor: charges.amountMinor, status: charges.status })
+      .from(charges)
+      .where(inArray(charges.id, ids));
+    return new Map(rows.map((r) => [r.id, { amountMinor: r.amountMinor, status: r.status }]));
   }
 
   /**

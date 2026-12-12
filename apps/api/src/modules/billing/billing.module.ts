@@ -4,6 +4,7 @@ import { MastersModule } from '../masters';
 import { PatientLinkRegistry, PatientsModule } from '../patients';
 import { BillsController, ChargesController, PaymentsController } from './api/controllers';
 import { BillingSource } from './application/billing-source';
+import { BillPrintService } from './application/bill-print.service';
 import { BillsService } from './application/bills.service';
 import { ChargesService } from './application/charges.service';
 
@@ -14,7 +15,7 @@ import { ChargesService } from './application/charges.service';
 @Module({
   imports: [SettingsModule, MastersModule, PatientsModule],
   controllers: [ChargesController, BillsController, PaymentsController],
-  providers: [BillingSource, ChargesService, BillsService],
+  providers: [BillingSource, ChargesService, BillsService, BillPrintService],
   exports: [ChargesService, BillsService],
 })
 export class BillingModule implements OnModuleInit {

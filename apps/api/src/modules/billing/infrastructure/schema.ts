@@ -32,7 +32,7 @@ export const charges = app.table('charges', {
   amountMinor: money('amount_minor').notNull(),
   taxMinor: money('tax_minor').notNull(),
   tariffId: uuid('tariff_id'),
-  origin: text('origin').$type<'consultation' | 'manual'>().notNull(),
+  origin: text('origin').$type<'consultation' | 'manual' | 'order'>().notNull(),
   status: text('status').$type<'unbilled' | 'billed' | 'cancelled'>().notNull().default('unbilled'),
   billId: uuid('bill_id'),
   cancelReason: text('cancel_reason'),

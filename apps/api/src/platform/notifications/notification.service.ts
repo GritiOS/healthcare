@@ -4,7 +4,7 @@ import { ENV, Env } from '../config/env';
 import { DatabaseService, Db } from '../database/database.service';
 import { newId } from '../database/ids';
 import { EntitlementService } from '../entitlements/entitlement.service';
-import { MailService } from '../mail/mail.service';
+import { MailAttachment, MailService } from '../mail/mail.service';
 import { UsageService } from '../usage/usage.service';
 import { NotificationChannel, NotificationRow, notifications } from './schema';
 
@@ -12,6 +12,7 @@ import { NotificationChannel, NotificationRow, notifications } from './schema';
 export interface RenderedMessage {
   subject: string;
   text: string;
+  attachments?: MailAttachment[];
 }
 
 /**
@@ -167,7 +168,12 @@ export class NotificationService {
       return 'skipped';
     }
     try {
-      await this.mail.send({ to: n.recipient, subject: message.subject, text: message.text });
+      await this.mail.send({
+        to: n.recipient,
+        subject: message.subject,
+        text: message.text,
+        attachments: message.attachments,
+      });
     } catch (err) {
       const attempts = n.attempts + 1;
       const final = attempts >= MAX_ATTEMPTS;

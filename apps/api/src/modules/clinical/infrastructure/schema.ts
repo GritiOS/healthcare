@@ -34,6 +34,8 @@ export const clinicalDocuments = app.table('clinical_documents', {
   errorReason: text('error_reason'),
   errorAt: ts('error_at'),
   errorBy: uuid('error_by'),
+  /** Prescription number (R11-4). */
+  documentNumber: text('document_number'),
   ...standardColumns(),
 });
 export type ClinicalDocumentRow = typeof clinicalDocuments.$inferSelect;

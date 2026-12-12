@@ -15,6 +15,7 @@ const NUMBERING_DEFAULTS: [
   ['visit', 'visits', '{BRANCH}/OP/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
   ['prescription', 'prescriptions', '{BRANCH}/RX/{YY}/{SEQ:6}', 'yearly', 'branch'],
   ['lab_order', 'lab orders', '{BRANCH}/LAB/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
+  ['service_order', 'radiology and procedure orders', '{BRANCH}/OR/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
   ['bill', 'bills', '{HOSPITAL}/BL/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['receipt', 'receipts', '{HOSPITAL}/RC/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['admission', 'admissions', '{HOSPITAL}/IP/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
@@ -227,6 +228,36 @@ export const SETTING_DEFINITIONS = [
     scopes: ['organization', 'hospital', 'branch'],
     schema: vitalRangesSchema,
     defaultValue: {},
+  }),
+  define({
+    key: 'diagnosis.codingRequired',
+    description:
+      'Free-text diagnoses are refused when a diagnosis is signed; each entry needs a code or a list term.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.boolean(),
+    defaultValue: false,
+  }),
+  define({
+    key: 'prescription.showDiagnosis',
+    description: 'Print the visit’s diagnoses on the prescription.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.boolean(),
+    defaultValue: true,
+  }),
+  define({
+    key: 'print.paperSize',
+    description: 'Paper size for printed prescriptions.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.enum(['A4', 'A5']),
+    defaultValue: 'A4',
+  }),
+  define({
+    key: 'print.footerNote',
+    description:
+      'Text printed at the foot of prescriptions (for example clinic timings or an emergency number).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.string().trim().max(300),
+    defaultValue: '',
   }),
   ...NUMBERING_DEFAULTS.map(([type, label, template, reset, series]) =>
     define({

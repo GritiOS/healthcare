@@ -1,1 +1,1 @@
-export { MailService, type MailMessage } from './mail.service';
+export { MailService, type MailAttachment, type MailMessage } from './mail.service';

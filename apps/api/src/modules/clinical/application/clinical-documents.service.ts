@@ -7,7 +7,13 @@ import {
   ConsultationNoteContent,
   consultationNoteContentSchema,
   CreateClinicalDocumentInput,
+  SignClinicalDocumentInput,
+  DiagnosisEntry,
+  diagnosisContentSchema,
   hasConsultationContent,
+  PrescriptionAlert,
+  PrescriptionContent,
+  prescriptionContentSchema,
   RecordVitalsInput,
   templateNoteContentSchema,
   VitalRanges,
@@ -21,8 +27,10 @@ import { AccessService } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import { Db, newId } from '../../../platform/database';
 import { Errors } from '../../../platform/http';
+import { DocumentNumberService } from '../../../platform/numbering';
 import { SettingsService } from '../../../platform/settings';
 import { PatientsService } from '../../patients';
+import { diagnosisProblems, prescriptionAlerts } from '../domain/prescription';
 import { checkTemplateAnswers, contentHash, FieldProblem } from '../domain/rules';
 import { ClinicalDocumentRow, clinicalAddenda, clinicalDocuments } from '../infrastructure/schema';
 import { ClinicalSource, VisitInfo } from './clinical-source';
@@ -35,6 +43,38 @@ const me = () => {
 };
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const OPEN_VISIT = ['arrived', 'in_progress', 'on_hold'];
+/** Kinds with one current document per visit (CD-04, R11-1). */
+const ONE_PER_VISIT = ['consultation_note', 'diagnosis', 'prescription'];
+const TITLES: Record<string, string> = {
+  consultation_note: 'Consultation note',
+  diagnosis: 'Diagnosis',
+  prescription: 'Prescription',
+};
+/** Stored diagnosis entries are turned back into input entries before they are checked again. */
+const diagnosisInput = (content: unknown) => {
+  const c = (content ?? {}) as { entries?: Record<string, unknown>[] };
+  return {
+    entries: (c.entries ?? []).map((e) =>
+      'display' in e
+        ? Object.fromEntries(
+            Object.entries({
+              code: e.code
+                ? {
+                    versionId: (e.code as DiagnosisEntry['code'])!.versionId,
+                    code: (e.code as DiagnosisEntry['code'])!.code,
+                  }
+                : undefined,
+              termId: e.termId ?? undefined,
+              text: e.code || e.termId ? undefined : e.display,
+              type: e.type,
+              certainty: e.certainty,
+              note: e.note ?? undefined,
+            }).filter(([, v]) => v !== undefined),
+          )
+        : e,
+    ),
+  };
+};
 const CURRENT = ['draft', 'final', 'entered_in_error'] as const;
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, prefix: string): T {
@@ -61,6 +101,7 @@ export class ClinicalDocumentsService {
     private readonly settings: SettingsService,
     private readonly patients: PatientsService,
     private readonly source: ClinicalSource,
+    private readonly numbers: DocumentNumberService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------ access
@@ -143,6 +184,9 @@ export class ClinicalDocumentsService {
           scopeId: b,
         }),
       );
+    const alerts = new Map<string, PrescriptionAlert[]>();
+    for (const r of rows.filter((x) => x.kind === 'prescription' && x.status === 'draft'))
+      alerts.set(r.id, await this.alerts(db, r.patientId, r.content as PrescriptionContent));
     const mine = actorId();
     return rows.map((r) => {
       const visit = visits.get(r.encounterId);
@@ -183,6 +227,8 @@ export class ClinicalDocumentsService {
             author: { id: a.authorMembershipId, name: names.get(a.authorMembershipId) ?? '' },
             createdAt: a.createdAt.toISOString(),
           })),
+        documentNumber: r.documentNumber,
+        alerts: alerts.get(r.id) ?? [],
         isMine: r.authorMembershipId === mine,
         version: r.version,
       };
@@ -236,9 +282,15 @@ export class ClinicalDocumentsService {
   }
 
   /** The patient chart: signed documents across visits the caller may read (R10-11, CD-08). */
-  async forPatient(db: Db, tenantId: string, patientId: string, q: { kind?: string; limit: number }) {
+  async forPatient(
+    db: Db,
+    tenantId: string,
+    patientId: string,
+    q: { kind?: string; limit: number },
+    permission = 'clinical_document:view',
+  ) {
     const patient = await this.patients.load(db, patientId);
-    const filter = await this.access.listFilter(db, 'clinical_document:view');
+    const filter = await this.access.listFilter(db, permission);
     if (!filter.all && !filter.branchIds.size && !filter.hospitalIds.size && !filter.departmentIds.size)
       throw Errors.permissionDenied();
     const list = (ids: Set<string>) =>
@@ -280,8 +332,32 @@ export class ClinicalDocumentsService {
     templateVersionId: string | null,
     content: unknown,
     complete: boolean,
+    ctx: { tenantId: string; branchId: string } | null = null,
   ): Promise<Record<string, unknown>> {
     if (kind === 'vitals') return parse(vitalsContentSchema, content, 'content');
+    if (kind === 'diagnosis') return this.checkDiagnosis(db, content, complete ? ctx : null);
+    if (kind === 'prescription') {
+      const c = parse(prescriptionContentSchema, content, 'content');
+      if (complete && !c.items.length)
+        throw Errors.validation([
+          { field: 'content.items', code: 'empty', message: 'Add at least one medicine before signing.' },
+        ]);
+      const medicines = await this.source.medicines(
+        db,
+        c.items.map((i) => i.medicineId).filter((x): x is string => !!x),
+      );
+      const problems: FieldProblem[] = [];
+      c.items.forEach((item, i) => {
+        if (item.medicineId && !medicines.get(item.medicineId)?.isActive)
+          problems.push({
+            field: `content.items.${i}.medicineId`,
+            code: 'not_found',
+            message: 'Medicine not found or inactive.',
+          });
+      });
+      if (problems.length) throw Errors.validation(problems);
+      return c;
+    }
     if (kind === 'consultation_note') {
       const c = parse(consultationNoteContentSchema, content, 'content');
       if (complete && !hasConsultationContent(c as ConsultationNoteContent))
@@ -299,6 +375,133 @@ export class ClinicalDocumentsService {
     const problems: FieldProblem[] = t ? checkTemplateAnswers(t.definition, c.values, complete) : [];
     if (problems.length) throw Errors.validation(problems);
     return c;
+  }
+
+  /** R11-2: codes and list terms are resolved to their display text; stored entries are accepted again. */
+  private async checkDiagnosis(
+    db: Db,
+    content: unknown,
+    ctx: { tenantId: string; branchId: string } | null,
+  ): Promise<Record<string, unknown>> {
+    const c = parse(diagnosisContentSchema, diagnosisInput(content), 'content');
+    const terms = await this.source.diagnosisTerms(
+      db,
+      c.entries.map((e) => e.termId).filter((x): x is string => !!x),
+    );
+    const problems: FieldProblem[] = [];
+    const entries: DiagnosisEntry[] = [];
+    for (const [i, e] of c.entries.entries()) {
+      const base = { type: e.type, certainty: e.certainty, note: e.note ?? null };
+      if (e.code) {
+        const info = await this.source.code(db, e.code.versionId, e.code.code);
+        if (!info || info.status === 'draft') {
+          problems.push({
+            field: `content.entries.${i}.code`,
+            code: 'not_found',
+            message: 'Code not found in a published code-system version.',
+          });
+          continue;
+        }
+        entries.push({
+          ...base,
+          code: {
+            system: info.system,
+            versionId: e.code.versionId,
+            versionLabel: info.versionLabel,
+            code: e.code.code,
+            display: info.display,
+          },
+          termId: null,
+          display: info.display,
+        });
+      } else if (e.termId) {
+        const t = terms.get(e.termId);
+        if (!t) {
+          problems.push({
+            field: `content.entries.${i}.termId`,
+            code: 'not_found',
+            message: 'Term not found.',
+          });
+          continue;
+        }
+        entries.push({ ...base, code: null, termId: t.id, display: t.display });
+      } else entries.push({ ...base, code: null, termId: null, display: e.text! });
+    }
+    if (problems.length) throw Errors.validation(problems);
+    if (ctx) {
+      const codingRequired = await this.settings.value<boolean>(
+        db,
+        ctx.tenantId,
+        'diagnosis.codingRequired',
+        {
+          scopeType: 'branch',
+          scopeId: ctx.branchId,
+        },
+      );
+      const found = diagnosisProblems(
+        entries.map((e) => ({ type: e.type, coded: !!(e.code || e.termId) })),
+        codingRequired,
+      );
+      if (found.length) throw Errors.validation(found);
+    }
+    return { entries };
+  }
+
+  /** R11-5: record matches against the patient's allergies, duplicates and controlled medicines. */
+  private async alerts(
+    db: Db,
+    patientId: string,
+    content: PrescriptionContent,
+  ): Promise<PrescriptionAlert[]> {
+    const items = content.items ?? [];
+    if (!items.length) return [];
+    const [allergy, medicines] = await Promise.all([
+      this.source.allergies(db, patientId),
+      this.source.medicines(
+        db,
+        items.map((i) => i.medicineId).filter((x): x is string => !!x),
+      ),
+    ]);
+    return prescriptionAlerts(items, allergy.status, allergy.allergies, medicines);
+  }
+
+  /**
+   * Checks before a prescription is signed (RX-01–RX-04): no controlled medicine, a registered prescriber, and a
+   * reason for any allergy match, which is stored with the content.
+   */
+  private async prescriptionChecks(
+    db: Db,
+    row: ClinicalDocumentRow,
+    content: PrescriptionContent,
+    allergyReason: string | undefined,
+  ): Promise<PrescriptionContent> {
+    const alerts = await this.alerts(db, row.patientId, content);
+    const controlled = alerts.filter((a) => a.kind === 'controlled');
+    if (controlled.length)
+      throw Errors.validation(
+        controlled.map((a) => ({
+          field: `content.items.${a.item}.medicineId`,
+          code: 'controlled',
+          message: a.message,
+        })),
+      );
+    const p = await this.source.prescriber(db, me());
+    if (!p?.isPrescriber || !p.registrationNumber)
+      throw Errors.conflict(
+        'Signing a prescription needs a doctor profile marked as prescriber, with a registration number.',
+        { code: 'registration_missing' },
+      );
+    const allergy = alerts.filter((a) => a.kind === 'allergy');
+    const { allergyOverride: _previous, ...rest } = content;
+    if (!allergy.length) return rest;
+    const reason = allergyReason ?? content.allergyOverride?.reason;
+    if (!reason)
+      throw Errors.conflict('The prescription matches a recorded allergy. Give a reason to sign it anyway.', {
+        code: 'allergy_alert',
+        alerts: allergy,
+      });
+    const substances = [...new Set(allergy.map((a) => content.items[a.item!]!.genericName))];
+    return { ...rest, allergyOverride: { reason, substances } };
   }
 
   private signature(content: Record<string, unknown>) {
@@ -366,25 +569,25 @@ export class ClinicalDocumentsService {
     const v = await this.visit(db, encounterId, 'clinical_document:write');
     this.assertOpen(v);
     if (v.doctorId !== actorId()) throw Errors.invalidTransition('Only the visit’s doctor writes its notes.');
-    let title = 'Consultation note';
+    let title = TITLES[input.kind] ?? '';
     let templateVersionId: string | null = null;
-    if (input.kind === 'consultation_note') {
+    if (ONE_PER_VISIT.includes(input.kind)) {
       const [existing] = await db
         .select({ id: clinicalDocuments.id })
         .from(clinicalDocuments)
         .where(
           and(
             eq(clinicalDocuments.encounterId, v.id),
-            eq(clinicalDocuments.kind, 'consultation_note'),
+            eq(clinicalDocuments.kind, input.kind),
             inArray(clinicalDocuments.status, ['draft', 'final']),
           ),
         );
       if (existing)
-        throw Errors.conflict('This visit already has a consultation note.', {
-          code: 'note_exists',
+        throw Errors.conflict(`This visit already has a ${title.toLowerCase()}.`, {
+          code: input.kind === 'consultation_note' ? 'note_exists' : `${input.kind}_exists`,
           documentId: existing.id,
         });
-    } else {
+    } else if (input.kind === 'template_note') {
       const t = (await this.source.templateVersions(db, [input.templateVersionId])).get(
         input.templateVersionId,
       );
@@ -453,11 +656,28 @@ export class ClinicalDocumentsService {
   }
 
   /** CD-02 / R10-5: the author signs; the signature stores the time and a hash of the content. */
-  async sign(db: Db, tenantId: string, id: string, version: number) {
+  async sign(db: Db, tenantId: string, id: string, version: number, input: SignClinicalDocumentInput = {}) {
     const { row } = await this.draft(db, id, version);
-    const content = await this.checkContent(db, row.kind, row.templateVersionId, row.content, true);
-    const after = await this.write(db, row, { status: 'final', content, ...this.signature(content) });
-    await this.record(db, tenantId, after, 'signed', { sha256: after.contentSha256 });
+    let content = await this.checkContent(db, row.kind, row.templateVersionId, row.content, true, {
+      tenantId,
+      branchId: row.branchId,
+    });
+    let documentNumber: string | null = null;
+    if (row.kind === 'prescription') {
+      content = await this.prescriptionChecks(db, row, content as PrescriptionContent, input.allergyReason);
+      documentNumber = (await this.numbers.issue(db, tenantId, 'prescription', row.branchId)).number;
+    }
+    const after = await this.write(db, row, {
+      status: 'final',
+      content,
+      documentNumber,
+      ...this.signature(content),
+    });
+    await this.record(db, tenantId, after, 'signed', {
+      sha256: after.contentSha256,
+      ...(documentNumber ? { documentNumber } : {}),
+      ...((content as PrescriptionContent).allergyOverride ? { allergyOverride: true } : {}),
+    });
     return this.one(db, tenantId, after);
   }
 
@@ -482,7 +702,12 @@ export class ClinicalDocumentsService {
     if (row.version !== version) throw Errors.versionMismatch();
     if (visit.status === 'entered_in_error')
       throw Errors.invalidTransition('The visit was entered in error.');
-    const content = await this.checkContent(db, row.kind, row.templateVersionId, input.content, true);
+    let content = await this.checkContent(db, row.kind, row.templateVersionId, input.content, true, {
+      tenantId,
+      branchId: row.branchId,
+    });
+    if (row.kind === 'prescription')
+      content = await this.prescriptionChecks(db, row, content as PrescriptionContent, input.allergyReason);
     if (contentHash(content) === row.contentSha256)
       throw Errors.validation([{ field: 'content', code: 'unchanged', message: 'Nothing was changed.' }]);
     const now = new Date();
@@ -507,6 +732,7 @@ export class ClinicalDocumentsService {
         authorMembershipId: me(),
         status: 'final',
         amendReason: input.reason,
+        documentNumber: row.documentNumber,
         ...this.signature(content),
         createdBy: actorId(),
         updatedBy: actorId(),

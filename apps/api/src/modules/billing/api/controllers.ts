@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   billListQuerySchema,
@@ -11,6 +11,7 @@ import {
   collectPaymentSchema,
   voidPaymentSchema,
 } from '@hms/contracts';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { TenantApi } from '../../../platform/auth';
 import { RequirePermission } from '../../../platform/authorization';
@@ -18,11 +19,18 @@ import { RequestContextStore } from '../../../platform/context';
 import { DatabaseService, Db } from '../../../platform/database';
 import { ApiContract, IfMatchVersion, ZBody, ZQuery } from '../../../platform/http';
 import { AllowWhenReadOnly } from '../../../platform/tenancy';
+import { BillPrintService } from '../application/bill-print.service';
 import { BillsService } from '../application/bills.service';
 import { ChargesService } from '../application/charges.service';
 
 const uuid = new ParseUUIDPipe({ version: '7', errorHttpStatusCode: 404 });
 type Reason = { reason: string };
+const sendPdf = (res: Response, file: { bytes: Buffer; fileName: string }) => {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`);
+  res.setHeader('Cache-Control', 'no-store');
+  return new StreamableFile(file.bytes);
+};
 
 abstract class TenantController {
   constructor(protected readonly db: DatabaseService) {}
@@ -60,6 +68,7 @@ export class BillsController extends TenantController {
   constructor(
     db: DatabaseService,
     private readonly bills: BillsService,
+    private readonly print: BillPrintService,
   ) {
     super(db);
   }
@@ -80,6 +89,13 @@ export class BillsController extends TenantController {
   @ApiContract({ summary: 'Bill with lines, payments and receipts', response: billSchema })
   get(@Param('id', uuid) id: string) {
     return this.tx((db) => this.bills.get(db, id));
+  }
+
+  @Get(':id/pdf')
+  @RequirePermission('bill:view')
+  @ApiContract({ summary: 'Bill PDF (printing is logged)' })
+  async pdf(@Param('id', uuid) id: string, @Res({ passthrough: true }) res: Response) {
+    return sendPdf(res, await this.tx((db, t) => this.print.billPdf(db, t, id)));
   }
 
   @Post(':id/cancel')
@@ -120,8 +136,16 @@ export class PaymentsController extends TenantController {
   constructor(
     db: DatabaseService,
     private readonly bills: BillsService,
+    private readonly print: BillPrintService,
   ) {
     super(db);
+  }
+
+  @Get(':id/receipt')
+  @RequirePermission('bill:view')
+  @ApiContract({ summary: 'Receipt PDF of a payment (printing is logged)' })
+  async receipt(@Param('id', uuid) id: string, @Res({ passthrough: true }) res: Response) {
+    return sendPdf(res, await this.tx((db, t) => this.print.receiptPdf(db, t, id)));
   }
 
   @Post(':id/void')

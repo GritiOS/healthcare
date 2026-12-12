@@ -19,3 +19,4 @@ export * from './patients';
 export * from './appointments';
 export * from './opd';
 export * from './clinical';
+export * from './orders';

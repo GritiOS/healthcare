@@ -59,6 +59,9 @@ export const TENANT_PERMISSIONS = {
   'vitals:record': 'Record vitals and correct own entries by amendment',
   'clinical_document:write': 'Write, sign, discard and amend own clinical notes; add addenda',
   'clinical_document:void': 'Mark signed clinical documents entered in error',
+  'prescription:view': 'Read, print and email signed prescriptions',
+  'order:view': 'See investigation and procedure orders',
+  'order:create': 'Place and cancel investigation and procedure orders',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -162,6 +165,8 @@ export const ROLE_TEMPLATES = {
       'bill:create',
       'payment:collect',
       'bill:cancel',
+      'order:view',
+      'order:create',
     ],
   },
   department_head: {
@@ -179,6 +184,8 @@ export const ROLE_TEMPLATES = {
       'encounter:view',
       'clinical_document:view',
       'clinical_document:void',
+      'order:view',
+      'prescription:view',
     ],
   },
   receptionist: {
@@ -200,6 +207,8 @@ export const ROLE_TEMPLATES = {
       'charge:create',
       'bill:create',
       'payment:collect',
+      'order:view',
+      'order:create',
     ],
   },
   doctor: {
@@ -221,6 +230,9 @@ export const ROLE_TEMPLATES = {
       'clinical_document:view',
       'vitals:record',
       'clinical_document:write',
+      'order:view',
+      'prescription:view',
+      'order:create',
     ],
   },
   nurse: {
@@ -238,25 +250,27 @@ export const ROLE_TEMPLATES = {
       'encounter:view',
       'clinical_document:view',
       'vitals:record',
+      'order:view',
+      'prescription:view',
     ],
   },
   lab_technician: {
     name: 'Lab Technician',
     description: 'Laboratory staff.',
     defaultScope: 'branch',
-    permissions: [...BASE_VIEW, 'patient:view', 'patient_document:create', 'encounter:view'],
+    permissions: [...BASE_VIEW, 'patient:view', 'patient_document:create', 'encounter:view', 'order:view'],
   },
   radiologist: {
     name: 'Radiologist',
     description: 'Radiology reporting.',
     defaultScope: 'branch',
-    permissions: [...BASE_VIEW, 'patient:view', 'patient_document:create', 'encounter:view'],
+    permissions: [...BASE_VIEW, 'patient:view', 'patient_document:create', 'encounter:view', 'order:view'],
   },
   pharmacist: {
     name: 'Pharmacist',
     description: 'Pharmacy staff.',
     defaultScope: 'branch',
-    permissions: [...BASE_VIEW, 'patient:view', 'encounter:view'],
+    permissions: [...BASE_VIEW, 'patient:view', 'encounter:view', 'prescription:view'],
   },
   billing_executive: {
     name: 'Billing Executive',
@@ -272,6 +286,7 @@ export const ROLE_TEMPLATES = {
       'bill:create',
       'payment:collect',
       'bill:cancel',
+      'order:view',
     ],
   },
   accountant: {

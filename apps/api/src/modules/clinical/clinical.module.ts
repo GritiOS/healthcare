@@ -1,9 +1,10 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { SettingsModule } from '../../platform/settings';
 import { PatientLinkRegistry, PatientsModule } from '../patients';
-import { ClinicalDocumentsController } from './api/controllers';
+import { ClinicalDocumentsController, PrescriptionsController } from './api/controllers';
 import { ClinicalDocumentsService } from './application/clinical-documents.service';
 import { ClinicalSource } from './application/clinical-source';
+import { PrescriptionsService } from './application/prescriptions.service';
 
 /**
  * Clinical Assessment (catalog G) and the EMR chart view (H): vitals, consultation notes and template notes with
@@ -11,8 +12,8 @@ import { ClinicalSource } from './application/clinical-source';
  */
 @Module({
   imports: [SettingsModule, PatientsModule],
-  controllers: [ClinicalDocumentsController],
-  providers: [ClinicalSource, ClinicalDocumentsService],
+  controllers: [ClinicalDocumentsController, PrescriptionsController],
+  providers: [ClinicalSource, ClinicalDocumentsService, PrescriptionsService],
   exports: [ClinicalDocumentsService],
 })
 export class ClinicalModule implements OnModuleInit {

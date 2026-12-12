@@ -120,7 +120,7 @@ export const chargeSchema = z.object({
   amountMinor: z.number().int(),
   taxRateBp: z.number().int(),
   taxMinor: z.number().int(),
-  origin: z.enum(['consultation', 'manual']),
+  origin: z.enum(['consultation', 'manual', 'order']),
   status: z.enum(['unbilled', 'billed', 'cancelled']),
   billId: z.string().nullable(),
   cancelReason: z.string().nullable(),

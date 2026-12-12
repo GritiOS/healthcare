@@ -5,6 +5,7 @@ import { UsageRegistry } from '../../platform/usage';
 import { AppointmentsModule, VisitHooks } from '../appointments';
 import { BillingModule } from '../billing';
 import { ClinicalModule } from '../clinical';
+import { OrdersModule } from '../orders';
 import { PatientLinkRegistry, PatientsModule } from '../patients';
 import { QueueDisplayController, VisitsController } from './api/controllers';
 import { EncountersService } from './application/encounters.service';
@@ -15,7 +16,7 @@ import { encounters } from './infrastructure/schema';
 
 /** OPD (Phase 09): visits (Encounter core), doctor worklist, consultation flow, display board, visit billing. */
 @Module({
-  imports: [SettingsModule, PatientsModule, AppointmentsModule, BillingModule, ClinicalModule],
+  imports: [SettingsModule, PatientsModule, AppointmentsModule, BillingModule, ClinicalModule, OrdersModule],
   controllers: [VisitsController, QueueDisplayController],
   providers: [OpdSource, EncountersService, QueueDisplayService, OpdJobs],
   exports: [EncountersService, OpdJobs],

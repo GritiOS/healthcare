@@ -1,4 +1,14 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   addAddendumSchema,
@@ -14,9 +24,14 @@ import {
   patientClinicalQuerySchema,
   RecordVitalsInput,
   recordVitalsSchema,
+  shareDocumentSchema,
+  shareResultSchema,
+  SignClinicalDocumentInput,
+  signClinicalDocumentSchema,
   updateClinicalDocumentSchema,
   visitDocumentsQuerySchema,
 } from '@hms/contracts';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { TenantApi } from '../../../platform/auth';
 import { RequirePermission } from '../../../platform/authorization';
@@ -25,6 +40,7 @@ import { DatabaseService, Db } from '../../../platform/database';
 import { ApiContract, IfMatchVersion, ZBody, ZQuery } from '../../../platform/http';
 import { AllowWhenReadOnly } from '../../../platform/tenancy';
 import { ClinicalDocumentsService } from '../application/clinical-documents.service';
+import { PrescriptionsService } from '../application/prescriptions.service';
 
 const uuid = new ParseUUIDPipe({ version: '7', errorHttpStatusCode: 404 });
 type Reason = { reason: string };
@@ -90,7 +106,7 @@ export class ClinicalDocumentsController extends TenantController {
   @RequirePermission('clinical_document:write')
   @AllowWhenReadOnly()
   @ApiContract({
-    summary: 'Start a consultation note or template note (draft)',
+    summary: 'Start a consultation note, template note, diagnosis or prescription (draft)',
     body: createClinicalDocumentSchema,
     response: clinicalDocumentSchema,
     status: 201,
@@ -147,11 +163,17 @@ export class ClinicalDocumentsController extends TenantController {
   @RequirePermission('clinical_document:write')
   @AllowWhenReadOnly()
   @ApiContract({
-    summary: 'Sign a draft (author only; stores a content hash)',
+    summary:
+      'Sign a draft (author only; stores a content hash). Prescriptions: registration needed, allergy matches need a reason, the number is issued',
+    body: signClinicalDocumentSchema,
     response: clinicalDocumentSchema,
   })
-  sign(@Param('id', uuid) id: string, @IfMatchVersion() version: number) {
-    return this.tx((db, t) => this.docs.sign(db, t, id, version));
+  sign(
+    @Param('id', uuid) id: string,
+    @ZBody(signClinicalDocumentSchema) body: SignClinicalDocumentInput,
+    @IfMatchVersion() version: number,
+  ) {
+    return this.tx((db, t) => this.docs.sign(db, t, id, version, body));
   }
 
   @Post('clinical-documents/:id/discard')
@@ -216,5 +238,67 @@ export class ClinicalDocumentsController extends TenantController {
     @IfMatchVersion() version: number,
   ) {
     return this.tx((db, t) => this.docs.enteredInError(db, t, id, version, body.reason));
+  }
+}
+
+const patientPrescriptionsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+/** Signed prescriptions for readers with `prescription:view` (pharmacists included), the PDF and email sharing. */
+@ApiTags('Prescriptions')
+@TenantApi()
+@Controller('api/v1')
+export class PrescriptionsController extends TenantController {
+  constructor(
+    db: DatabaseService,
+    private readonly prescriptions: PrescriptionsService,
+  ) {
+    super(db);
+  }
+
+  @Get('visits/:id/prescription')
+  @RequirePermission('prescription:view')
+  @ApiContract({
+    summary: 'The signed prescription of a visit (viewing is logged)',
+    response: clinicalDocumentListSchema,
+  })
+  forVisit(@Param('id', uuid) id: string) {
+    return this.tx((db, t) => this.prescriptions.forVisit(db, t, id));
+  }
+
+  @Get('patients/:id/prescriptions')
+  @RequirePermission('prescription:view')
+  @ApiContract({
+    summary: 'Signed prescriptions of a patient (viewing is logged)',
+    query: patientPrescriptionsQuerySchema,
+    response: clinicalDocumentListSchema,
+  })
+  forPatient(@Param('id', uuid) id: string, @ZQuery(patientPrescriptionsQuerySchema) q: { limit: number }) {
+    return this.tx((db, t) => this.prescriptions.forPatient(db, t, id, q.limit));
+  }
+
+  @Get('clinical-documents/:id/pdf')
+  @RequirePermission('prescription:view')
+  @ApiContract({ summary: 'Prescription PDF of a signed version (printing is logged)' })
+  async pdf(@Param('id', uuid) id: string, @Res({ passthrough: true }) res: Response) {
+    const { bytes, fileName } = await this.tx((db, t) => this.prescriptions.pdfFor(db, t, id));
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(bytes);
+  }
+
+  @Post('clinical-documents/:id/share')
+  @HttpCode(202)
+  @RequirePermission('prescription:view')
+  @ApiContract({
+    summary: "Email the signed prescription to the patient's recorded address (queued)",
+    body: shareDocumentSchema,
+    response: shareResultSchema,
+    status: 202,
+  })
+  share(@Param('id', uuid) id: string, @ZBody(shareDocumentSchema) _body: { channel: 'email' }) {
+    return this.tx((db, t) => this.prescriptions.share(db, t, id));
   }
 }

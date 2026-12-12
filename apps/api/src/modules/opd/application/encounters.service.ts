@@ -17,6 +17,7 @@ import {
 } from '../../appointments';
 import { BillsService, ChargeContext, ChargesService } from '../../billing';
 import { ClinicalDocumentsService } from '../../clinical';
+import { OrdersService } from '../../orders';
 import { followUpUntil, isOpenStatus, TRANSITIONS, VisitAction, visitCategory } from '../domain/rules';
 import { EncounterRow, encounters } from '../infrastructure/schema';
 import { OpdSource } from './opd-source';
@@ -55,6 +56,7 @@ export class EncountersService {
     private readonly bills: BillsService,
     private readonly source: OpdSource,
     private readonly clinical: ClinicalDocumentsService,
+    private readonly orders: OrdersService,
   ) {}
 
   // ----------------------------------------------------------------------------------------------- helpers
@@ -607,6 +609,12 @@ export class EncountersService {
       action === 'cancel' ? 'cancelled' : 'entered_in_error',
       reason,
     );
+    await this.orders.onVisitEnded(
+      db,
+      tenantId,
+      row.id,
+      `Visit ${after.status.replace(/_/g, ' ')}: ${reason}`,
+    );
     if (after.queueEntryId) await this.queue.follow(db, tenantId, after.queueEntryId, 'left');
     await this.record(
       db,
@@ -745,6 +753,7 @@ export class EncountersService {
       if (!after) continue;
       await this.charges.cancelUnbilled(db, tenantId, e.id, 'Visit not seen');
       await this.clinical.onVisitEnded(db, tenantId, e.id, 'cancelled', 'not seen');
+      await this.orders.onVisitEnded(db, tenantId, e.id, 'Visit not seen');
       if (after.queueEntryId) await this.queue.follow(db, tenantId, after.queueEntryId, 'left');
       await this.record(db, tenantId, after, 'cancelled', { automatic: true }, 'Not seen');
       closed += 1;

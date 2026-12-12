@@ -612,6 +612,7 @@ export const DOCUMENT_TYPES = [
   'visit',
   'prescription',
   'lab_order',
+  'service_order',
   'bill',
   'receipt',
   'admission',

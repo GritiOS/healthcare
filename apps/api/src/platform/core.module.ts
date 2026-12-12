@@ -19,6 +19,7 @@ import { EventHandlerRegistry } from './events/event-handler.registry';
 import { OutboxService } from './events/outbox.service';
 import { NumberingService } from './numbering/numbering.service';
 import { NotificationService, NotificationTemplates } from './notifications/notification.service';
+import { PdfService } from './pdf/pdf.service';
 
 /** Shared platform services available to every module (MODULE_DEPENDENCIES.md §4). */
 @Global()
@@ -43,6 +44,7 @@ import { NotificationService, NotificationTemplates } from './notifications/noti
     NotificationService,
     NotificationTemplates,
     SubscriptionStatusCache,
+    PdfService,
   ],
   exports: [
     AuditService,
@@ -63,6 +65,7 @@ import { NotificationService, NotificationTemplates } from './notifications/noti
     UsageService,
     NotificationService,
     NotificationTemplates,
+    PdfService,
   ],
 })
 export class PlatformCoreModule {}

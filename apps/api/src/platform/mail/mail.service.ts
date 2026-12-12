@@ -2,10 +2,18 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import nodemailer, { Transporter } from 'nodemailer';
 import { ENV, Env } from '../config/env';
 
+export interface MailAttachment {
+  filename: string;
+  contentType: string;
+  content: Buffer;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Files rendered at send time (for example a prescription PDF, Phase 11). */
+  attachments?: MailAttachment[];
 }
 
 /**
@@ -30,7 +38,14 @@ export class MailService {
         return;
       case 'log':
         // Local development only (enforced by env validation): links must be visible to the developer.
-        this.logger.log({ to: message.to, subject: message.subject }, `\n${message.text}`);
+        this.logger.log(
+          {
+            to: message.to,
+            subject: message.subject,
+            attachments: message.attachments?.map((a) => a.filename),
+          },
+          `\n${message.text}`,
+        );
         return;
       case 'smtp':
         await this.transporter!.sendMail({ from: this.env.MAIL_FROM, ...message });
