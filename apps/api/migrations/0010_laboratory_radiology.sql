@@ -241,6 +241,13 @@ CREATE UNIQUE INDEX ux_order_attachments_document ON app.order_attachments (tena
 CREATE INDEX ix_order_attachments_order ON app.order_attachments (tenant_id, order_id);
 SELECT app.enable_tenant_rls('app.order_attachments');
 
+-- Laboratory and radiology processing are subscription features (R12-9). The platform default is on; plans (D-11)
+-- and overrides turn them off, for example for the Starter plan's basic laboratory add-on.
+INSERT INTO platform.entitlement_defaults (key, value, description) VALUES
+  ('feature.module.laboratory', '{"enabled": true}', 'Laboratory processing: collection, results, verification (Phase 12)'),
+  ('feature.module.radiology', '{"enabled": true}', 'Radiology processing: scheduling, exams, reports (Phase 12)')
+ON CONFLICT (key) DO NOTHING;
+
 GRANT SELECT, INSERT, UPDATE ON app.investigation_definitions, app.modalities, app.lab_specimens,
   app.lab_specimen_orders, app.investigation_results, app.result_acknowledgements, app.order_attachments
   TO app_user, platform_user;

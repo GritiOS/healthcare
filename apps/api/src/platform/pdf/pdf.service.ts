@@ -41,9 +41,10 @@ export class PdfWriter {
   barcode(value: string, opts: { height: number; width?: number }): this {
     const { bars, modules } = code128Bars(value);
     const width = opts.width ?? this.width;
-    const unit = width / modules;
+    // Ten-module quiet zones on both sides, as scanners need.
+    const unit = width / (modules + 20);
     const y = this.doc.y;
-    for (const [x, w] of bars) this.doc.rect(this.left + x * unit, y, w * unit, opts.height);
+    for (const [x, w] of bars) this.doc.rect(this.left + (x + 10) * unit, y, w * unit, opts.height);
     this.doc.fillColor('#000000').fill();
     this.doc.x = this.left;
     this.doc.y = y + opts.height + 1;

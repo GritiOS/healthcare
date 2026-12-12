@@ -6,6 +6,16 @@ import { outboxEvents } from '../../src/platform/events';
 import { settings } from '../../src/platform/settings/settings.schema';
 import { branches, hospitals, organizations } from '../../src/modules/organization/infrastructure/schema';
 import { tenants } from '../../src/modules/tenants/infrastructure/schema';
+import { serviceOrders } from '../../src/modules/orders/infrastructure/schema';
+import {
+  investigationDefinitions,
+  investigationResults,
+  labSpecimenOrders,
+  labSpecimens,
+  modalities,
+  orderAttachments,
+  resultAcknowledgements,
+} from '../../src/modules/diagnostics/infrastructure/schema';
 import { withAdmin } from '../helpers/app';
 
 describe('AC-05 schema lint (spike S-02)', () => {
@@ -48,6 +58,14 @@ describe('Drizzle definitions match the migrated schema (no drift)', () => {
     auditEvents,
     outboxEvents,
     tenants,
+    serviceOrders,
+    investigationDefinitions,
+    modalities,
+    labSpecimens,
+    labSpecimenOrders,
+    investigationResults,
+    resultAcknowledgements,
+    orderAttachments,
   ];
   it.each(tables.map((tbl) => [getTableConfig(tbl).schema + '.' + getTableConfig(tbl).name, tbl] as const))(
     '%s',

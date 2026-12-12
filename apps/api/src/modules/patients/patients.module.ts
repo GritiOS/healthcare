@@ -19,6 +19,6 @@ import { SummaryService } from './application/summary.service';
     MergeService,
     PatientLinkRegistry,
   ],
-  exports: [PatientsService, PatientLinkRegistry],
+  exports: [PatientsService, PatientLinkRegistry, DocumentsService],
 })
 export class PatientsModule {}

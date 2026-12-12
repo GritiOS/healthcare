@@ -189,7 +189,6 @@ export const modalityScheduleQuerySchema = z.object({ date: z.iso.date() });
 
 // --------------------------------------------------------------------------------------------- worklists
 export const investigationWorklistQuerySchema = z.object({
-  kind: z.enum(INVESTIGATION_KINDS),
   branchId: z.uuid(),
   /** Comma-separated statuses; default: everything not cancelled or reported. */
   status: z.string().max(200).optional(),
@@ -263,6 +262,23 @@ export const modalityBookingSchema = z.object({
   status: z.string(),
 });
 export const modalityScheduleSchema = z.object({ data: z.array(modalityBookingSchema) });
+
+// --------------------------------------------------------------------------------------------- attachments (R12-10)
+export const uploadAttachmentSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export const orderAttachmentSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  patientId: z.string(),
+  title: z.string(),
+  category: z.string(),
+  fileName: z.string(),
+  contentType: z.string(),
+  sizeBytes: z.number().int(),
+  status: z.string(),
+  createdAt: z.string(),
+});
+export type OrderAttachment = z.infer<typeof orderAttachmentSchema>;
+export const orderAttachmentListSchema = z.object({ data: z.array(orderAttachmentSchema) });
 
 // --------------------------------------------------------------------------------------------- results (R12-5)
 export const LAB_FLAGS = ['low', 'high', 'critical_low', 'critical_high', 'abnormal'] as const;
