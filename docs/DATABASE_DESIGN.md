@@ -221,6 +221,17 @@ entries are registered with the merge service.
 Encounters, charges, bills and payments are registered with the merge service and the patient timeline. Unbilled
 charges are locked (`FOR UPDATE`) while a bill is issued; payments lock their bill.
 
+### 6.8 Clinical documents (Phase 10 — implemented in `migrations/0008_clinical_documents.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.clinical_documents` | One row per version of a clinical document: kind (vitals, consultation note, template note), visit, patient, hospital, branch, author, recorded time, title, content (JSON checked per kind by the API), template version (template notes only). Logical `document_id`, `version_no`, `previous_id` and amendment reason (required from version 2). Status draft → final → superseded, draft → discarded, final → entered in error. Signature: `signed_at`, `signed_by`, `content_sha256` (required unless draft or discarded). At most one current version per document and one current consultation note per visit (partial unique indexes). Superseded, discarded and entered-in-error rows are final; a final row may change only its status and the superseded/error fields (`prevent_finalized_mutation`, two triggers); `patient_id` may move on merge |
+| `app.clinical_addenda` | Text added to a signed version, with author and time; insert-only (no `UPDATE` or `DELETE` grant) |
+| `app.patient_documents` (changed) | Optional `encounter_id` links an attachment to a visit of the same patient |
+
+Clinical documents are registered with the merge service and the patient timeline. BMI and range flags are
+calculated when read, not stored.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -232,3 +243,4 @@ charges are locked (`FOR UPDATE`) while a bill is issued; payments lock their bi
 | 07 | §6.5 | **Implemented** (`0005_patients.sql`) |
 | 08 | §6.6 | **Implemented** (`0006_appointments.sql`) |
 | 09 | §6.7 | **Implemented** (`0007_opd_billing.sql`) |
+| 10 | §6.8 | **Implemented** (`0008_clinical_documents.sql`) |

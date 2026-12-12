@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { vitalRangesSchema } from './clinical';
 import { DocumentType, NumberingFormat, numberingFormatSchema } from './master-data';
 
 /** Default number formats per document type (Phase 06); organizations change them in Settings. */
@@ -211,6 +212,21 @@ export const SETTING_DEFINITIONS = [
     scopes: ['organization', 'hospital', 'branch'],
     schema: z.boolean(),
     defaultValue: true,
+  }),
+  define({
+    key: 'clinical.temperatureUnit',
+    description: 'Unit for entering and showing temperature; values are stored in °C (R10-3).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.enum(['C', 'F']),
+    defaultValue: 'C',
+  }),
+  define({
+    key: 'clinical.vitalRanges',
+    description:
+      'Your organization’s ranges per vital sign (low, high), used only to flag values. None are supplied with the product.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: vitalRangesSchema,
+    defaultValue: {},
   }),
   ...NUMBERING_DEFAULTS.map(([type, label, template, reset, series]) =>
     define({

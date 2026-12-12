@@ -98,7 +98,7 @@ describe('AC-04 isolation in the database (app_user role)', () => {
         );
         const updated =
           // Append-only tables: the application role has no UPDATE at all.
-          table === 'audit.events' || table === 'app.bill_lines'
+          ['audit.events', 'app.bill_lines', 'app.clinical_addenda'].includes(table)
             ? { rowCount: 0 }
             : await c.query(`UPDATE ${table} SET tenant_id = tenant_id WHERE tenant_id = $1`, [a.id]);
         return { visible: visible.rows[0].n as number, updated: updated.rowCount };

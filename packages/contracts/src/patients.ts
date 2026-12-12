@@ -444,6 +444,8 @@ export const uploadDocumentSchema = z.object({
   category: z.enum(DOCUMENT_CATEGORIES),
   title: text(200),
   documentDate: pastDate.optional(),
+  /** Attach to a visit of this patient (Phase 10, R10-12). */
+  encounterId: z.uuid().optional(),
 });
 export type UploadDocumentInput = z.infer<typeof uploadDocumentSchema>;
 export const patientDocumentSchema = z
@@ -461,6 +463,7 @@ export const patientDocumentSchema = z
     sha256: z.string(),
     status: z.enum(['active', 'entered_in_error']),
     errorReason: z.string().nullable(),
+    encounterId: z.string().nullable(),
     createdBy: z.string().nullable(),
     /** Present on upload when organization storage passed 90% of the plan limit. */
     storageWarning: z.boolean().optional(),

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-12 · Current phase: **10 – EMR & clinical assessment (designing)**
+Last updated: 2026-12-12 · Current phase: **10 – EMR & clinical assessment (in review, awaiting approval)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -18,7 +18,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 07 | Patient management | Done | Approved 2026-12-12 |
 | 08 | Appointment management | Done | Approved 2026-12-12 |
 | 09 | OPD & consultation | Done | Approved 2026-12-12 |
-| 10 | EMR & clinical assessment | Designing | — |
+| 10 | EMR & clinical assessment | In review | Awaiting approval |
 | 11 | Diagnosis & prescription | Not started | — |
 | 12 | Laboratory & radiology | Not started | — |
 | 13 | Billing & pharmacy | Not started | — |
@@ -35,7 +35,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Audit | Done (Phases 03–04) | Write, viewer, hash-chain sealing and verification; PHI read logging for patient records and documents (Phase 07) |
 | Outbox + relay, event handler registry | Done (Phase 03) | |
 | Numbering service | Done (Phases 03, 06) | `numbering.<type>` formats per document type (branch → hospital → organization), series per organization, hospital or branch |
-| Settings service and API | Done (Phases 03, 06, 08, 09) | 31 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09) |
+| Settings service and API | Done (Phases 03, 06, 08, 09, 10) | 33 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10) |
 | Entitlement and usage engine | Done (Phase 05) | Override → plan version + add-ons → default; usage gauges registered by owning modules |
 | Subscription lifecycle, SaaS invoices, manual payments | Done (Phase 05) | Hourly worker job; payment-gateway interface ready, online gateway not chosen |
 | A SaaS Administration – tenant directory, platform staff, support access, plans, subscriptions, billing | Done (Phases 03–05) | Prices to be entered (D-11) |
@@ -46,7 +46,9 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Documents service and file storage | Done (Phase 07) | Encrypted local disk (default) or S3-compatible driver; storage entitlement |
 | E Appointments – slots, desk/phone/online booking, reschedule, cancel, check-in, no-show, doctor leave and blocks, waitlist | Done (Phase 08) | Scheduling in the branch time zone; overbooking with a reason |
 | F (part) Tokens and queue | Done (Phase 08) | Per doctor, branch and day; display board in Phase 09 |
-| F OPD – visits from check-in, walk-in and referral, doctor worklist, consultation status, hold, follow-up, completion, reassignment, cancel/entered-in-error, day-end closing, display board | Done (Phase 09) | Encounter core shared with IPD later; clinical notes and vitals: Phase 10 |
+| F OPD – visits from check-in, walk-in and referral, doctor worklist, consultation status, hold, follow-up, completion, reassignment, cancel/entered-in-error, day-end closing, display board | Done (Phase 09) | Encounter core shared with IPD later; clinical notes and vitals in Phase 10 |
+| G Clinical assessment – vitals (BMI, flags from organization ranges), consultation note (complaints, HPI, examination, assessment, plan, follow-up), template notes from published templates, attachments | In review (Phase 10) | Histories, allergies and medications stay in the Phase 07 clinical summary (R10-2); diagnoses and prescriptions: Phase 11 |
+| H EMR – clinical documents with draft/sign/amend versions, addenda, entered in error, patient chart | In review (Phase 10) | E-sign = author finalization with SHA-256 (R10-5); sensitive categories and break-glass: Phase 16 (R10-14) |
 | Charge service, basic OPD bill, payment and receipt (ADJ-05) | Done (Phase 09) | Consultation fee from the visit type's tariff, manual charges, GST per line, bill cancel, same-day payment void; HTML print (PDF: Phase 11); discounts, refunds and reports: Phase 13 |
 | Notification service | Done (Phase 08) | Email channel; SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |

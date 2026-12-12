@@ -1,6 +1,7 @@
 import type { BillingStatus, ClinicalSummary, Visit, VisitType } from '@hms/contracts';
 import {
   Alert,
+  ApiError,
   Badge,
   Button,
   Card,
@@ -23,6 +24,7 @@ import type { Page } from '../lib/data';
 import { addDays, browserToday, longDate, timeIn } from '../lib/time';
 import { BranchPicker, useBranchChoice, useScheduleDay } from './appointments';
 import { VisitBillingCard } from './billing';
+import { VisitClinical } from './clinical';
 
 interface VisitList {
   date: string | null;
@@ -566,12 +568,7 @@ export function VisitPage({ id }: { id: string }) {
               </div>
             )}
           </Card>
-          <Card title="Clinical notes">
-            <p className="text-sm text-slate-600">
-              Vitals, notes, diagnoses and orders are added in Phase 10; prescriptions and printed documents
-              in Phase 11.
-            </p>
-          </Card>
+          <VisitClinical visit={v} />
           {access.has('bill:view') && <VisitBillingCard visit={v} />}
         </div>
         <Card title="Previous visits">
@@ -714,17 +711,26 @@ function CompleteForm({ visit, onDone }: { visit: Visit; onDone: () => void }) {
   const [days, setDays] = useState('7');
   const [date, setDate] = useState(addDays(visit.serviceDate, 7));
   const [advice, setAdvice] = useState('');
+  // R10-8: unsigned notes stay drafts; completing then needs a reason.
+  const [drafts, setDrafts] = useState(0);
+  const [draftsReason, setDraftsReason] = useState('');
   const m = useMutation({
     mutationFn: () =>
       api.post(
         `/api/v1/visits/${visit.id}/complete`,
         {
           followUp: kind === 'none' ? { kind } : { kind, date, advice: advice.trim() || undefined },
+          draftsReason: drafts ? draftsReason.trim() : undefined,
         },
         { version: visit.version },
       ),
     onSuccess: onDone,
+    onError: (err) => {
+      if (err instanceof ApiError && err.problem.code === 'drafts_open')
+        setDrafts(Number(err.problem.drafts) || 1);
+    },
   });
+  const draftsAsked = m.error instanceof ApiError && m.error.problem.code === 'drafts_open';
   return (
     <div className="grid gap-4">
       <Field label="Follow-up">
@@ -766,9 +772,25 @@ function CompleteForm({ visit, onDone }: { visit: Visit; onDone: () => void }) {
           </Field>
         </>
       )}
-      {m.isError && <Alert>{errorMessage(m.error)}</Alert>}
+      {drafts > 0 && (
+        <>
+          <Alert tone="warning">
+            {drafts === 1 ? 'A note is' : `${drafts} notes are`} not signed yet. Sign{' '}
+            {drafts === 1 ? 'it' : 'them'} first, or give a reason to complete the visit now; unsigned notes
+            stay drafts until signed.
+          </Alert>
+          <Field label="Reason for completing with unsigned notes">
+            {(f) => <Input {...f} value={draftsReason} onChange={(e) => setDraftsReason(e.target.value)} />}
+          </Field>
+        </>
+      )}
+      {m.isError && !draftsAsked && <Alert>{errorMessage(m.error)}</Alert>}
       <div>
-        <Button busy={m.isPending} disabled={kind === 'date' && !date} onClick={() => m.mutate()}>
+        <Button
+          busy={m.isPending}
+          disabled={(kind === 'date' && !date) || (drafts > 0 && draftsReason.trim().length < 3)}
+          onClick={() => m.mutate()}
+        >
           Complete visit
         </Button>
       </div>

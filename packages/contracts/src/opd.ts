@@ -89,6 +89,8 @@ export const visitListSchema = z.object({ date: z.string().nullable(), data: z.a
 export const updateVisitSchema = z.object({ reason: text(500).nullable() });
 export const holdVisitSchema = z.object({ reason: reasonSchema });
 export const completeVisitSchema = z.object({
+  /** Required when clinical documents are still drafts (R10-8): they stay drafts. */
+  draftsReason: reasonSchema.optional(),
   followUp: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('none') }),
     z.object({ kind: z.literal('date'), date: isoDate, advice: text(1000).optional() }),

@@ -344,3 +344,25 @@ keep working (patient care is not blocked).
 | POST | `/api/v1/payments/{id}/void` | `bill:cancel` | Same day only; reason required |
 | GET | `/api/v1/queue-display?branchId[&doctorId]` | `encounter:view`; feature `feature.queue_display` | Token numbers and doctor names only (OP-12) |
 
+### Phase 10
+
+Clinical documents are versioned: drafts change with `If-Match`; signed versions are never changed (amend creates
+the next version, addenda are appended). Reading is audited. With a read-only subscription, documentation keeps
+working.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/clinical-settings/{branchId}` | `clinical_document:view` | `temperatureUnit` and the organization's `vitalRanges` for the branch |
+| GET | `/api/v1/visits/{id}/documents[?includeClosed=true]` | `clinical_document:view` | Current versions (drafts, signed, entered in error) with BMI, flags and addenda |
+| POST | `/api/v1/visits/{id}/vitals` | `vitals:record` | Open visits; `values` within physical limits, both blood-pressure values or neither, optional `recordedAt` (not in the future); saved signed (201) |
+| POST | `/api/v1/visits/{id}/documents` | `clinical_document:write`, visit doctor | `consultation_note` (`409 note_exists` if one is current) or `template_note` with a published `templateVersionId` (`422 not_published`); draft (201) |
+| GET | `/api/v1/patients/{id}/clinical-documents[?kind][&limit]` | `clinical_document:view` | Signed documents across visits (the chart) |
+| GET | `/api/v1/clinical-documents/{id}` | `clinical_document:view` | The version and all versions of the document |
+| PATCH | `/api/v1/clinical-documents/{id}` | author, draft only | `content` (partial answers allowed for templates) |
+| POST | `/api/v1/clinical-documents/{id}/sign` · `/discard` | author, draft only | Sign checks the content in full (`422 empty` for an empty note); discard needs a reason |
+| POST | `/api/v1/clinical-documents/{id}/amend` | author, signed only | `reason` and new `content`; `422 unchanged`; returns the new version (201) |
+| POST | `/api/v1/clinical-documents/{id}/addenda` | `clinical_document:write` | Signed versions only (201) |
+| POST | `/api/v1/clinical-documents/{id}/entered-in-error` | `clinical_document:void` | Signed versions only; reason required |
+
+Changed: `POST /api/v1/visits/{id}/complete` answers `409 drafts_open` (with `drafts`) while unsigned notes exist,
+unless `draftsReason` is given. `POST /api/v1/patients/{id}/documents` accepts `encounterId`.

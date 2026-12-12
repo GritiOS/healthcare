@@ -1,6 +1,7 @@
 import type { Address } from '@hms/contracts';
 import { addressSchema } from '@hms/contracts';
-import { Field, Input } from '@hms/ui';
+import { ApiError, Button, Dialog, errorMessage, Field, Input } from '@hms/ui';
+import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -42,5 +43,64 @@ export function AddressFields({ form, prefix }: { form: UseFormReturn<never>; pr
         {(p) => <Input {...p} {...reg('postalCode')} inputMode="numeric" autoComplete="postal-code" />}
       </Field>
     </fieldset>
+  );
+}
+
+/** A dialog asking for a reason (at least three characters) before an action. */
+export function ReasonDialog({
+  title,
+  label = 'Reason',
+  action,
+  danger,
+  onClose,
+  onSubmit,
+}: {
+  title: string | null;
+  label?: string;
+  action: string;
+  danger?: boolean;
+  onClose: () => void;
+  onSubmit: (reason: string) => Promise<unknown>;
+}) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={!!title} title={title ?? ''} onClose={onClose}>
+      <form
+        className="grid gap-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError('');
+          try {
+            await onSubmit(reason);
+            setReason('');
+            onClose();
+          } catch (err) {
+            setError((err instanceof ApiError ? err.fieldErrors().reason : undefined) ?? errorMessage(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Field label={label} error={error}>
+          {(f) => <Input {...f} value={reason} onChange={(e) => setReason(e.target.value)} />}
+        </Field>
+        <div className="flex gap-2">
+          <Button
+            type="submit"
+            variant={danger ? 'danger' : 'primary'}
+            busy={busy}
+            disabled={reason.trim().length < 3}
+          >
+            {action}
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

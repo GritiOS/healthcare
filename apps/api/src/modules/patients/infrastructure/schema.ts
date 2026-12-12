@@ -179,6 +179,8 @@ export const patientDocuments = app.table('patient_documents', {
   storageKey: text('storage_key').notNull(),
   status: text('status').$type<'active' | 'entered_in_error'>().notNull().default('active'),
   errorReason: text('error_reason'),
+  /** The visit the file belongs to, when attached from a consultation (Phase 10, R10-12). */
+  encounterId: uuid('encounter_id'),
   ...standardColumns(),
 });
 

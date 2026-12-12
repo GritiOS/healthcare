@@ -2,6 +2,25 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-12 – Phase 10: EMR & Clinical Assessment (in review)
+
+### Added
+- Migration `0008_clinical_documents`: versioned clinical documents (vitals, consultation note, template note),
+  insert-only addenda, visit link on patient documents.
+- Vitals with physical-plausibility checks, calculated BMI and flags only from the organization's own ranges
+  (`clinical.vitalRanges`, none shipped); temperature in °C or °F (`clinical.temperatureUnit`).
+- Consultation note (complaints with duration, history of present illness, examination, assessment, plan,
+  follow-up) and template notes from published templates: draft, sign (author, time, SHA-256), discard, amend into a
+  new version with a reason, addenda, entered in error by a second person.
+- Completing a visit with unsigned notes needs a reason; cancelling a visit discards its drafts; a visit entered in
+  error takes its documents with it.
+- Web: vitals, consultation note, template notes and attachments on the visit page; Clinical record tab on the
+  patient (vitals over time, signed notes, version history); timeline labels.
+- Permissions `clinical_document:view`, `vitals:record`, `clinical_document:write`, `clinical_document:void`.
+
+### Decided
+- Phase 09 approved (2026-12-12). R10-14: sensitive record categories and break-glass access deferred to Phase 16.
+
 ## 2026-12-12 – Phase 09: OPD & Consultation (approved)
 
 ### Added

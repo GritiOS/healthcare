@@ -16,6 +16,7 @@ import {
   VisitOpenRequest,
 } from '../../appointments';
 import { BillsService, ChargeContext, ChargesService } from '../../billing';
+import { ClinicalDocumentsService } from '../../clinical';
 import { followUpUntil, isOpenStatus, TRANSITIONS, VisitAction, visitCategory } from '../domain/rules';
 import { EncounterRow, encounters } from '../infrastructure/schema';
 import { OpdSource } from './opd-source';
@@ -53,6 +54,7 @@ export class EncountersService {
     private readonly charges: ChargesService,
     private readonly bills: BillsService,
     private readonly source: OpdSource,
+    private readonly clinical: ClinicalDocumentsService,
   ) {}
 
   // ----------------------------------------------------------------------------------------------- helpers
@@ -547,6 +549,15 @@ export class EncountersService {
       throw Errors.validation([
         { field: 'followUp.date', code: 'past', message: 'The follow-up date must be after today.' },
       ]);
+    // R10-8: unsigned notes stay drafts only with a reason.
+    const drafts = await this.clinical.openDrafts(db, row.id);
+    if (drafts > 0 && !input.draftsReason)
+      throw Errors.conflict(
+        `${drafts === 1 ? 'A clinical note is' : `${drafts} clinical notes are`} not signed. Sign ${
+          drafts === 1 ? 'it' : 'them'
+        } or give a reason to leave ${drafts === 1 ? 'it' : 'them'} as draft.`,
+        { code: 'drafts_open', drafts },
+      );
     const after = await this.transition(db, row, version, 'complete', {
       finishedAt: new Date(),
       finishedBy: actorId(),
@@ -557,9 +568,17 @@ export class EncountersService {
     });
     if (after.queueEntryId) await this.queue.follow(db, tenantId, after.queueEntryId, 'completed');
     if (after.appointmentId) await this.appointments.fulfil(db, tenantId, after.appointmentId);
-    await this.record(db, tenantId, after, 'finished', {
-      followUp: f.kind === 'date' ? f.date : 'none',
-    });
+    await this.record(
+      db,
+      tenantId,
+      after,
+      'finished',
+      {
+        followUp: f.kind === 'date' ? f.date : 'none',
+        ...(drafts > 0 ? { draftsLeft: drafts } : {}),
+      },
+      drafts > 0 ? input.draftsReason : undefined,
+    );
     return this.one(db, after);
   }
 
@@ -581,6 +600,13 @@ export class EncountersService {
       endedBy: actorId(),
     });
     await this.charges.cancelUnbilled(db, tenantId, row.id, `Visit ${after.status.replace(/_/g, ' ')}`);
+    await this.clinical.onVisitEnded(
+      db,
+      tenantId,
+      row.id,
+      action === 'cancel' ? 'cancelled' : 'entered_in_error',
+      reason,
+    );
     if (after.queueEntryId) await this.queue.follow(db, tenantId, after.queueEntryId, 'left');
     await this.record(
       db,
@@ -718,6 +744,7 @@ export class EncountersService {
         .returning();
       if (!after) continue;
       await this.charges.cancelUnbilled(db, tenantId, e.id, 'Visit not seen');
+      await this.clinical.onVisitEnded(db, tenantId, e.id, 'cancelled', 'not seen');
       if (after.queueEntryId) await this.queue.follow(db, tenantId, after.queueEntryId, 'left');
       await this.record(db, tenantId, after, 'cancelled', { automatic: true }, 'Not seen');
       closed += 1;

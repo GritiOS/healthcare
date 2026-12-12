@@ -283,3 +283,17 @@ Platform roles are never members of a tenant. Support access creates a temporary
   visit (R9-2). An owner who practises needs the prescriber flag to be assigned visits.
 - Receptionists hold billing by default because small clinics bill at the front desk; a custom role can
   separate them.
+
+## 17. Implementation status (Phase 10)
+
+| Permission | Granted by default to |
+|---|---|
+| `clinical_document:view` (vitals, notes, patient chart) | Department Head, Doctor, Nurse |
+| `vitals:record` (record and correct own vitals) | Doctor, Nurse |
+| `clinical_document:write` (write, sign, discard and amend own notes; add addenda) | Doctor |
+| `clinical_document:void` (mark signed documents entered in error) | Department Head |
+
+- Hospital Owner and Hospital Admin hold all of them.
+- Notes are written only by the visit's doctor; only the author edits, signs, discards or amends (R10-6).
+- Receptionists, billing staff, lab, radiology and pharmacy roles cannot read clinical documents.
+- Entered in error needs a second person with `clinical_document:void`; the author corrects by amendment (R10-9).

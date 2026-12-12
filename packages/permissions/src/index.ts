@@ -55,6 +55,10 @@ export const TENANT_PERMISSIONS = {
   'bill:create': 'Issue bills from unbilled charges',
   'payment:collect': 'Record payments and issue receipts',
   'bill:cancel': 'Cancel unpaid bills and void payments',
+  'clinical_document:view': 'Read vitals and clinical documents (opening them is logged)',
+  'vitals:record': 'Record vitals and correct own entries by amendment',
+  'clinical_document:write': 'Write, sign, discard and amend own clinical notes; add addenda',
+  'clinical_document:void': 'Mark signed clinical documents entered in error',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -173,6 +177,8 @@ export const ROLE_TEMPLATES = {
       'patient:view',
       'appointment:view',
       'encounter:view',
+      'clinical_document:view',
+      'clinical_document:void',
     ],
   },
   receptionist: {
@@ -212,6 +218,9 @@ export const ROLE_TEMPLATES = {
       'queue:manage',
       'encounter:view',
       'consultation:conduct',
+      'clinical_document:view',
+      'vitals:record',
+      'clinical_document:write',
     ],
   },
   nurse: {
@@ -227,6 +236,8 @@ export const ROLE_TEMPLATES = {
       'appointment:view',
       'queue:manage',
       'encounter:view',
+      'clinical_document:view',
+      'vitals:record',
     ],
   },
   lab_technician: {

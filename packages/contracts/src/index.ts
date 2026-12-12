@@ -18,3 +18,4 @@ export * from './master-data';
 export * from './patients';
 export * from './appointments';
 export * from './opd';
+export * from './clinical';

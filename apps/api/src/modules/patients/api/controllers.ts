@@ -383,6 +383,7 @@ export class PatientsController {
         category: { type: 'string' },
         title: { type: 'string' },
         documentDate: { type: 'string', format: 'date' },
+        encounterId: { type: 'string', format: 'uuid', description: 'Attach to a visit of this patient' },
       },
     },
   })

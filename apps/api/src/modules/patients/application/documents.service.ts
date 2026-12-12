@@ -33,6 +33,7 @@ const toDocument = (d: DocRow): PatientDocument => ({
   sha256: d.sha256,
   status: d.status,
   errorReason: d.errorReason,
+  encounterId: d.encounterId,
   createdBy: d.createdBy,
   createdAt: d.createdAt.toISOString(),
   updatedAt: d.updatedAt.toISOString(),
@@ -116,6 +117,21 @@ export class DocumentsService {
   ) {
     await this.patients.loadActive(db, patientId);
     const chain = await this.patients.branchChain(db, input.branchId, 'patient_document:create');
+    if (input.encounterId) {
+      // A visit of this patient at the chosen branch (read from the visits table, owned by the OPD module).
+      const r = await db.execute<{ id: string }>(
+        sql`SELECT id FROM app.encounters WHERE id = ${input.encounterId} AND patient_id = ${patientId}
+             AND branch_id = ${input.branchId} AND status <> 'entered_in_error'`,
+      );
+      if (!r.rows.length)
+        throw Errors.validation([
+          {
+            field: 'encounterId',
+            code: 'not_found',
+            message: 'Visit not found for this patient and branch.',
+          },
+        ]);
+    }
     if (!file || file.size === 0)
       throw Errors.validation([{ field: 'file', code: 'required', message: 'Choose a file to upload.' }]);
     if (file.size > DOCUMENT_MAX_BYTES)
@@ -166,6 +182,7 @@ export class DocumentsService {
         category: input.category,
         title: input.title,
         documentDate: input.documentDate ?? null,
+        encounterId: input.encounterId ?? null,
         fileName: safeFileName(file.originalname, prepared.contentType),
         contentType: prepared.contentType,
         sizeBytes: file.size,

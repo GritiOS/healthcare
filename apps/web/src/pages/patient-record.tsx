@@ -37,14 +37,18 @@ import { Link } from '@tanstack/react-router';
 import { ReactNode, useState } from 'react';
 import { optionLabel, useBranches, useMasterOptions } from '../lib/data';
 import { PatientVisits } from './visits';
+import { PatientClinical } from './clinical';
 import { PatientAppointments } from './appointments';
 import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
+import { ReasonDialog } from './common';
 
-type Tab = 'overview' | 'appointments' | 'visits' | 'summary' | 'documents' | 'consent' | 'timeline';
-const TABS: [Tab, string][] = [
+type Tab =
+  'overview' | 'appointments' | 'visits' | 'clinical' | 'summary' | 'documents' | 'consent' | 'timeline';
+const TABS: [Tab, string, string?][] = [
   ['overview', 'Overview'],
   ['appointments', 'Appointments'],
   ['visits', 'Visits'],
+  ['clinical', 'Clinical record', 'clinical_document:view'],
   ['summary', 'Clinical summary'],
   ['documents', 'Documents'],
   ['consent', 'Privacy consent'],
@@ -112,63 +116,6 @@ function BranchSelect({
 }
 
 /** Asks for a reason (entered in error, deactivation, unmerge). */
-function ReasonDialog({
-  title,
-  label = 'Reason',
-  action,
-  danger,
-  onClose,
-  onSubmit,
-}: {
-  title: string | null;
-  label?: string;
-  action: string;
-  danger?: boolean;
-  onClose: () => void;
-  onSubmit: (reason: string) => Promise<unknown>;
-}) {
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  return (
-    <Dialog open={!!title} title={title ?? ''} onClose={onClose}>
-      <form
-        className="grid gap-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError('');
-          try {
-            await onSubmit(reason);
-            setReason('');
-            onClose();
-          } catch (err) {
-            setError(fieldErrors(err).reason ?? errorMessage(err));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <Field label={label} error={error}>
-          {(f) => <Input {...f} value={reason} onChange={(e) => setReason(e.target.value)} />}
-        </Field>
-        <div className="flex gap-2">
-          <Button
-            type="submit"
-            variant={danger ? 'danger' : 'primary'}
-            busy={busy}
-            disabled={reason.trim().length < 3}
-          >
-            {action}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
 
 export function PatientRecordPage({ id }: { id: string }) {
   const access = useAccess();
@@ -220,7 +167,7 @@ export function PatientRecordPage({ id }: { id: string }) {
         </div>
       )}
       <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
-        {TABS.map(([key, label]) => (
+        {TABS.filter(([, , perm]) => !perm || access.has(perm)).map(([key, label]) => (
           <button
             key={key}
             role="tab"
@@ -241,6 +188,7 @@ export function PatientRecordPage({ id }: { id: string }) {
         {tab === 'overview' && <OverviewTab patient={p} readOnly={readOnly} />}
         {tab === 'appointments' && <PatientAppointments patientId={p.id} />}
         {tab === 'visits' && <PatientVisits patientId={p.id} />}
+        {tab === 'clinical' && <PatientClinical patientId={p.id} />}
         {tab === 'summary' && <SummaryTab patient={p} readOnly={readOnly} />}
         {tab === 'documents' && <DocumentsTab patient={p} readOnly={readOnly} />}
         {tab === 'consent' && <ConsentTab patient={p} readOnly={readOnly} />}
@@ -1765,6 +1713,15 @@ const ACTION_LABEL: Record<string, string> = {
   'bill.cancelled': 'Bill cancelled',
   'payment.received': 'Payment received',
   'payment.voided': 'Payment voided',
+  'clinical_document.created': 'Clinical note started',
+  'clinical_document.signed': 'Clinical record signed',
+  'clinical_document.amended': 'Signed clinical record amended',
+  'clinical_document.addendum_added': 'Addendum added',
+  'clinical_document.discarded': 'Draft note discarded',
+  'clinical_document.entered_in_error': 'Clinical record marked entered in error',
+  'clinical_document.listed': 'Visit clinical record viewed',
+  'clinical_document.viewed': 'Clinical record opened',
+  'patient.chart_viewed': 'Clinical record viewed',
 };
 
 interface TimelinePage {
