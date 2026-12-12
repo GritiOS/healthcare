@@ -2,7 +2,7 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-12 – Phase 11: Diagnosis & Prescription (in review)
+## 2026-12-12 – Phase 11: Diagnosis & Prescription (approved)
 
 ### Added
 - Migration `0009_diagnosis_prescription`: clinical document kinds `diagnosis` and `prescription` (one current each
@@ -27,6 +27,7 @@ All notable changes to product behaviour, architecture or documentation. Newest 
 - Permissions `prescription:view`, `order:view`, `order:create`.
 
 ### Decided
+- Phase 11 approved (2026-12-12); Schedule X and narcotic medicines stay refused on e-prescriptions.
 - Phase 10 approved (2026-12-12). Open: P11-1 (legal rules for e-prescribing Schedule X and narcotic medicines).
 
 ## 2026-12-12 – Phase 10: EMR & Clinical Assessment (approved)

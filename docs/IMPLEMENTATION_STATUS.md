@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-12 · Current phase: **11 – Diagnosis & prescription (in review)**
+Last updated: 2026-12-12 · Current phase: **12 – Laboratory & radiology (designing)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -19,8 +19,8 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 08 | Appointment management | Done | Approved 2026-12-12 |
 | 09 | OPD & consultation | Done | Approved 2026-12-12 |
 | 10 | EMR & clinical assessment | Done | Approved 2026-12-12 |
-| 11 | Diagnosis & prescription | In review | Awaiting product-owner approval |
-| 12 | Laboratory & radiology | Not started | — |
+| 11 | Diagnosis & prescription | Done | Approved 2026-12-12 |
+| 12 | Laboratory & radiology | Designing | — |
 | 13 | Billing & pharmacy | Not started | — |
 | 14 | IPD & nursing | Not started | — |
 | 15 | Hospital operations | Not started | — |
@@ -50,10 +50,10 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | G Clinical assessment – vitals (BMI, flags from organization ranges), consultation note (complaints, HPI, examination, assessment, plan, follow-up), template notes from published templates, attachments | Done (Phase 10) | Histories, allergies and medications stay in the Phase 07 clinical summary (R10-2); diagnoses and prescriptions in Phase 11 |
 | H EMR – clinical documents with draft/sign/amend versions, addenda, entered in error, patient chart | Done (Phase 10) | E-sign = author finalization with SHA-256 (R10-5); sensitive categories and break-glass: Phase 16 (R10-14) |
 | Charge service, basic OPD bill, payment and receipt (ADJ-05) | Done (Phase 09) | Consultation fee from the visit type's tariff, manual charges, GST per line, bill cancel, same-day payment void; HTML print and PDF (Phase 11); order charges (Phase 11); discounts, refunds and reports: Phase 13 |
-| I Diagnosis – ICD-10 code (version stored), diagnosis-list term or free text; primary/secondary; provisional/confirmed/differential; notes | In review (Phase 11) | One primary to sign; `diagnosis.codingRequired`; no codes shipped (D-08) |
-| J Prescription – lines (generic/brand, strength, dose, frequency, timing, duration, quantity, instructions), advice, review date, allergy/duplicate checks, numbering, PDF, email; doctors' personal sets | In review (Phase 11) | Schedule X and narcotic medicines refused until P11-1 is decided; English print (R11-11) |
-| Order service – lab, radiology and procedure orders, numbered and charged to the visit (ADJ-09) | In review (Phase 11) | Processing (samples, results, reports): Phase 12 |
-| PDF rendering (ADJ-08) | In review (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings |
+| I Diagnosis – ICD-10 code (version stored), diagnosis-list term or free text; primary/secondary; provisional/confirmed/differential; notes | Done (Phase 11) | One primary to sign; `diagnosis.codingRequired`; no codes shipped (D-08) |
+| J Prescription – lines (generic/brand, strength, dose, frequency, timing, duration, quantity, instructions), advice, review date, allergy/duplicate checks, numbering, PDF, email; doctors' personal sets | Done (Phase 11) | Schedule X and narcotic medicines refused until P11-1 is decided; English print (R11-11) |
+| Order service – lab, radiology and procedure orders, numbered and charged to the visit (ADJ-09) | Done (Phase 11) | Processing (samples, results, reports): Phase 12 |
+| PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |
 | Staff web app and admin console | Done (Phases 04–06) | Screens for Phases 03–06 features, self-service sign-up |

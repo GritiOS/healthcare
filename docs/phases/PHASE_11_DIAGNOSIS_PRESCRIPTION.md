@@ -1,6 +1,6 @@
 # Phase 11 – Diagnosis & Prescription
 
-Status: **In review** · Date: 2026-12-12 · Roadmap row 11 · Modules: I (Diagnosis), J (Prescription), Order
+Status: **Done** (approved 2026-12-12) · Date: 2026-12-12 · Roadmap row 11 · Modules: I (Diagnosis), J (Prescription), Order
 service (investigation and procedure orders, ADJ-09), PDF rendering (ADJ-08), sharing through the notification
 service
 

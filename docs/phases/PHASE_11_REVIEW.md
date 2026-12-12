@@ -4,6 +4,9 @@ Date: 2026-12-12 · Reviewer: Claude · Scope: [PHASE_11_DIAGNOSIS_PRESCRIPTION.
 
 ## 1. Result
 
+Approved by the product owner on 2026-12-12. P11-1 stays open as a legal item: Schedule X and narcotic medicines
+remain refused on electronic prescriptions until a legal review.
+
 **Ready for product-owner approval.** All acceptance criteria pass. R11-1 to R11-14 are implemented as written, with
 the two clarifications recorded in the phase document (R11-8: orders also on completed visits; R11-14: clinicians and
 pharmacists read prescriptions through `prescription:view`). One decision stays open: **P11-1**, the legal rules for
