@@ -1,7 +1,7 @@
 import type { PatientSummary } from '@hms/contracts';
 import { Alert, Button, errorMessage, Field, Input, useApi } from '@hms/ui';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { patientLine } from './patients';
 
 /** Search by UHID, mobile, ID or name and choose one patient. */
@@ -18,6 +18,8 @@ export function PatientPicker({
 }) {
   const api = useApi();
   const [query, setQuery] = useState(initialQuery);
+  // Each picker has its own radio group, so two pickers on one page do not uncheck each other.
+  const group = useId();
   const search = useMutation({
     mutationFn: (q: string) => api.post<{ data: PatientSummary[] }>('/api/v1/patients/search', { query: q }),
   });
@@ -63,7 +65,7 @@ export function PatientPicker({
                 <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm">
                   <input
                     type="radio"
-                    name="patient"
+                    name={group}
                     checked={selected?.id === x.id}
                     onChange={() => onSelect(x)}
                   />

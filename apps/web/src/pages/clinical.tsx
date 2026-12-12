@@ -144,7 +144,7 @@ export function VisitClinical({ visit: v }: { visit: Visit }) {
     visit: v,
     open,
     settings: settings.data,
-    isVisitDoctor: v.doctor.id === me?.workplace?.membershipId,
+    isVisitDoctor: !!v.doctor && v.doctor.id === me?.workplace?.membershipId,
   };
   const all = docs.data.data;
   return (

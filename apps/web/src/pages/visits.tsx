@@ -1,4 +1,4 @@
-import type { BillingStatus, ClinicalSummary, Visit, VisitType } from '@hms/contracts';
+import type { BillingStatus, ClinicalSummary, PatientSummary, Visit, VisitType } from '@hms/contracts';
 import {
   Alert,
   ApiError,
@@ -18,12 +18,13 @@ import {
   useApi,
 } from '@hms/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Page } from '../lib/data';
 import { addDays, browserToday, longDate, timeIn } from '../lib/time';
 import { BranchPicker, useBranchChoice, useScheduleDay } from './appointments';
 import { VisitBillingCard } from './billing';
+import { PatientPicker } from './patient-picker';
 import { VisitClinical } from './clinical';
 import { CriticalResults } from './diagnostics';
 
@@ -51,14 +52,21 @@ export const BILLING_STATUS: Record<BillingStatus, [string, Tone]> = {
   paid: ['Paid', 'success'],
 };
 
+/** The visit doctor's name, or the referring doctor for a direct (tests-only) visit. */
+export const doctorName = (v: { doctor: { name: string } | null; referringDoctor?: string | null }) =>
+  v.doctor?.name ?? (v.referringDoctor ? `Referred by ${v.referringDoctor}` : 'Direct visit');
+
 const SOURCE: Record<Visit['source'], string> = {
   appointment: 'Appointment',
   walk_in: 'Walk-in',
   referral: 'Referral',
+  direct: 'Direct (tests)',
 };
 
-export function VisitStatus({ status }: { status: Visit['status'] }) {
-  return <Badge tone={VISIT_STATUS[status][1]}>{VISIT_STATUS[status][0]}</Badge>;
+export function VisitStatus({ status, direct }: { status: Visit['status']; direct?: boolean }) {
+  // A direct visit has no doctor to wait for (R13-8).
+  const label = direct && status === 'arrived' ? 'Open' : VISIT_STATUS[status][0];
+  return <Badge tone={VISIT_STATUS[status][1]}>{label}</Badge>;
 }
 
 export function BillingBadge({ status }: { status: BillingStatus }) {
@@ -101,12 +109,57 @@ function VisitLink({ v, label }: { v: { id: string; number: string }; label?: st
 
 // ------------------------------------------------------------------------------------------------ desk list
 /** Front-desk list of a branch's visits for a day, with billing status (R9-1). */
+/** Opens a direct visit: tests or procedures without a staff doctor or token (R13-8). */
+function DirectVisitForm({ branchId, onClose }: { branchId: string; onClose: () => void }) {
+  const api = useApi();
+  const navigate = useNavigate();
+  const [patient, setPatient] = useState<PatientSummary | null>(null);
+  const [referringDoctor, setReferringDoctor] = useState('');
+  const [reason, setReason] = useState('');
+  const m = useMutation({
+    mutationFn: () =>
+      api.post<Visit>('/api/v1/visits/direct', {
+        branchId,
+        patientId: patient!.id,
+        referringDoctor: referringDoctor.trim() || undefined,
+        reason: reason.trim() || undefined,
+      }),
+    onSuccess: (v) => {
+      onClose();
+      void navigate({ to: '/visits/$id', params: { id: v.id } });
+    },
+  });
+  return (
+    <div className="grid gap-4">
+      <Alert tone="info">
+        For a patient who comes only for tests or a procedure. No doctor or token is assigned; orders are
+        placed by you and the referring doctor is printed on reports.
+      </Alert>
+      <PatientPicker selected={patient} onSelect={setPatient} />
+      <Field label="Referring doctor (optional)">
+        {(f) => <Input {...f} value={referringDoctor} onChange={(e) => setReferringDoctor(e.target.value)} />}
+      </Field>
+      <Field label="Reason (optional)">
+        {(f) => <Input {...f} value={reason} onChange={(e) => setReason(e.target.value)} />}
+      </Field>
+      {m.isError && <Alert>{errorMessage(m.error)}</Alert>}
+      <div>
+        <Button busy={m.isPending} disabled={!patient} onClick={() => m.mutate()}>
+          Open visit
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function VisitsPage() {
   const api = useApi();
   const { branches, branchId, setBranchId, loading, error } = useBranchChoice();
   const [date, setDate] = useState('');
   const [status, setStatus] = useState('');
   const [earlier, setEarlier] = useState(false);
+  const [direct, setDirect] = useState(false);
+  const access = useAccess();
   const visits = useQuery({
     queryKey: ['visits', branchId, date, status],
     queryFn: () =>
@@ -134,7 +187,14 @@ export function VisitsPage() {
       <PageHeader
         title="Visits"
         description="Out-patient visits. A visit opens when a patient checks in or joins the queue as a walk-in."
+        actions={
+          access.has('encounter:manage') &&
+          branchId && <Button onClick={() => setDirect(true)}>Direct visit (tests)</Button>
+        }
       />
+      <Dialog open={direct} title="Direct visit for tests or procedures" onClose={() => setDirect(false)}>
+        {direct && <DirectVisitForm branchId={branchId} onClose={() => setDirect(false)} />}
+      </Dialog>
       <Card>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-56">
@@ -212,7 +272,7 @@ export function VisitsPage() {
                     </Link>
                   ),
                 },
-                { header: 'Doctor', cell: (v) => v.doctor.name },
+                { header: 'Doctor', cell: (v) => doctorName(v) },
                 {
                   header: 'Type',
                   cell: (v) => (
@@ -222,7 +282,10 @@ export function VisitsPage() {
                     </span>
                   ),
                 },
-                { header: 'Status', cell: (v) => <VisitStatus status={v.status} /> },
+                {
+                  header: 'Status',
+                  cell: (v) => <VisitStatus status={v.status} direct={v.type === 'direct'} />,
+                },
                 { header: 'Billing', cell: (v) => <BillingBadge status={v.billingStatus} /> },
               ]}
             />
@@ -324,7 +387,10 @@ export function WorklistPage() {
                   ),
                 },
                 { header: 'Reason', cell: (v) => v.reason ?? '—' },
-                { header: 'Status', cell: (v) => <VisitStatus status={v.status} /> },
+                {
+                  header: 'Status',
+                  cell: (v) => <VisitStatus status={v.status} direct={v.type === 'direct'} />,
+                },
                 {
                   header: 'Actions',
                   cell: (v) => (
@@ -396,7 +462,7 @@ export function VisitPage({ id }: { id: string }) {
     ]);
   };
   const simple = useMutation({
-    mutationFn: (action: 'start' | 'resume') =>
+    mutationFn: (action: 'start' | 'resume' | 'close-direct') =>
       api.post<Visit>(`/api/v1/visits/${id}/${action}`, undefined, { version: v!.version }),
     onSuccess: refresh,
     onError: (err) => setActionError(errorMessage(err)),
@@ -431,7 +497,12 @@ export function VisitPage({ id }: { id: string }) {
           Refer
         </Button>
       )}
-      {manage && v.status === 'arrived' && (
+      {manage && v.type === 'direct' && v.status === 'arrived' && (
+        <Button busy={simple.isPending} onClick={() => simple.mutate('close-direct')}>
+          Close visit
+        </Button>
+      )}
+      {manage && v.type === 'opd' && v.status === 'arrived' && (
         <Button variant="secondary" onClick={() => setDialog('reassign')}>
           Move to another doctor
         </Button>
@@ -477,7 +548,7 @@ export function VisitPage({ id }: { id: string }) {
               .join(' · ')}
           </span>
           {v.token !== null && <Badge tone="info">Token {v.token}</Badge>}
-          <VisitStatus status={v.status} />
+          <VisitStatus status={v.status} direct={v.type === 'direct'} />
         </div>
         <div className="mt-2 text-sm">
           {summary.data?.allergyStatus === 'has_allergies' && allergies.length > 0 ? (
@@ -506,7 +577,7 @@ export function VisitPage({ id }: { id: string }) {
           >
             <DescriptionList
               items={[
-                ['Doctor', v.doctor.name],
+                ['Doctor', doctorName(v)],
                 ['Department', v.department?.name ?? '—'],
                 ['Visit type', v.visitType?.name ?? '—'],
                 [
@@ -584,7 +655,7 @@ export function VisitPage({ id }: { id: string }) {
                   <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span>
                       <VisitLink v={h} /> · {h.serviceDate}
-                      <span className="block text-xs text-slate-500">{h.doctor.name}</span>
+                      <span className="block text-xs text-slate-500">{doctorName(h)}</span>
                     </span>
                     <VisitStatus status={h.status} />
                   </li>
@@ -804,7 +875,7 @@ function ReferForm({ visit, onDone }: { visit: Visit; onDone: () => void }) {
   const api = useApi();
   const doctors = useScheduleDay(visit.branchId, visit.serviceDate);
   const visitTypes = useVisitTypes();
-  const others = (doctors.data?.doctors ?? []).filter((d) => d.doctorId !== visit.doctor.id);
+  const others = (doctors.data?.doctors ?? []).filter((d) => d.doctorId !== visit.doctor?.id);
   const [doctorId, setDoctorId] = useState('');
   const [visitTypeId, setVisitTypeId] = useState('');
   const [note, setNote] = useState('');
@@ -867,7 +938,7 @@ function ReferForm({ visit, onDone }: { visit: Visit; onDone: () => void }) {
 function ReassignForm({ visit, onDone }: { visit: Visit; onDone: () => void }) {
   const api = useApi();
   const doctors = useScheduleDay(visit.branchId, visit.serviceDate);
-  const others = (doctors.data?.doctors ?? []).filter((d) => d.doctorId !== visit.doctor.id);
+  const others = (doctors.data?.doctors ?? []).filter((d) => d.doctorId !== visit.doctor?.id);
   const [doctorId, setDoctorId] = useState('');
   const m = useMutation({
     mutationFn: () =>
@@ -928,9 +999,9 @@ export function PatientVisits({ patientId }: { patientId: string }) {
           { header: 'Visit', cell: (v) => <VisitLink v={v} /> },
           { header: 'Date', cell: (v) => v.serviceDate },
           { header: 'Branch', cell: (v) => v.branchName },
-          { header: 'Doctor', cell: (v) => v.doctor.name },
+          { header: 'Doctor', cell: (v) => doctorName(v) },
           { header: 'Reason', cell: (v) => v.reason ?? '—' },
-          { header: 'Status', cell: (v) => <VisitStatus status={v.status} /> },
+          { header: 'Status', cell: (v) => <VisitStatus status={v.status} direct={v.type === 'direct'} /> },
           { header: 'Billing', cell: (v) => <BillingBadge status={v.billingStatus} /> },
         ]}
       />

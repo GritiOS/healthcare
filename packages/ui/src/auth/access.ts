@@ -3,9 +3,17 @@ import { covers, type ScopeChain } from '@hms/permissions';
 
 /** Mirrors the API's RealmGuard: in these states only reads and the subscription screens accept changes. */
 const READ_ONLY_STATES = ['expired', 'restricted', 'suspended', 'cancelled', 'archived'];
-/** Finishing tests already in the laboratory or radiology stays possible (Phase 12); the API checks each action. */
+/**
+ * Finishing tests already in the laboratory or radiology (Phase 12) and settling money already owed (Phase 13A:
+ * payments, credit notes, refunds, day-end closing) stay possible; the API checks each action.
+ */
 const ALLOWED_WHEN_READ_ONLY = [
   'subscription:manage',
+  'payment:collect',
+  'bill:cancel',
+  'credit_note:issue',
+  'refund:pay',
+  'billing:close_day',
   'lab:process',
   'lab_result:verify',
   'radiology:perform',

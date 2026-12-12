@@ -44,6 +44,7 @@ import { PatientRecordPage } from './pages/patient-record';
 import { PatientsPage, RegisterPatientPage } from './pages/patients';
 import { PrivacyNoticePage } from './pages/privacy-notice';
 import { BillPrintPage, BillsPage } from './pages/billing';
+import { CashDeskPage, FinanceReportsPage, MySharePage, RevenueSharePage } from './pages/finance';
 import { QueuePage } from './pages/queue';
 import { QueueDisplayPage } from './pages/queue-display';
 import { DoctorLeavePage, NotificationsPage, WaitlistPage } from './pages/schedule-pages';
@@ -108,6 +109,16 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       ),
     },
     { label: 'Bills', to: '/bills', visible: access.has('bill:view') },
+    {
+      label: 'Cash & deposits',
+      to: '/cash-desk',
+      visible: ['billing:close_day', 'deposit:receive', 'bill:discount', 'discount:approve'].some((p) =>
+        access.has(p),
+      ),
+    },
+    { label: 'Finance reports', to: '/finance-reports', visible: access.has('finance_report:view') },
+    { label: 'Revenue share', to: '/revenue-share', visible: access.has('revenue_share:manage') },
+    { label: 'My revenue share', to: '/my-share', visible: access.has('revenue_share:view_own') },
     { label: 'Waitlist', to: '/waitlist', visible: access.has('appointment:view') },
     { label: 'Doctor leave', to: '/doctor-leave', visible: access.has('appointment:view') },
     { label: 'Patient messages', to: '/notifications', visible: access.has('notification:view') },
@@ -286,6 +297,10 @@ const routes = [
     component: InvestigationsSetupPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/bills', component: BillsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/cash-desk', component: CashDeskPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/finance-reports', component: FinanceReportsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/revenue-share', component: RevenueSharePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/my-share', component: MySharePage }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/bills/$id/print',
