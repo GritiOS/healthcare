@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { reasonSchema } from './common';
+import { billSchema } from './opd';
 
 /** Phase 13B: dispensing, counter sales and customer returns (R13-23 to R13-27). */
 
@@ -113,3 +114,5 @@ export const pharmacySalesQuerySchema = z.object({
   storeId: z.uuid(),
   date: z.iso.date().optional(),
 });
+/** Pharmacy bills of a store on a day, with their lines (for returns). */
+export const pharmacySalesSchema = z.object({ date: z.string(), data: z.array(billSchema) });

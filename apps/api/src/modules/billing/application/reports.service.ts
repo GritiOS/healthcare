@@ -204,9 +204,9 @@ const REPORTS: Record<FinanceReportKind, (c: Ctx) => Built> = {
     totals: ['amount'],
     query: sql`
       SELECT r.number, ${day(sql`r.paid_at`)} AS date, coalesce(bl.number, d.receipt_number) AS against,
-             p.uhid, p.name AS patient, r.mode, r.reason,
+             p.uhid, coalesce(p.name, bl.patient_name) AS patient, r.mode, r.reason,
              CASE WHEN r.status = 'paid' THEN r.amount_minor ELSE 0 END AS amount, r.status
-        FROM app.refunds r JOIN app.patients p ON p.id = r.patient_id
+        FROM app.refunds r LEFT JOIN app.patients p ON p.id = r.patient_id
         LEFT JOIN app.bills bl ON bl.id = r.bill_id LEFT JOIN app.deposits d ON d.id = r.deposit_id
        WHERE r.branch_id = ${b} AND ${inRange(sql`r.paid_at`)} ORDER BY r.paid_at, r.number`,
   }),

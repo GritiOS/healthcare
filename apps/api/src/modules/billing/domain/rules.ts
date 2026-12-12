@@ -4,6 +4,15 @@ import type { BillingStatus } from '@hms/contracts';
 export const lineTax = (amountMinor: number, rateBp: number): number =>
   Math.floor((amountMinor * rateBp + 5000) / 10000);
 
+/**
+ * Taxable value and tax worked back from a tax-inclusive amount such as an MRP (R13-25):
+ * taxable = gross × 10000 / (10000 + rate), rounded half up; tax = gross − taxable.
+ */
+export const inclusiveSplit = (grossMinor: number, rateBp: number): { taxable: number; tax: number } => {
+  const taxable = Math.floor((grossMinor * 10000 * 2 + (10000 + rateBp)) / ((10000 + rateBp) * 2));
+  return { taxable, tax: grossMinor - taxable };
+};
+
 /** a × num / den rounded half up, for non-negative values. */
 export const proportion = (a: number, num: number, den: number): number =>
   den <= 0 ? 0 : Math.floor((a * num * 2 + den) / (den * 2));

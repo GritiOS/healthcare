@@ -57,7 +57,7 @@ import { RevenueShareService } from './application/revenue-share.service';
     ReportsService,
     BillPrintService,
   ],
-  exports: [ChargesService, BillsService],
+  exports: [ChargesService, BillsService, CreditNotesService, CashDay],
 })
 export class BillingModule implements OnModuleInit {
   constructor(private readonly links: PatientLinkRegistry) {}

@@ -5,7 +5,7 @@ import { AuditService } from '../../../platform/audit';
 import { Db, newId } from '../../../platform/database';
 import { Errors } from '../../../platform/http';
 import { DocumentNumberService } from '../../../platform/numbering';
-import { creditPayerPart, creditTax } from '../domain/rules';
+import { creditPayerPart, creditTax, proportion } from '../domain/rules';
 import {
   billLines,
   bills,
@@ -134,6 +134,10 @@ export class CreditNotesService {
   async issue(db: Db, tenantId: string, billId: string, input: IssueCreditNoteInput): Promise<CreditNote> {
     const bill = await this.bills.load(db, billId, 'credit_note:issue', true);
     if (bill.status === 'cancelled') throw Errors.invalidTransition('This bill is cancelled.');
+    if (bill.kind === 'pharmacy')
+      throw Errors.invalidTransition(
+        'Pharmacy bills are credited with a customer return, which also returns the stock.',
+      );
     const lines = await db
       .select()
       .from(billLines)
@@ -228,6 +232,135 @@ export class CreditNotesService {
     return (await this.describe(db, [note!]))[0]!;
   }
 
+  /**
+   * A customer return on a pharmacy bill (R13-26): a credit note with quantities. Each line's value and tax are
+   * taken in proportion to the units returned; the return that brings a line back to zero takes what is left.
+   * The caller checks `pharmacy:dispense` and the return window, and posts the stock movements.
+   */
+  async issueReturn(
+    db: Db,
+    tenantId: string,
+    billId: string,
+    input: { reason: string; lines: { lineNo: number; quantity: number; damaged: boolean }[] },
+  ): Promise<{
+    note: CreditNote;
+    lines: { billLineId: string; batchId: string; medicineId: string; quantity: number; damaged: boolean }[];
+  }> {
+    const bill = await this.bills.load(db, billId, 'pharmacy:dispense', true);
+    if (bill.kind !== 'pharmacy') throw Errors.invalidTransition('This is not a pharmacy bill.');
+    if (bill.status === 'cancelled') throw Errors.invalidTransition('This bill is cancelled.');
+    const lines = await db.select().from(billLines).where(eq(billLines.billId, billId));
+    const done = await this.done(db, billId);
+    const returned = await db
+      .select({
+        billLineId: creditNoteLines.billLineId,
+        qty: sql<string>`coalesce(sum(${creditNoteLines.quantity}), 0)`,
+      })
+      .from(creditNoteLines)
+      .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
+      .where(and(eq(creditNotes.billId, billId), eq(creditNotes.status, 'issued')))
+      .groupBy(creditNoteLines.billLineId);
+    const back = new Map(returned.map((r) => [r.billLineId, Number(r.qty)]));
+    const zero = { amountMinor: 0, taxMinor: 0 };
+    const parts = input.lines.map((w, i) => {
+      const line = lines.find((l) => l.lineNo === w.lineNo);
+      if (!line)
+        throw Errors.validation([
+          { field: `lines.${i}.lineNo`, code: 'not_found', message: 'No such line on the bill.' },
+        ]);
+      const left = line.quantity - (back.get(line.id) ?? 0);
+      if (w.quantity > left)
+        throw Errors.validation([
+          {
+            field: `lines.${i}.quantity`,
+            code: 'over_line',
+            message: left
+              ? `Line ${line.lineNo} has ${left} units left to return.`
+              : `Line ${line.lineNo} is fully returned.`,
+          },
+        ]);
+      const before = done.get(line.id) ?? zero;
+      const full = w.quantity === left;
+      const amount = full
+        ? line.amountMinor - before.amountMinor
+        : Math.min(
+            line.amountMinor - before.amountMinor,
+            proportion(line.amountMinor, w.quantity, line.quantity),
+          );
+      const tax = full ? line.taxMinor - before.taxMinor : creditTax(line, before, amount);
+      return { line, quantity: w.quantity, damaged: w.damaged, amount, tax };
+    });
+    if (new Set(parts.map((p) => p.line.id)).size !== parts.length)
+      throw Errors.validation([{ field: 'lines', code: 'duplicate', message: 'A line is listed twice.' }]);
+    const subtotal = parts.reduce((s, p) => s + p.amount, 0);
+    const tax = parts.reduce((s, p) => s + p.tax, 0);
+    const total = subtotal + tax;
+    const payerPart = creditPayerPart(bill, total);
+    const { number } = await this.numbers.issue(db, tenantId, 'credit_note', bill.branchId);
+    const actor = actorId();
+    const [note] = await db
+      .insert(creditNotes)
+      .values({
+        id: newId(),
+        tenantId,
+        number,
+        hospitalId: bill.hospitalId,
+        branchId: bill.branchId,
+        patientId: bill.patientId,
+        billId,
+        reason: input.reason,
+        subtotalMinor: subtotal,
+        taxMinor: tax,
+        totalMinor: total,
+        payerMinor: payerPart,
+        issuedBy: actor,
+        createdBy: actor,
+        updatedBy: actor,
+      })
+      .returning();
+    await db.insert(creditNoteLines).values(
+      parts.map((p) => ({
+        id: newId(),
+        tenantId,
+        creditNoteId: note!.id,
+        billLineId: p.line.id,
+        quantity: p.quantity,
+        damaged: p.damaged,
+        amountMinor: p.amount,
+        taxMinor: p.tax,
+      })),
+    );
+    await this.bills.saveMoney(db, bill, {
+      creditedMinor: bill.creditedMinor + total,
+      creditedPayerMinor: bill.creditedPayerMinor + payerPart,
+    });
+    await this.audit.record(db, {
+      tenantId,
+      action: 'credit_note.issued',
+      resourceType: 'credit_note',
+      resourceId: note!.id,
+      branchId: bill.branchId,
+      reason: input.reason,
+      changes: {
+        number,
+        bill: bill.number,
+        totalMinor: total,
+        returnedUnits: parts.reduce((s, p) => s + p.quantity, 0),
+        damagedUnits: parts.filter((p) => p.damaged).reduce((s, p) => s + p.quantity, 0),
+      },
+    });
+    return {
+      note: (await this.describe(db, [note!]))[0]!,
+      lines: parts.map((p) => ({
+        billLineId: p.line.id,
+        batchId: p.line.batchId!,
+        medicineId: p.line.medicineId!,
+        quantity: p.quantity,
+        damaged: p.damaged,
+      })),
+    };
+  }
+
   /** Same-day cancel with a reason, if nothing was refunded on the bill since the note (R13-2). */
   async cancel(db: Db, tenantId: string, id: string, version: number, reason: string): Promise<CreditNote> {
     const [note] = await db.select().from(creditNotes).where(eq(creditNotes.id, id));
@@ -235,6 +368,8 @@ export class CreditNotesService {
     const bill = await this.bills.load(db, note.billId, 'credit_note:issue', true);
     if (note.version !== version) throw Errors.versionMismatch();
     if (note.status !== 'issued') throw Errors.invalidTransition('This credit note is already cancelled.');
+    if (bill.kind === 'pharmacy')
+      throw Errors.invalidTransition('A customer return moved stock and cannot be cancelled.');
     if (!(await this.cashDay.isToday(db, tenantId, note.branchId, note.issuedAt)))
       throw Errors.invalidTransition('Credit notes can be cancelled only on the day they were issued.');
     const later = await db

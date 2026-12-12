@@ -375,6 +375,8 @@ export const ROLE_TEMPLATES = {
       'prescription:view',
       'bill:view',
       'payment:collect',
+      'bill:discount',
+      'refund:pay',
       'billing:close_day',
       'stock:view',
       'pharmacy:dispense',

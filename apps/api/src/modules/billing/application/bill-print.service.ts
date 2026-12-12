@@ -34,7 +34,6 @@ const MODES: Record<string, string> = {
 };
 const safeName = (n: string) => n.replace(/[^A-Za-z0-9-]+/g, '-');
 
-/** Bill and receipt PDFs (R11-13, R9-11): rendered from the stored bill and its issuer snapshot, never stored. */
 /** Patient name and UHID, or the walk-in customer of a pharmacy sale. */
 const party = (
   patient: { name: string; uhid: string } | null,
@@ -47,6 +46,7 @@ const party = (
       ]
     : [['Customer', customer ?? '']];
 
+/** Bill and receipt PDFs (R11-13, R9-11): rendered from the stored bill and its issuer snapshot, never stored. */
 @Injectable()
 export class BillPrintService {
   constructor(
@@ -138,7 +138,7 @@ export class BillPrintService {
         ],
         bill.lines.map((l) => [
           String(l.lineNo),
-          l.description,
+          l.batch ? `${l.description} · Batch ${l.batch.batchNo}, exp. ${l.batch.expiryDate}` : l.description,
           l.sacHsn ?? '',
           String(l.quantity),
           money(l.unitPriceMinor),

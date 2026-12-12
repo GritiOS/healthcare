@@ -19,6 +19,7 @@ import {
   billBalances,
   billStatusFor,
   discountAmount,
+  inclusiveSplit,
   lineTax,
   spreadDiscount,
   visitBillingStatus,
@@ -42,6 +43,42 @@ import { ChargeContext, ChargesService } from './charges.service';
 import { RevenueShareService } from './revenue-share.service';
 
 const rupees = (minor: number) => (minor / 100).toFixed(2);
+
+/** Who a discount is checked for: a visit, a patient without a visit, or a walk-in customer. */
+interface DiscountContext {
+  branchId: string;
+  patientId: string | null;
+  encounterId: string | null;
+}
+
+/** One sold batch of a medicine, priced at its MRP per unit, tax included (R13-25). */
+export interface PharmacyBillLine {
+  medicineId: string;
+  batchId: string;
+  schedule: 'none' | 'G' | 'H' | 'H1';
+  description: string;
+  sacHsn: string | null;
+  quantity: number;
+  mrpMinor: number;
+  taxRateBp: number;
+  prescriptionItem: number | null;
+  substituteReason: string | null;
+  excessReason: string | null;
+}
+
+/** A pharmacy sale (R13-23, R13-24), checked and allocated to batches by the pharmacy module. */
+export interface PharmacyBillInput {
+  hospitalId: string;
+  branchId: string;
+  storeId: string;
+  prescriptionId: string | null;
+  patientId: string | null;
+  encounterId: string | null;
+  customer: { name: string; phone: string | null } | null;
+  prescriber: { name: string; registrationNumber: string } | null;
+  lines: PharmacyBillLine[];
+  discount?: { kind: 'percent' | 'amount'; value: number; reason: string; approvalId?: string };
+}
 
 /** OPD bills, payments and receipts (ADJ-05, R9-6, R9-7, OP-08, OP-09) with discounts and payer share (R13-1, R13-7). */
 @Injectable()
@@ -221,6 +258,62 @@ export class BillsService {
     return { date, data };
   }
 
+  /** Pharmacy bills of a store on a day (default today), newest first. The caller checks access to the store. */
+  async listForStore(db: Db, tenantId: string, q: { storeId: string; branchId: string; date?: string }) {
+    const tz = await this.cashDay.timeZone(db, tenantId, q.branchId);
+    const date = q.date ?? (await this.cashDay.dateOf(db, tenantId, q.branchId));
+    const rows = await db
+      .select()
+      .from(bills)
+      .where(
+        and(eq(bills.storeId, q.storeId), sql`(${bills.issuedAt} AT TIME ZONE ${tz})::date = ${date}::date`),
+      )
+      .orderBy(desc(bills.issuedAt))
+      .limit(500);
+    return { date, data: await this.describe(db, rows) };
+  }
+
+  /**
+   * Units dispensed against prescriptions (any version ids given), net of customer returns, per bill line; with
+   * the bills. Cancelled bills do not count.
+   */
+  async dispensed(db: Db, prescriptionIds: string[]) {
+    if (!prescriptionIds.length) return { lines: [], bills: [] };
+    const billRows = await db
+      .select()
+      .from(bills)
+      .where(and(inArray(bills.prescriptionId, prescriptionIds), sql`${bills.status} <> 'cancelled'`))
+      .orderBy(asc(bills.issuedAt));
+    if (!billRows.length) return { lines: [], bills: [] };
+    const lineRows = await db
+      .select({
+        billId: billLines.billId,
+        medicineId: billLines.medicineId,
+        prescriptionItem: billLines.prescriptionItem,
+        quantity: billLines.quantity,
+        returned: sql<string>`coalesce((SELECT sum(cl.quantity) FROM app.credit_note_lines cl
+                    JOIN app.credit_notes cn ON cn.id = cl.credit_note_id
+                   WHERE cl.bill_line_id = ${billLines.id} AND cn.status = 'issued'), 0)`,
+      })
+      .from(billLines)
+      .where(
+        inArray(
+          billLines.billId,
+          billRows.map((b) => b.id),
+        ),
+      );
+    return {
+      lines: lineRows.map((l) => ({
+        billId: l.billId,
+        prescriptionId: billRows.find((b) => b.id === l.billId)!.prescriptionId!,
+        medicineId: l.medicineId,
+        prescriptionItem: l.prescriptionItem,
+        units: l.quantity - Number(l.returned),
+      })),
+      bills: billRows.map((b) => ({ id: b.id, number: b.number, totalMinor: b.totalMinor })),
+    };
+  }
+
   /** Billing of one visit: charges, bills and the derived status (R9-1). */
   async forEncounter(db: Db, encounterId: string): Promise<VisitBilling> {
     const chargeRows = await this.charges.forEncounters(db, [encounterId]);
@@ -285,7 +378,7 @@ export class BillsService {
   private async checkDiscount(
     db: Db,
     tenantId: string,
-    ctx: ChargeContext,
+    ctx: DiscountContext,
     subtotal: number,
     discount: number,
     approvalId: string | undefined,
@@ -304,15 +397,17 @@ export class BillsService {
         .for('update');
       const problem = !a
         ? 'Discount approval not found.'
-        : a.patientId !== ctx.patientId || (a.encounterId && a.encounterId !== ctx.encounterId)
-          ? 'This approval is for another patient or visit.'
-          : a.status !== 'approved'
-            ? `This approval is ${a.status === 'used' ? 'already used' : a.status}.`
-            : a.validUntil <= new Date()
-              ? 'This approval has expired.'
-              : a.maxAmountMinor < discount
-                ? `This approval covers up to ${rupees(a.maxAmountMinor)}.`
-                : null;
+        : !ctx.patientId
+          ? 'Discount approvals are for registered patients.'
+          : a.patientId !== ctx.patientId || (a.encounterId && a.encounterId !== ctx.encounterId)
+            ? 'This approval is for another patient or visit.'
+            : a.status !== 'approved'
+              ? `This approval is ${a.status === 'used' ? 'already used' : a.status}.`
+              : a.validUntil <= new Date()
+                ? 'This approval has expired.'
+                : a.maxAmountMinor < discount
+                  ? `This approval covers up to ${rupees(a.maxAmountMinor)}.`
+                  : null;
       if (problem)
         throw Errors.validation([{ field: 'discount.approvalId', code: 'approval', message: problem }]);
       return a!.id;
@@ -476,6 +571,126 @@ export class BillsService {
   }
 
   /**
+   * Issues a pharmacy bill (R13-23, R13-24): one line per batch at MRP, tax included (R13-25), with an optional
+   * discount taken off the gross before tax is worked back (R13-1). The caller checks `pharmacy:dispense`, stock
+   * and the sale rules, and posts the stock movements. No revenue share accrues on pharmacy lines.
+   */
+  async issuePharmacy(db: Db, tenantId: string, input: PharmacyBillInput): Promise<Bill> {
+    const patient = input.patientId ? await this.source.patient(db, input.patientId) : null;
+    if (input.patientId && !patient) throw Errors.notFound('Patient');
+    const grosses = input.lines.map((l) => l.mrpMinor * l.quantity);
+    const gross = grosses.reduce((s, g) => s + g, 0);
+    const discount = input.discount ? discountAmount(gross, input.discount.kind, input.discount.value) : 0;
+    let approvalId: string | null = null;
+    if (input.discount) {
+      if (discount <= 0)
+        throw Errors.validation([
+          { field: 'discount.value', code: 'zero', message: 'The discount is zero.' },
+        ]);
+      approvalId = await this.checkDiscount(
+        db,
+        tenantId,
+        { branchId: input.branchId, patientId: input.patientId, encounterId: input.encounterId },
+        gross,
+        discount,
+        input.discount.approvalId,
+      );
+    }
+    const parts = spreadDiscount(grosses, discount);
+    const priced = input.lines.map((l, i) => {
+      const { taxable, tax } = inclusiveSplit(grosses[i]! - parts[i]!, l.taxRateBp);
+      return { l, discount: parts[i]!, amount: taxable, tax };
+    });
+    const subtotal = priced.reduce((s, p) => s + p.amount, 0);
+    const tax = priced.reduce((s, p) => s + p.tax, 0);
+    const total = subtotal + tax;
+    const { number } = await this.numbers.issue(db, tenantId, 'pharmacy_bill', input.branchId);
+    const actor = actorId();
+    const [bill] = await db
+      .insert(bills)
+      .values({
+        id: newId(),
+        tenantId,
+        number,
+        kind: 'pharmacy',
+        hospitalId: input.hospitalId,
+        branchId: input.branchId,
+        storeId: input.storeId,
+        prescriptionId: input.prescriptionId,
+        patientId: input.patientId,
+        encounterId: input.encounterId,
+        patientName: patient?.name ?? input.customer?.name ?? '',
+        patientUhid: patient?.uhid ?? null,
+        customerPhone: patient ? null : (input.customer?.phone ?? null),
+        prescriberName: input.prescriber?.name ?? null,
+        prescriberRegNo: input.prescriber?.registrationNumber ?? null,
+        issuer: await this.source.issuer(db, input.branchId),
+        subtotalMinor: subtotal,
+        taxMinor: tax,
+        totalMinor: total,
+        discountMinor: discount,
+        discountReason: input.discount?.reason ?? null,
+        discountApprovalId: approvalId,
+        status: billStatusFor({ totalMinor: total, paidMinor: 0 }),
+        issuedBy: actor,
+        createdBy: actor,
+        updatedBy: actor,
+      })
+      .returning();
+    await db.insert(billLines).values(
+      priced.map((p, i) => ({
+        id: newId(),
+        tenantId,
+        billId: bill!.id,
+        chargeId: null,
+        medicineId: p.l.medicineId,
+        batchId: p.l.batchId,
+        schedule: p.l.schedule,
+        prescriptionItem: p.l.prescriptionItem,
+        substituteReason: p.l.substituteReason,
+        excessReason: p.l.excessReason,
+        lineNo: i + 1,
+        description: p.l.description,
+        sacHsn: p.l.sacHsn,
+        quantity: p.l.quantity,
+        unitPriceMinor: p.l.mrpMinor,
+        amountMinor: p.amount,
+        taxRateBp: p.l.taxRateBp,
+        taxMinor: p.tax,
+        discountMinor: p.discount,
+      })),
+    );
+    if (approvalId)
+      await db
+        .update(discountApprovals)
+        .set({
+          status: 'used',
+          usedBillId: bill!.id,
+          version: sql`${discountApprovals.version} + 1`,
+          updatedAt: new Date(),
+          updatedBy: actor,
+        })
+        .where(eq(discountApprovals.id, approvalId));
+    await this.audit.record(db, {
+      tenantId,
+      action: 'bill.issued',
+      resourceType: 'bill',
+      resourceId: bill!.id,
+      branchId: input.branchId,
+      changes: {
+        number,
+        kind: 'pharmacy',
+        prescriptionId: input.prescriptionId,
+        totalMinor: total,
+        lines: priced.length,
+        ...(discount ? { discountMinor: discount, approvalId } : {}),
+      },
+      ...(input.discount ? { reason: input.discount.reason } : {}),
+    });
+    return (await this.describe(db, [bill!]))[0]!;
+  }
+
+  /**
    * Cancels a bill without payments or credit notes; its charges become unbilled again (R9-6, OP-08). Paid bills
    * are corrected with a full credit note and a refund (R13-5).
    */
@@ -483,6 +698,8 @@ export class BillsService {
     const row = await this.load(db, id, 'bill:cancel', true);
     if (row.version !== version) throw Errors.versionMismatch();
     if (row.status === 'cancelled') throw Errors.invalidTransition('This bill is already cancelled.');
+    if (row.kind === 'pharmacy')
+      throw Errors.invalidTransition('Pharmacy bills are corrected with a customer return, not cancelled.');
     if (row.paidMinor > 0)
       throw Errors.invalidTransition(
         'This bill has payments. Issue a full credit note and refund the payments instead.',
