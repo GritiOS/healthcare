@@ -25,6 +25,16 @@ export interface OrderableService {
   name: string;
   kind: string;
   isActive: boolean;
+  turnaroundHours: number | null;
+}
+
+export interface OrderProcessing {
+  specimens: Map<string, { id: string; number: string; status: string }>;
+  modalities: Map<string, { id: string; code: string; name: string }>;
+  results: Map<
+    string,
+    { id: string; versionNumber: number; hasAbnormal: boolean; hasCritical: boolean; corrected: boolean }
+  >;
 }
 
 /** Read-only look-ups of visits, services and staff names (owned by other modules), under Row-Level Security. */
@@ -67,13 +77,27 @@ export class OrdersSource {
 
   async services(db: Db, ids: string[]): Promise<Map<string, OrderableService>> {
     if (!ids.length) return new Map();
-    const r = await db.execute<{ id: string; code: string; name: string; kind: string; is_active: boolean }>(
-      sql`SELECT id, code, name, kind, is_active FROM app.services WHERE id IN (${uuidList(ids)})`,
+    const r = await db.execute<{
+      id: string;
+      code: string;
+      name: string;
+      kind: string;
+      is_active: boolean;
+      turnaround_hours: number | null;
+    }>(
+      sql`SELECT id, code, name, kind, is_active, turnaround_hours FROM app.services WHERE id IN (${uuidList(ids)})`,
     );
     return new Map(
       r.rows.map((s) => [
         s.id,
-        { id: s.id, code: s.code, name: s.name, kind: s.kind, isActive: s.is_active },
+        {
+          id: s.id,
+          code: s.code,
+          name: s.name,
+          kind: s.kind,
+          isActive: s.is_active,
+          turnaroundHours: s.turnaround_hours,
+        },
       ]),
     );
   }
@@ -85,5 +109,63 @@ export class OrdersSource {
            WHERE m.id IN (${uuidList(membershipIds)})`,
     );
     return new Map(r.rows.map((x) => [x.id, x.name]));
+  }
+
+  /** Specimens, modalities and released results shown with orders (tables of the diagnostics module, Phase 12). */
+  async processing(
+    db: Db,
+    specimenIds: string[],
+    modalityIds: string[],
+    orderIds: string[],
+  ): Promise<OrderProcessing> {
+    const none = Promise.resolve({ rows: [] });
+    const [sp, mo, rs] = await Promise.all([
+      specimenIds.length
+        ? db.execute<{ id: string; number: string; status: string }>(
+            sql`SELECT id, number, status FROM app.lab_specimens WHERE id IN (${uuidList(specimenIds)})`,
+          )
+        : none,
+      modalityIds.length
+        ? db.execute<{ id: string; code: string; name: string }>(
+            sql`SELECT id, code, name FROM app.modalities WHERE id IN (${uuidList(modalityIds)})`,
+          )
+        : none,
+      orderIds.length
+        ? db.execute<{
+            id: string;
+            order_id: string;
+            version_number: number;
+            has_abnormal: boolean;
+            has_critical: boolean;
+          }>(
+            sql`SELECT id, order_id, version_number, has_abnormal, has_critical FROM app.investigation_results
+                 WHERE order_id IN (${uuidList(orderIds)}) AND status = 'final'`,
+          )
+        : none,
+    ]);
+    return {
+      specimens: new Map((sp.rows as { id: string; number: string; status: string }[]).map((x) => [x.id, x])),
+      modalities: new Map((mo.rows as { id: string; code: string; name: string }[]).map((x) => [x.id, x])),
+      results: new Map(
+        (
+          rs.rows as {
+            id: string;
+            order_id: string;
+            version_number: number;
+            has_abnormal: boolean;
+            has_critical: boolean;
+          }[]
+        ).map((x) => [
+          x.order_id,
+          {
+            id: x.id,
+            versionNumber: x.version_number,
+            hasAbnormal: x.has_abnormal,
+            hasCritical: x.has_critical,
+            corrected: x.version_number > 1,
+          },
+        ]),
+      ),
+    };
   }
 }

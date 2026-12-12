@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateOrdersInput, OrderKind, ServiceOrder } from '@hms/contracts';
-import { ORDER_KINDS } from '@hms/contracts';
+import type { CreateOrdersInput, OrderKind, OrderStatus, ServiceOrder } from '@hms/contracts';
+import { CANCELLABLE_ORDER_STATUSES, ORDER_KINDS } from '@hms/contracts';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
 import { AccessService } from '../../../platform/authorization';
@@ -18,9 +18,26 @@ const actorId = () => RequestContextStore.get()?.actor?.id ?? null;
 /** Orders can be placed while the visit is open and after it is completed (desk orders "as advised", R11-8). */
 const ORDERABLE_VISIT = ['arrived', 'in_progress', 'on_hold', 'completed'];
 
+/** Columns the diagnostics module moves through processing (Phase 12, R12-3). */
+export type OrderProcessingPatch = Partial<
+  Pick<
+    ServiceOrderRow,
+    | 'status'
+    | 'specimenId'
+    | 'externalLab'
+    | 'sentOutAt'
+    | 'modalityId'
+    | 'scheduledStart'
+    | 'scheduledEnd'
+    | 'startedAt'
+    | 'reportedAt'
+  >
+>;
+
 /**
  * Investigation and procedure orders (R11-6 to R11-8): numbered, charged at the tariff through the Charge service,
- * and cancelled with a reason while the charge is not billed. Processing (sample collection, results) is Phase 12.
+ * and cancelled with a reason while the charge is not billed and processing has not started (R12-14). The
+ * diagnostics module moves lab and radiology orders through their processing statuses (Phase 12).
  */
 @Injectable()
 export class OrdersService {
@@ -33,7 +50,8 @@ export class OrdersService {
     private readonly source: OrdersSource,
   ) {}
 
-  private async visit(db: Db, encounterId: string, permission: string): Promise<OrderVisit> {
+  /** The order's visit after checking the caller holds the permission there (also used by diagnostics). */
+  async visit(db: Db, encounterId: string, permission: string): Promise<OrderVisit> {
     const v = await this.source.visit(db, encounterId);
     if (!v) throw Errors.notFound('Visit');
     const chain = v.departmentId
@@ -47,10 +65,16 @@ export class OrdersService {
   async describe(db: Db, rows: ServiceOrderRow[]): Promise<ServiceOrder[]> {
     if (!rows.length) return [];
     const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
-    const [numbers, names, charges] = await Promise.all([
+    const [numbers, names, charges, p] = await Promise.all([
       this.source.encounterNumbers(db, uniq(rows.map((r) => r.encounterId))),
       this.source.names(db, uniq([...rows.map((r) => r.advisedBy), ...rows.map((r) => r.orderedBy)])),
       this.charges.states(db, uniq(rows.map((r) => r.chargeId))),
+      this.source.processing(
+        db,
+        uniq(rows.map((r) => r.specimenId)),
+        uniq(rows.map((r) => r.modalityId)),
+        rows.filter((r) => r.status === 'reported').map((r) => r.id),
+      ),
     ]);
     return rows.map((r) => {
       const c = r.chargeId ? charges.get(r.chargeId) : undefined;
@@ -71,6 +95,15 @@ export class OrdersService {
         status: r.status,
         cancelReason: r.cancelReason,
         cancelledAt: r.cancelledAt?.toISOString() ?? null,
+        dueAt: r.dueAt?.toISOString() ?? null,
+        specimen: (r.specimenId && p.specimens.get(r.specimenId)) || null,
+        externalLab: r.externalLab,
+        modality: (r.modalityId && p.modalities.get(r.modalityId)) || null,
+        scheduledStart: r.scheduledStart?.toISOString() ?? null,
+        scheduledEnd: r.scheduledEnd?.toISOString() ?? null,
+        startedAt: r.startedAt?.toISOString() ?? null,
+        reportedAt: r.reportedAt?.toISOString() ?? null,
+        result: p.results.get(r.id) ?? null,
         version: r.version,
       };
     });
@@ -176,6 +209,7 @@ export class OrdersService {
           advisedBy: v.doctorId,
           orderedBy: actor,
           chargeId: charge?.id ?? null,
+          dueAt: s.turnaroundHours === null ? null : new Date(Date.now() + s.turnaroundHours * 3_600_000),
           createdBy: actor,
           updatedBy: actor,
         })
@@ -204,7 +238,11 @@ export class OrdersService {
     const [row] = await db.select().from(serviceOrders).where(eq(serviceOrders.id, id));
     if (!row) throw Errors.notFound('Order');
     await this.visit(db, row.encounterId, 'order:create');
-    if (row.status !== 'ordered') throw Errors.invalidTransition('This order is already cancelled.');
+    if (row.status === 'cancelled') throw Errors.invalidTransition('This order is already cancelled.');
+    if (!CANCELLABLE_ORDER_STATUSES.includes(row.status))
+      throw Errors.conflict('Processing of this order has started; it can no longer be cancelled.', {
+        code: 'order_in_process',
+      });
     if (row.version !== version) throw Errors.versionMismatch();
     if (
       row.chargeId &&
@@ -242,15 +280,41 @@ export class OrdersService {
     return after;
   }
 
+  /** An order without access checks (the caller checks access to the visit). */
+  async load(db: Db, id: string): Promise<ServiceOrderRow> {
+    const [row] = await db.select().from(serviceOrders).where(eq(serviceOrders.id, id));
+    if (!row) throw Errors.notFound('Order');
+    return row;
+  }
+
   /**
-   * A cancelled visit or one entered in error cancels its orders (the visit's charges are cancelled by the visit).
-   * System action: the visit's own permission check has already run.
+   * Moves an order through processing (Phase 12). Optimistic: the row must still be at the version read. Audited
+   * by the caller, which knows the step.
+   */
+  async advance(db: Db, row: ServiceOrderRow, patch: OrderProcessingPatch): Promise<ServiceOrderRow> {
+    const [after] = await db
+      .update(serviceOrders)
+      .set({ ...patch, updatedAt: new Date(), updatedBy: actorId(), version: row.version + 1 })
+      .where(and(eq(serviceOrders.id, row.id), eq(serviceOrders.version, row.version)))
+      .returning();
+    if (!after) throw Errors.versionMismatch();
+    return after;
+  }
+
+  /**
+   * A cancelled visit or one entered in error cancels its orders that have not started (R12-14; the visit's charges
+   * are cancelled by the visit). System action: the visit's own permission check has already run.
    */
   async onVisitEnded(db: Db, tenantId: string, encounterId: string, reason: string) {
     const rows = await db
       .select()
       .from(serviceOrders)
-      .where(and(eq(serviceOrders.encounterId, encounterId), inArray(serviceOrders.status, ['ordered'])));
+      .where(
+        and(
+          eq(serviceOrders.encounterId, encounterId),
+          inArray(serviceOrders.status, ['ordered', 'scheduled'] as OrderStatus[]),
+        ),
+      );
     for (const row of rows) {
       await this.close(db, row, reason.slice(0, 500));
       await this.audit.record(db, {

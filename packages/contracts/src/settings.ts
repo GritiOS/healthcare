@@ -16,6 +16,7 @@ const NUMBERING_DEFAULTS: [
   ['prescription', 'prescriptions', '{BRANCH}/RX/{YY}/{SEQ:6}', 'yearly', 'branch'],
   ['lab_order', 'lab orders', '{BRANCH}/LAB/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
   ['service_order', 'radiology and procedure orders', '{BRANCH}/OR/{YY}{MM}/{SEQ:5}', 'monthly', 'branch'],
+  ['specimen', 'lab specimens', '{BRANCH}/SP/{YY}{MM}/{SEQ:6}', 'monthly', 'branch'],
   ['bill', 'bills', '{HOSPITAL}/BL/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['receipt', 'receipts', '{HOSPITAL}/RC/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['admission', 'admissions', '{HOSPITAL}/IP/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
@@ -255,6 +256,29 @@ export const SETTING_DEFINITIONS = [
     key: 'print.footerNote',
     description:
       'Text printed at the foot of prescriptions (for example clinic timings or an emergency number).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.string().trim().max(300),
+    defaultValue: '',
+  }),
+  define({
+    key: 'lab.allowSelfVerification',
+    description:
+      'The person who entered a lab result may also verify and release it (one-person laboratories).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.boolean(),
+    defaultValue: true,
+  }),
+  define({
+    key: 'lab.criticalNotify',
+    description:
+      'Email the advising doctor when a result with a critical value is released (the message has no patient details).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.boolean(),
+    defaultValue: true,
+  }),
+  define({
+    key: 'report.footerNote',
+    description: 'Text printed at the foot of lab and radiology reports.',
     scopes: ['organization', 'hospital', 'branch'],
     schema: z.string().trim().max(300),
     defaultValue: '',

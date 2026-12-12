@@ -1,11 +1,11 @@
 import { boolean, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { DoctorSetKind, OrderKind } from '@hms/contracts';
+import type { DoctorSetKind, OrderKind, OrderStatus } from '@hms/contracts';
 import { standardColumns } from '../../../platform/database';
 
 const app = pgSchema('app');
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
-/** Investigation and procedure orders (R11-6). Phase 12 adds processing statuses. */
+/** Investigation and procedure orders (R11-6) with the Phase 12 processing statuses (R12-3). */
 export const serviceOrders = app.table('service_orders', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),
@@ -24,10 +24,20 @@ export const serviceOrders = app.table('service_orders', {
   orderedBy: uuid('ordered_by').notNull(),
   orderedAt: ts('ordered_at').notNull().defaultNow(),
   chargeId: uuid('charge_id'),
-  status: text('status').$type<'ordered' | 'cancelled'>().notNull().default('ordered'),
+  status: text('status').$type<OrderStatus>().notNull().default('ordered'),
   cancelReason: text('cancel_reason'),
   cancelledAt: ts('cancelled_at'),
   cancelledBy: uuid('cancelled_by'),
+  // Processing (Phase 12, R12-3).
+  dueAt: ts('due_at'),
+  specimenId: uuid('specimen_id'),
+  externalLab: text('external_lab'),
+  sentOutAt: ts('sent_out_at'),
+  modalityId: uuid('modality_id'),
+  scheduledStart: ts('scheduled_start'),
+  scheduledEnd: ts('scheduled_end'),
+  startedAt: ts('started_at'),
+  reportedAt: ts('reported_at'),
   ...standardColumns(),
 });
 export type ServiceOrderRow = typeof serviceOrders.$inferSelect;

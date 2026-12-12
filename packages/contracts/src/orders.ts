@@ -11,7 +11,26 @@ const ref = z.object({ id: z.string(), name: z.string() });
 
 export const ORDER_KINDS = ['lab', 'radiology', 'procedure'] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];
-export const ORDER_STATUSES = ['ordered', 'cancelled'] as const;
+/** PATIENT_WORKFLOW §2.4 (R12-3): lab and radiology processing statuses; procedures use ordered and cancelled. */
+export const ORDER_STATUSES = [
+  'ordered',
+  'scheduled',
+  'collected',
+  'received',
+  'rejected',
+  'in_progress',
+  'resulted',
+  'reported',
+  'cancelled',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+/** Statuses from which an order can still be cancelled (R12-14). */
+export const CANCELLABLE_ORDER_STATUSES: readonly OrderStatus[] = [
+  'ordered',
+  'scheduled',
+  'collected',
+  'rejected',
+];
 export const ORDER_PRIORITIES = ['routine', 'urgent'] as const;
 
 export const orderItemInputSchema = z
@@ -43,6 +62,25 @@ export const serviceOrderSchema = z.object({
   status: z.enum(ORDER_STATUSES),
   cancelReason: z.string().nullable(),
   cancelledAt: z.string().nullable(),
+  /** Processing (Phase 12). */
+  dueAt: z.string().nullable(),
+  specimen: z.object({ id: z.string(), number: z.string(), status: z.string() }).nullable(),
+  externalLab: z.string().nullable(),
+  modality: z.object({ id: z.string(), code: z.string(), name: z.string() }).nullable(),
+  scheduledStart: z.string().nullable(),
+  scheduledEnd: z.string().nullable(),
+  startedAt: z.string().nullable(),
+  reportedAt: z.string().nullable(),
+  /** The released result, when there is one (R12-5). */
+  result: z
+    .object({
+      id: z.string(),
+      versionNumber: z.number().int(),
+      hasAbnormal: z.boolean(),
+      hasCritical: z.boolean(),
+      corrected: z.boolean(),
+    })
+    .nullable(),
   version: z.number().int(),
 });
 export type ServiceOrder = z.infer<typeof serviceOrderSchema>;

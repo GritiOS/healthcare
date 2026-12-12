@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import { code128Bars } from './code128';
 
 /**
  * PDF rendering (Phase 11, ADJ-08). Documents are drawn on the server from signed records and never stored, so a
@@ -13,7 +14,9 @@ const fontDir = (() => {
 })();
 const FONTS = { regular: `${fontDir}DejaVuSans.ttf`, bold: `${fontDir}DejaVuSans-Bold.ttf` };
 
-export type PaperSize = 'A4' | 'A5';
+/** LABEL: a 50 × 25 mm sample label (Phase 12). */
+export type PaperSize = 'A4' | 'A5' | 'LABEL';
+const LABEL_SIZE: [number, number] = [142, 71];
 
 export interface PdfColumn {
   header: string;
@@ -31,7 +34,26 @@ export class PdfWriter {
   constructor(readonly doc: PDFKit.PDFDocument) {
     this.left = doc.page.margins.left;
     this.width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-    this.base = doc.page.width < 500 ? 8 : 9.5;
+    this.base = doc.page.width < 200 ? 6.5 : doc.page.width < 500 ? 8 : 9.5;
+  }
+
+  /** A Code 128 barcode across the given width, at the current position. */
+  barcode(value: string, opts: { height: number; width?: number }): this {
+    const { bars, modules } = code128Bars(value);
+    const width = opts.width ?? this.width;
+    const unit = width / modules;
+    const y = this.doc.y;
+    for (const [x, w] of bars) this.doc.rect(this.left + x * unit, y, w * unit, opts.height);
+    this.doc.fillColor('#000000').fill();
+    this.doc.x = this.left;
+    this.doc.y = y + opts.height + 1;
+    return this;
+  }
+
+  /** Starts a new page (for example the next label). */
+  page(): this {
+    this.doc.addPage();
+    return this;
   }
 
   /** Large title, for example the organization's name. */
@@ -155,8 +177,8 @@ export class PdfService {
   /** Renders a document and returns its bytes. */
   async render(size: PaperSize, info: { title: string }, draw: (w: PdfWriter) => void): Promise<Buffer> {
     const doc = new PDFDocument({
-      size,
-      margin: size === 'A5' ? 28 : 40,
+      size: size === 'LABEL' ? LABEL_SIZE : size,
+      margin: size === 'LABEL' ? 5 : size === 'A5' ? 28 : 40,
       info: { Title: info.title, Producer: 'Hospital platform', Creator: 'Hospital platform' },
       bufferPages: true,
     });
@@ -171,7 +193,7 @@ export class PdfService {
     draw(new PdfWriter(doc));
     // Page numbers when the document runs over one page.
     const range = doc.bufferedPageRange();
-    if (range.count > 1)
+    if (range.count > 1 && size !== 'LABEL')
       for (let i = 0; i < range.count; i++) {
         doc.switchToPage(i);
         const margin = doc.page.margins.bottom;
