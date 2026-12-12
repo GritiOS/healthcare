@@ -19,9 +19,9 @@ the order number and a link, never patient details or values.
 |---|---|
 | Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | **TOTAL_TESTS** |
+| Unit and integration tests | **350 passed (API 283, contracts 58, permissions 6, UI 3)** |
 | New Phase 12 tests | Range selection, flag, delta and definition unit tests (contracts), Code 128 unit test, 11 integration tests (`diagnostics.e2e.test.ts`), schema drift check covers the new tables |
-| Browser end-to-end tests (Playwright) | **E2E_TESTS** |
+| Browser end-to-end tests (Playwright) | **18 passed (17 from Phases 04–11, 1 new)** |
 | OpenAPI | Regenerated: 289 paths (34 new) |
 
 ## 2. Acceptance criteria
