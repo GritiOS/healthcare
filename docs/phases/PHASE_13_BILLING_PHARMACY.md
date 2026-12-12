@@ -1,6 +1,6 @@
 # Phase 13 – Billing & Pharmacy
 
-Status: **Designing** · Date: 2026-12-12 · Roadmap row 13 · Modules: N (Billing & payments, completed), M (Pharmacy),
+Status: **13A implemented (in review)**, 13B next · Date: 2026-12-12 · Roadmap row 13 · Modules: N (Billing & payments, completed), M (Pharmacy),
 Stock core and procurement core (ADJ-10), payer split (ADJ-11), AG (Doctor revenue share, ADJ-15)
 
 ## 1. Objective

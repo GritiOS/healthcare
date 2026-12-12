@@ -2,6 +2,39 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-12 – Phase 13A: Billing completion (in review)
+
+### Added
+- Migration `0011_billing_completion`: discount approvals, credit notes and their lines, deposits, refunds, cash
+  closings, revenue-share rules, accruals and payouts; discount, payer and credit/refund columns on bills; direct
+  visits (`type`, `referring_doctor`) on encounters; attributed doctor on charges; entitlements
+  `feature.billing.advanced` and `feature.revenue_share` enabled by default.
+- Discounts (R13-1): percentage or amount, spread over lines before tax, within `billing.discountLimitPercent`
+  (default 10%) or with an approval valid for the day; nobody approves their own request.
+- Credit notes (R13-2, BL-03): full or per line, tax reversed in proportion, never more than is left; cancellable on
+  the same day if nothing was refunded since. Issued bills are never edited; a bill with payments or credit notes
+  can no longer be cancelled.
+- Refunds (R13-4) of money kept beyond what is owed after credit notes, and of unused deposits.
+- Deposits (R13-6): receipt, payment of bills from the balance, refund, same-day void of unused deposits.
+- Payer share (R13-7): part of a bill charged to the patient's insurance or corporate coverage, collected separately.
+- Direct visits (R13-8): tests or procedures without a staff doctor or token, with a referring doctor printed on
+  reports; orders are advised by the staff user who placed them.
+- Day-end closing (R13-9): each cashier's totals by mode, expected and counted cash; once closed, the cashier's
+  money of that day can no longer be recorded or voided.
+- Finance reports (R13-10): collection, bills, credit notes, refunds, outstanding, GST summary, deposits, with audited
+  CSV export.
+- Revenue share (R13-11): rules by doctor and service, category or all; accrual on bill issue, reversal on credit
+  notes and cancellations; statements and payouts.
+- PDFs for credit notes, deposit receipts and refund vouchers; the bill PDF shows discount, credit notes, refunds and
+  the payer share. Numbering formats `credit_note`, `refund` and `deposit`.
+- Web: issue-bill dialog (discount, approval, payer), credit note, refund and pay-from-deposit dialogs on the visit,
+  Cash & deposits, Finance reports, Revenue share and My revenue share pages, direct visits on the Visits page.
+- Permissions `bill:discount`, `discount:approve`, `credit_note:issue`, `refund:pay`, `deposit:receive`,
+  `billing:close_day`, `finance_report:view`, `revenue_share:manage`, `revenue_share:view_own`.
+
+### Fixed
+- Two patient pickers on one page shared a radio group and unchecked each other.
+
 ## 2026-12-12 – Phase 12: Laboratory & Radiology (approved)
 
 ### Added

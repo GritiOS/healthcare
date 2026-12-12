@@ -261,6 +261,27 @@ patient timeline. `patient_documents` gained the `(tenant_id, id)` unique index 
 Entitlement defaults `feature.module.laboratory` and `feature.module.radiology` are inserted enabled. No table has a
 `DELETE` grant.
 
+### 6.11 Billing completion (Phase 13A — implemented in `migrations/0011_billing_completion.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.encounters` (changed) | `type` `opd` or `direct`; doctor required only on OPD visits (check); `referring_doctor` (≤ 200 characters); source `direct` only on direct visits |
+| `app.charges` (changed) | `doctor_membership_id`: the doctor the charge is attributed to for revenue share (back-filled from the visit doctor or the advising doctor) |
+| `app.discount_approvals` | Request for a discount above the limit: patient, optional visit, maximum amount, reason, status pending → approved or rejected → used (bill), valid until the end of the day, requested and decided by/at. Rejected and used rows are final |
+| `app.bills` (changed) | `discount_minor`, `discount_reason`, `discount_approval_id`, payer coverage, name and share, `payer_paid_minor`, `credited_minor`, `credited_payer_minor`, `refunded_minor`; status `credited`; checks keep every amount within the total and refunds within payments; issued bills change only in their money columns and status |
+| `app.bill_lines` (changed) | `discount_minor` |
+| `app.credit_notes` · `app.credit_note_lines` | Numbered reversal of all or part of a bill: reason, totals, payer part, status issued → cancelled (same day only); lines per bill line with value and tax |
+| `app.deposits` | Numbered advance from a patient: amount, applied, refunded (`applied + refunded ≤ amount`), mode and reference, status received → voided (only unused) |
+| `app.refunds` | Numbered money paid back against a bill or a deposit (exactly one), mode, reason, status paid → voided |
+| `app.payments` (changed) | Mode `deposit` with `deposit_id`; `payer` flag; reference required except for cash and deposit |
+| `app.cash_closings` | One per cashier, branch and business day: totals by mode, expected and counted cash, difference, note |
+| `app.revenue_share_rules` | Doctor, optional service or category, percent or fixed amount, effective dates |
+| `app.revenue_share_accruals` | Insert-only accrual lines from bills (positive) and credit notes or cancellations (negative) |
+| `app.revenue_share_payouts` | Payout to a doctor for a period by a hospital, status paid → voided |
+
+Credit notes, deposits, refunds and discount approvals are registered with the merge service. Entitlement defaults
+`feature.billing.advanced` and `feature.revenue_share` are inserted enabled. No table has a `DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -275,3 +296,4 @@ Entitlement defaults `feature.module.laboratory` and `feature.module.radiology` 
 | 10 | §6.8 | **Implemented** (`0008_clinical_documents.sql`) |
 | 11 | §6.9 | **Implemented** (`0009_diagnosis_prescription.sql`) |
 | 12 | §6.10 | **Implemented** (`0010_laboratory_radiology.sql`) |
+| 13A | §6.11 | **Implemented** (`0011_billing_completion.sql`) |

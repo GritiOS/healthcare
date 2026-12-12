@@ -430,3 +430,49 @@ Changed: order responses carry `dueAt`, `specimen`, `externalLab`, `modality`, `
 `startedAt`, `reportedAt` and the released `result` summary; `POST /api/v1/orders/{id}/cancel` answers
 `409 order_in_process` after receipt or exam start.
 
+
+### Phase 13A
+
+Billing completion: discounts with approval, payer share, credit notes, refunds, deposits, day-end closing, finance
+reports, revenue share and direct visits. Issued bills are never changed: a credit note reverses value and a refund
+pays it back. Deposits, the payer share, direct visits and revenue share need `feature.billing.advanced` or
+`feature.revenue_share` (`403 entitlement_required`); the rest is part of billing. Money endpoints refuse to record
+or void money once the cashier's day at the branch is closed (`409 invalid_transition`). Endpoints marked
+*read-only OK* still work in read-only subscription states, so money already owed can be settled.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/visits/direct` | `encounter:manage` | `{branchId, patientId, departmentId?, referringDoctor?, reason?}`; a visit of type `direct` without doctor or token; 201 |
+| POST | `/api/v1/visits/{id}/close-direct` | `encounter:manage` | `If-Match`; arrived → finished; read-only OK |
+| POST | `/api/v1/visits/{id}/bills` (changed) | `bill:create` | Optional body `{discount?: {kind: percent\|amount, value, reason, approvalId?}, payer?: {coverageId, amountMinor}}`; a discount above `billing.discountLimitPercent` needs an approved request for the patient or `discount:approve`; spread over lines before tax |
+| POST | `/api/v1/bills/{id}/payments` (changed) | `payment:collect` | `payer: true` records the payer share; read-only OK |
+| POST | `/api/v1/bills/{id}/deposit-payments` | `payment:collect` | `{depositId, amountMinor}` up to the patient share and the deposit balance; read-only OK |
+| GET · POST | `/api/v1/bills/{id}/credit-notes` | `bill:view` · `credit_note:issue` | POST `{reason, full?, lines?: [{lineNo, amountMinor}]}` value before tax per line, tax reversed in proportion; never more than is left on a line (BL-03); numbered `numbering.credit_note`; read-only OK |
+| POST | `/api/v1/bills/{id}/refunds` | `refund:pay` | `{amountMinor, mode, reference?, reason}` up to the refund due; numbered `numbering.refund`; read-only OK |
+| GET | `/api/v1/credit-notes/{id}` · `/pdf` | `bill:view` | Credit note and its PDF |
+| POST | `/api/v1/credit-notes/{id}/cancel` | `credit_note:issue` | `If-Match`, reason; same day only and nothing refunded since; read-only OK |
+| GET | `/api/v1/deposits?patientId` | `bill:view` | `{balanceMinor, data[]}` at hospitals the caller can see |
+| POST | `/api/v1/deposits` | `deposit:receive` | `{branchId, patientId, amountMinor, mode, reference?, note?}`; numbered `numbering.deposit`; 201 |
+| GET | `/api/v1/deposits/{id}` · `/pdf` | `bill:view` | Deposit and its receipt PDF |
+| POST | `/api/v1/deposits/{id}/void` | `deposit:receive` | Reason; unused deposits on the day received; read-only OK |
+| POST | `/api/v1/deposits/{id}/refunds` | `refund:pay` | As bill refunds, up to the unused balance; read-only OK |
+| GET | `/api/v1/refunds/{id}` · `/pdf` | `bill:view` | Refund and its voucher PDF |
+| POST | `/api/v1/refunds/{id}/void` | `refund:pay` | Reason; same day, day not closed; read-only OK |
+| GET | `/api/v1/discount-approvals?branchId[&patientId,status]` | `bill:view` | Requests of the last 7 days; `expired` once the day ends |
+| POST | `/api/v1/discount-approvals` | `bill:discount` | `{branchId, patientId, encounterId?, maxAmountMinor, reason}`; valid until the end of the day |
+| POST | `/api/v1/discount-approvals/{id}/decision` | `discount:approve` | `If-Match`; `{decision: approve\|reject, note?}`; nobody decides their own request |
+| GET | `/api/v1/cash-day?branchId[&date]` | `billing:close_day` | The caller's totals by mode (in and out), expected cash and the closing if any |
+| POST | `/api/v1/cash-closings` | `billing:close_day` | `{branchId, date, countedCashMinor, note?}`; once per cashier, branch and day (`409 conflict`); not for a future date; read-only OK |
+| GET | `/api/v1/cash-closings?branchId&from&to` | `bill:view` | Everybody's closings with `finance_report:view`, otherwise the caller's own |
+| GET | `/api/v1/finance-reports/{kind}?branchId&from&to[&format=csv]` | `finance_report:view` | `collection`, `bills`, `credit_notes`, `refunds`, `outstanding`, `gst`, `deposits`; at most 366 days; CSV in rupees with a BOM and formula-injection guard; CSV exports are audited |
+| GET · POST · PUT | `/api/v1/revenue-share/rules[/{id}]` | `revenue_share:manage` | `{doctorId, serviceId?, categoryId?, basis: percent\|fixed, percentBp?, amountMinor?, effectiveFrom, effectiveTo?}`; PUT needs `If-Match`; the most specific rule applies (service, then category, then all), latest start first |
+| GET | `/api/v1/revenue-share/statement?doctorId&from&to` | `revenue_share:manage` | Accrual lines, payouts and the balance up to the end of the period |
+| GET | `/api/v1/revenue-share/my-statement?from&to` | `revenue_share:view_own` | The caller's own statement |
+| POST | `/api/v1/revenue-share/payouts` | `revenue_share:manage` | `{doctorId, hospitalId, periodFrom, periodTo, amountMinor, mode (incl. cheque), reference?, note?}`; read-only OK |
+| POST | `/api/v1/revenue-share/payouts/{id}/void` | `revenue_share:manage` | `If-Match`, reason; read-only OK |
+
+Changed: bills carry `discountMinor`, `discountReason`, `payer`, `creditedMinor`, `refundedMinor`,
+`patientBalanceMinor`, `refundDueMinor`, `creditNotes[]`, `refunds[]`, status `credited`, and lines carry
+`discountMinor`, `creditedMinor`, `creditedTaxMinor`; payments carry mode `deposit`, `depositId` and `payer`; visits
+carry `type`, nullable `doctor` and `referringDoctor`; charges carry the attributed `doctor`; orders carry
+`referringDoctor`. Cancelling a bill is refused once it has payments or credit notes.

@@ -340,3 +340,24 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - Branch Admin gained `result:view` and `radiology:schedule` so that it can still grant the Receptionist role.
 - In read-only subscription states the department can finish work already started (R12-17).
 
+
+## 20. Implementation status (Phase 13A)
+
+| Permission | Granted by default to |
+|---|---|
+| `bill:discount` (give a discount within the limit, request an approval above it) | Branch Admin, Receptionist, Billing Executive |
+| `discount:approve` (approve others' requests, give any discount directly) | Branch Admin, Accountant |
+| `credit_note:issue` (issue and cancel credit notes) | Branch Admin, Billing Executive, Accountant |
+| `refund:pay` (pay and void refunds of bills and deposits) | Branch Admin, Billing Executive, Accountant |
+| `deposit:receive` (receive and void deposits) | Branch Admin, Receptionist, Billing Executive |
+| `billing:close_day` (see one's own cash day and close it) | Branch Admin, Receptionist, Billing Executive |
+| `finance_report:view` (finance reports, everybody's closings) | Branch Admin, Accountant |
+| `revenue_share:manage` (rules, statements, payouts) | Accountant |
+| `revenue_share:view_own` (one's own statement) | Doctor |
+
+- Hospital Owner and Hospital Admin hold all of them.
+- Nobody approves their own discount request; a holder of `discount:approve` gives the discount directly instead.
+- Revenue-share rules are organization data: any holder of `revenue_share:manage` edits them; payouts are checked
+  against the hospital scope.
+- Settling money already owed (payments, credit notes, refunds, voids, day-end) stays possible in read-only
+  subscription states; receiving new deposits and new discount requests do not.

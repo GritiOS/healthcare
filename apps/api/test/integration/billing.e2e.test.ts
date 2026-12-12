@@ -914,14 +914,12 @@ describe('AC-A8 permissions, isolation, entitlements and read-only behaviour', (
       ).toBe(403);
       expect(
         (
-          await accountant.agent
-            .post('/api/v1/revenue-share/rules')
-            .send({
-              doctorId: doctor2.membershipId,
-              basis: 'percent',
-              percentBp: 100,
-              effectiveFrom: localDay(),
-            })
+          await accountant.agent.post('/api/v1/revenue-share/rules').send({
+            doctorId: doctor2.membershipId,
+            basis: 'percent',
+            percentBp: 100,
+            effectiveFrom: localDay(),
+          })
         ).status,
       ).toBe(403);
       // Basic billing still works, and no share accrues.
@@ -981,14 +979,12 @@ describe('AC-A8 permissions, isolation, entitlements and read-only behaviour', (
       ).toBe(403);
       expect(
         (
-          await accountant.agent
-            .post('/api/v1/revenue-share/rules')
-            .send({
-              doctorId: doctor2.membershipId,
-              basis: 'percent',
-              percentBp: 100,
-              effectiveFrom: localDay(),
-            })
+          await accountant.agent.post('/api/v1/revenue-share/rules').send({
+            doctorId: doctor2.membershipId,
+            basis: 'percent',
+            percentBp: 100,
+            effectiveFrom: localDay(),
+          })
         ).status,
       ).toBe(403);
       expect(
