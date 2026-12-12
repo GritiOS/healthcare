@@ -179,7 +179,7 @@ const LAB_TABS: [LabTab, string][] = [
 const LAB_STATUSES: Record<LabTab, string> = {
   collect: 'ordered,rejected',
   receive: 'collected',
-  process: 'received,resulted',
+  process: 'received,in_progress,resulted',
   done: 'reported',
 };
 
@@ -1245,6 +1245,7 @@ function ResultActions({
   onChanged: () => Promise<unknown>;
 }) {
   const api = useApi();
+  const access = useAccess();
   const pdf = usePdf();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -1267,7 +1268,7 @@ function ResultActions({
         <Button variant="secondary" onClick={() => void pdf.open(`/api/v1/results/${r.id}/pdf`)}>
           Print
         </Button>
-        {r.status === 'final' && (
+        {r.status === 'final' && !access.subscriptionReadOnly && (
           <Button
             variant="ghost"
             busy={busy === 'share'}

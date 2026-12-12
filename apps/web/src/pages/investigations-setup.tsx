@@ -45,6 +45,7 @@ interface ServiceRow {
   draft: { id: string; number: number } | null;
 }
 
+const TYPE_LABEL = { numeric: 'Number', text: 'Text', choice: 'Choice' } as const;
 const textarea = 'block w-full rounded-md px-3 py-2 text-sm ring-1 ring-slate-300';
 const YEAR = 365.25;
 const toYears = (days: number | undefined) =>
@@ -230,7 +231,7 @@ function DefinitionSummary({ body }: { body: InvestigationDefinitionBody }) {
         rows={body.parameters.map((p) => [
           p.code,
           p.name,
-          p.type,
+          TYPE_LABEL[p.type],
           p.unit ?? '',
           p.ranges.length,
           [p.criticalLow, p.criticalHigh].some((x) => x !== undefined)
@@ -429,7 +430,7 @@ function ParameterEditor({
             <Select {...f} value={p.type} onChange={(e) => setType(e.target.value as LabParameter['type'])}>
               {LAB_PARAMETER_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t === 'numeric' ? 'Number' : t === 'text' ? 'Text' : 'Choice'}
+                  {TYPE_LABEL[t]}
                 </option>
               ))}
             </Select>

@@ -243,6 +243,24 @@ calculated when read, not stored.
 
 Orders are registered with the merge service and the patient timeline. No table has a `DELETE` grant.
 
+### 6.10 Laboratory and radiology (Phase 12 — implemented in `migrations/0010_laboratory_radiology.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.investigation_definitions` | Versioned definition of a lab or radiology service: number, status draft → published → retired, definition JSON (checked by the API), published at/by. At most one draft and one published version per service (partial unique indexes). Published and retired rows are final except `status` |
+| `app.modalities` | Rooms or machines of a branch: code (unique per branch, case-insensitive), name, type, slot length 5–480 minutes, active flag |
+| `app.lab_specimens` | Number, visit, patient, branch, sample type, status collected → received or rejected with times, users and reason (check constraints). Rejected rows are final except `patient_id` |
+| `app.lab_specimen_orders` | Orders carried by a specimen |
+| `app.service_orders` (changed) | Statuses ordered, scheduled, collected, received, rejected, in progress, resulted, reported, cancelled; `due_at`, `specimen_id`, `external_lab`, `sent_out_at`, `modality_id`, `scheduled_start/end`, `started_at`, `reported_at`, with checks that each step has its data; worklist and modality indexes; `due_at` back-filled from the service's turnaround hours |
+| `app.investigation_results` | Versions of an order's result: kind, version number, status draft → entered → final → superseded, definition version, content JSON with flags, abnormal and critical markers, previous version and correction reason, entered and verified by/at, SHA-256 of the canonical content. One version in work and one final per order. Final rows can only become superseded; superseded rows are final except `patient_id` |
+| `app.result_acknowledgements` | One acknowledgement per critical result: user, time, note |
+| `app.order_attachments` | Link from an order to a patient document (unique per document) |
+
+Specimens, results, acknowledgements and attachments are registered with the merge service; specimens appear on the
+patient timeline. `patient_documents` gained the `(tenant_id, id)` unique index used by composite keys.
+Entitlement defaults `feature.module.laboratory` and `feature.module.radiology` are inserted enabled. No table has a
+`DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -256,3 +274,4 @@ Orders are registered with the merge service and the patient timeline. No table 
 | 09 | §6.7 | **Implemented** (`0007_opd_billing.sql`) |
 | 10 | §6.8 | **Implemented** (`0008_clinical_documents.sql`) |
 | 11 | §6.9 | **Implemented** (`0009_diagnosis_prescription.sql`) |
+| 12 | §6.10 | **Implemented** (`0010_laboratory_radiology.sql`) |

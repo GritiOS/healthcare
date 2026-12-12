@@ -387,3 +387,46 @@ amend, history). PDFs are rendered from signed versions on every request and are
 | GET · POST | `/api/v1/doctor-sets[?kind]` | `clinical_document:write` | The caller's own prescription and order sets; `409 duplicate_name` |
 | PATCH | `/api/v1/doctor-sets/{id}` | `clinical_document:write`, owner | `If-Match`; `name`, `items`, `isActive` |
 | GET | `/api/v1/bills/{id}/pdf` · `/api/v1/payments/{id}/receipt` | `bill:view` | Bill and receipt PDFs |
+
+### Phase 12
+
+Laboratory and radiology processing. Processing endpoints need the module entitlement
+(`feature.module.laboratory` / `feature.module.radiology`, `403 entitlement_required`); reading results and attaching
+files do not. Released results are never changed: a correction is a new version. PDFs are rendered on each request,
+never stored; viewing and printing results are logged. Endpoints marked *read-only OK* still work in read-only
+subscription states (R12-17).
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/investigation-services[?kind]` | `master:view` | Lab and radiology services with their published and draft definition versions |
+| GET · POST | `/api/v1/services/{id}/investigation-definitions` | `master:view` · `investigation_definition:edit` | Versions; POST starts a draft copied from the published version or the free-text fallback (`409 draft_exists`) |
+| PUT | `/api/v1/investigation-definitions/{id}` | `investigation_definition:edit` | `If-Match`; `{definition}` lab (`sampleType`, `container`, `method`, `parameters[]`) or radiology (`preparation`, `durationMinutes`, `sections[]`); drafts only; `422 kind_mismatch` |
+| POST | `/api/v1/investigation-definitions/{id}/publish` | `investigation_definition:edit` | `If-Match`; retires the previous published version |
+| GET · POST | `/api/v1/modalities[?branchId]` | `master:view` · `investigation_definition:edit` | Code unique per branch (`409 duplicate_code`); `slotMinutes` 5–480 |
+| PATCH | `/api/v1/modalities/{id}` | `investigation_definition:edit` | `If-Match`; name, type, slot, `isActive` |
+| GET | `/api/v1/modalities/{id}/schedule?date` | `order:view` | `{timeZone, data[]}` bookings of the day in the branch time zone |
+| GET | `/api/v1/lab/worklist` · `/api/v1/radiology/worklist` | `order:view` | `branchId`, `status` (comma list; default open statuses), `from`, `to`, `search`, `limit`; items carry the patient, `overdue` and the version in work |
+| POST | `/api/v1/lab/collect` | `specimen:collect` | `{orderIds, collectedAt?}` lab orders of one visit (`422 mixed_visits`, `422 not_collectable`); one specimen per sample type; 201 specimens |
+| GET | `/api/v1/visits/{id}/specimens` | `order:view` | Specimens of a visit |
+| GET | `/api/v1/specimens/labels?ids` | `specimen:collect` | Label PDF, one 50 × 25 mm label per specimen with a Code 128 barcode |
+| POST | `/api/v1/specimens/{id}/receive` · `/reject` | `lab:process` | `If-Match`; reject needs a reason and returns the orders to collection (`409 specimen_in_process` once results are in work); read-only OK |
+| POST | `/api/v1/lab/orders/{id}/send-out` | `lab:process` | `If-Match`; `{externalLab}`; received orders only |
+| POST | `/api/v1/lab/orders/{id}/results` | `lab:process` | `{content, reason?}`; starts the result (`409 result_exists`) or, with a reason, a correction of the released one (`422 not_correction`); values checked against the definition (`422 not_number`, `not_a_choice`, `decimals`); read-only OK |
+| PATCH | `/api/v1/lab/results/{id}` | `lab:process` | `If-Match`; save in work (an entered result returns to draft); read-only OK |
+| POST | `/api/v1/lab/results/{id}/submit` · `/verify` | `lab:process` · `lab_result:verify` | `If-Match`; verify releases the result, supersedes the previous version and emails the critical notice; `409 self_verification` when `lab.allowSelfVerification` is off; read-only OK |
+| POST | `/api/v1/radiology/orders/{id}/schedule` | `radiology:schedule` | `If-Match`; `{modalityId, start}`; length from the definition or the slot; `409 slot_taken`; emails the patient |
+| POST | `/api/v1/radiology/orders/{id}/start` | `radiology:perform` | `If-Match`; ordered or scheduled exams; read-only OK |
+| POST · PATCH | `/api/v1/radiology/orders/{id}/reports` · `/api/v1/radiology/reports/{id}` | `radiology_report:write` | As lab results; `{sections[], impression, imageLink?}` (https only); read-only OK |
+| POST | `/api/v1/radiology/reports/{id}/finalize` | `radiology_report:write` | `If-Match`; releases the report; read-only OK |
+| GET | `/api/v1/orders/{id}/result-form` | `order:view` | Definition (or fallback), patient, age in days, previous values for delta checks, versions visible to the caller |
+| GET | `/api/v1/orders/{id}/results` · `/api/v1/visits/{id}/results` · `/api/v1/patients/{id}/results[?kind,limit]` | `result:view` | Released (final and superseded) versions only |
+| GET | `/api/v1/results/critical` | `result:view` | Critical results of the caller's orders not yet acknowledged |
+| POST | `/api/v1/results/{id}/acknowledge` | `result:view` + clinician (`clinical_document:view`) | `{note?}`; `409 already_acknowledged`; read-only OK |
+| GET | `/api/v1/results/{id}/pdf` · `/api/v1/visits/{id}/lab-report` | `result:view` | `application/pdf`, `no-store` |
+| POST | `/api/v1/results/{id}/share` | `result:view` | `{channel: "email"}`; final version; `409 no_email`, `409 opted_out`; 202 |
+| GET · POST | `/api/v1/orders/{id}/attachments` | `order:view` · `patient_document:create` | Multipart `file`, `title`; PDF or image up to 10 MB, stored as a patient document (`lab_report` or `imaging`) |
+
+Changed: order responses carry `dueAt`, `specimen`, `externalLab`, `modality`, `scheduledStart`, `scheduledEnd`,
+`startedAt`, `reportedAt` and the released `result` summary; `POST /api/v1/orders/{id}/cancel` answers
+`409 order_in_process` after receipt or exam start.
+

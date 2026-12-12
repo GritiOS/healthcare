@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-12 · Current phase: **12 – Laboratory & radiology (designing)**
+Last updated: 2026-12-12 · Current phase: **12 – Laboratory & radiology (in review)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -20,7 +20,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 09 | OPD & consultation | Done | Approved 2026-12-12 |
 | 10 | EMR & clinical assessment | Done | Approved 2026-12-12 |
 | 11 | Diagnosis & prescription | Done | Approved 2026-12-12 |
-| 12 | Laboratory & radiology | Designing | — |
+| 12 | Laboratory & radiology | In review | Awaiting product-owner approval |
 | 13 | Billing & pharmacy | Not started | — |
 | 14 | IPD & nursing | Not started | — |
 | 15 | Hospital operations | Not started | — |
@@ -35,7 +35,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Audit | Done (Phases 03–04) | Write, viewer, hash-chain sealing and verification; PHI read logging for patient records and documents (Phase 07) |
 | Outbox + relay, event handler registry | Done (Phase 03) | |
 | Numbering service | Done (Phases 03, 06) | `numbering.<type>` formats per document type (branch → hospital → organization), series per organization, hospital or branch |
-| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11) | 38 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11) |
+| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11, 12) | 42 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11; 1 numbering format and 3 laboratory and report keys in Phase 12) |
 | Entitlement and usage engine | Done (Phase 05) | Override → plan version + add-ons → default; usage gauges registered by owning modules |
 | Subscription lifecycle, SaaS invoices, manual payments | Done (Phase 05) | Hourly worker job; payment-gateway interface ready, online gateway not chosen |
 | A SaaS Administration – tenant directory, platform staff, support access, plans, subscriptions, billing | Done (Phases 03–05) | Prices to be entered (D-11) |
@@ -52,8 +52,10 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Charge service, basic OPD bill, payment and receipt (ADJ-05) | Done (Phase 09) | Consultation fee from the visit type's tariff, manual charges, GST per line, bill cancel, same-day payment void; HTML print and PDF (Phase 11); order charges (Phase 11); discounts, refunds and reports: Phase 13 |
 | I Diagnosis – ICD-10 code (version stored), diagnosis-list term or free text; primary/secondary; provisional/confirmed/differential; notes | Done (Phase 11) | One primary to sign; `diagnosis.codingRequired`; no codes shipped (D-08) |
 | J Prescription – lines (generic/brand, strength, dose, frequency, timing, duration, quantity, instructions), advice, review date, allergy/duplicate checks, numbering, PDF, email; doctors' personal sets | Done (Phase 11) | Schedule X and narcotic medicines refused until P11-1 is decided; English print (R11-11) |
-| Order service – lab, radiology and procedure orders, numbered and charged to the visit (ADJ-09) | Done (Phase 11) | Processing (samples, results, reports): Phase 12 |
-| PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings |
+| Order service – lab, radiology and procedure orders, numbered and charged to the visit (ADJ-09) | Done (Phase 11) | Processing statuses, due time and cancel rules from Phase 12 |
+| K Laboratory – definitions (parameters, ranges by sex and age, critical and delta limits), specimens with Code 128 labels, receipt and rejection, send-out, result entry with flags, verification, correction by new version, critical notice and acknowledgement, order and visit report PDFs, email | In review (Phase 12) | No clinical content shipped (D-08); analyzer and HL7 interfaces in Phase 16; walk-in lab patients wait for Phase 13 standalone bills |
+| L Radiology – modalities, booking with overlap check and patient email, exam start, report from the organization's sections, finalize, correction, image link, attachments | In review (Phase 12) | PCPNDT Form F not built (P12-1); DICOM/PACS in Phase 16 |
+| PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |
 | Staff web app and admin console | Done (Phases 04–06) | Screens for Phases 03–06 features, self-service sign-up |

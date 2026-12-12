@@ -1,6 +1,6 @@
 # Phase 12 – Laboratory & Radiology
 
-Status: **In implementation** · Date: 2026-12-12 · Roadmap row 12 · Modules: K (Laboratory), L (Radiology); Order
+Status: **In review** · Date: 2026-12-12 · Roadmap row 12 · Modules: K (Laboratory), L (Radiology); Order
 service extended with processing statuses (ADJ-09); result versioning; charge posting unchanged from Phase 11
 
 ## 1. Objective
@@ -39,13 +39,17 @@ Recommended options taken (routine):
 | R12-14 | Cancelling (Phase 11) is allowed until a specimen is received or an exam started (statuses ordered, scheduled, collected, rejected). Ending a visit (cancel, entered in error, day-end) cancels only its orders that have not started; started orders continue. |
 | R12-15 | Direct (walk-in) laboratory patients without a visit wait for Phase 13 billing of standalone bills; until then the desk creates a visit (as today). |
 | R12-16 | Two new role templates from ROLE_PERMISSION_MATRIX §3: **Pathologist** (lab verification) and **Radiology Technician**. Branch Admin gains `result:view` and `radiology:schedule` so it can still grant the Receptionist role (a role can only be granted by a holder of all its permissions). |
+| R12-17 | **Read-only subscription** (expired, unpaid, suspended): work already in the department can be finished, so patients get their reports: receive and reject specimens, enter, submit and verify results, start exams, write and finalize reports, acknowledge critical results. New work is refused: collection, scheduling, send-out, definitions, modalities and email sharing. |
+| R12-18 | The critical-result notice is also sent when the released result has already been superseded by a correction by the time the notice is processed: the doctor still has to look at the result history. |
+| R12-19 | `feature.module.laboratory` and `feature.module.radiology` default to **enabled** at platform level (migration 0010), so existing organizations keep processing orders; plans and organization overrides can turn them off (for example the Starter basic add-on). Prices and limits remain D-11. |
+| R12-20 | Definitions are **organization-wide** (one per service, like the service master): any holder of `investigation_definition:edit` can edit them, whatever the scope of the grant. Modalities are per branch and follow the branch scope. |
 
 ## 3. Scope
 
 1. **Investigation definitions**: create a draft for a lab or radiology service, edit, publish, retire; list versions.
 2. **Modalities**: create, edit, deactivate per branch.
-3. **Lab worklist**: orders to collect, specimens to receive, in process, to verify, reported; filters by branch,
-   date and status; overdue.
+3. **Lab worklist**: orders to collect, specimens to receive, in the lab (in process and awaiting verification),
+   reported; filters by branch, date, status and search; overdue.
 4. **Collection** (specimens, labels PDF), **receipt**, **rejection**, **send out**.
 5. **Result entry** from the definition with live flags; submit; **verify**; **correct** (new version).
 6. **Radiology worklist**: schedule (modality, time), start exam, write report from the template sections, finalize,
@@ -55,8 +59,8 @@ Recommended options taken (routine):
 9. **Reports**: order PDF, visit lab report PDF, email to the patient.
 10. **Read**: results on the visit page and the patient record (Results tab with earlier values), timeline events;
     merge moves specimens and results.
-11. **Web**: Laboratory and Radiology pages, definitions and modalities under master data, Results on visit and
-    patient record.
+11. **Web**: Laboratory and Radiology pages, an Investigations setup page (definitions and modalities), Results on
+    the visit and the patient record, critical results on the doctor's "My patients" page, order files.
 
 ## 4. Rules
 
@@ -103,7 +107,7 @@ hold all keys. Pathologist and Radiology Technician also get the read keys their
 
 | # | Criterion |
 |---|---|
-| AC-01 | Definitions: draft, publish, published unchangeable, retire; lab parameters validated; radiology sections. |
+| AC-01 | Definitions: draft, publish (the previous version is retired automatically), published unchangeable; lab parameters validated; radiology sections. |
 | AC-02 | Collection and accession: specimens per sample type numbered, labels PDF, receipt, rejection with reason back to collection, recollection; cancel refused after receipt; visit end cancels only unstarted orders. |
 | AC-03 | Results: draft, submit, flags (high, low, critical by sex and age range), delta check, verification (self-verification setting, permission), release; free-text fallback without a definition. |
 | AC-04 | Correction: new version with reason; old stays current until verified; superseded readable; report shows corrected. |

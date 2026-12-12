@@ -314,3 +314,29 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - Doctors' sets are personal: only the owner sees or changes them.
 - Branch Admin gained `order:view` and `order:create` so that branch administrators can still grant the Receptionist
   role (a role can only be granted by someone holding all its permissions).
+
+## 19. Implementation status (Phase 12)
+
+| Permission | Granted by default to |
+|---|---|
+| `investigation_definition:edit` (definitions and modalities) | Department Head, Radiologist, Pathologist |
+| `specimen:collect` (collect samples, print labels) | Nurse, Lab Technician, Pathologist |
+| `lab:process` (receive, reject, send out, enter results, start corrections) | Lab Technician, Pathologist |
+| `lab_result:verify` (verify and release lab results) | Pathologist |
+| `radiology:schedule` (book exams on modalities) | Branch Admin, Receptionist, Radiologist, Radiology Technician |
+| `radiology:perform` (start exams) | Radiologist, Radiology Technician |
+| `radiology_report:write` (write, finalize and correct reports) | Radiologist |
+| `result:view` (read, print and email released results) | Branch Admin, Department Head, Receptionist, Doctor, Nurse, Lab Technician, Radiologist, Pathologist, Radiology Technician |
+
+- New role templates: **Pathologist** (patient, visit and order view, document upload, definitions, collection,
+  processing, verification, results) and **Radiology Technician** (patient, visit and order view, scheduling, exams,
+  results). The system has 16 role templates.
+- Hospital Owner and Hospital Admin hold all of them.
+- Acknowledging a critical result also needs `clinical_document:view` (clinicians); the desk can read and print
+  results but not acknowledge them.
+- Only released results are visible through `result:view`; versions in work are seen by the department through the
+  result form (`order:view`).
+- Definitions are organization-wide: any holder of `investigation_definition:edit` edits them, whatever the scope.
+- Branch Admin gained `result:view` and `radiology:schedule` so that it can still grant the Receptionist role.
+- In read-only subscription states the department can finish work already started (R12-17).
+

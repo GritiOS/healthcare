@@ -2,6 +2,38 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-12 – Phase 12: Laboratory & Radiology (in review)
+
+### Added
+- Migration `0010_laboratory_radiology`: investigation definitions (versioned, one draft and one published per
+  service), modalities, lab specimens and their orders, versioned investigation results, acknowledgements of critical
+  results, order attachments; processing columns and statuses on `app.service_orders`; module entitlements
+  `feature.module.laboratory` and `feature.module.radiology` enabled by default.
+- Definitions entered by the organization: lab parameters (number, text or choice) with unit, decimals, reference
+  ranges by sex and age, critical and delta limits; radiology preparation, exam length and report sections. A test
+  without a published definition takes one free-text result. No clinical content is shipped (D-08).
+- Laboratory: collection per visit (one specimen per sample type, `numbering.specimen`), 50 × 25 mm label PDF with a
+  Code 128 barcode, receipt, rejection with a reason (orders back to collection), send-out to an external laboratory,
+  result entry with flags (low, high, critical, abnormal choice) and delta check, submit, verify and release
+  (`lab.allowSelfVerification`), correction as a new version with a reason.
+- Radiology: modalities per branch, booking with overlap refusal and an email to the patient with the preparation,
+  exam start, report from the organization's sections with an impression and an https image link, finalize,
+  correction.
+- Critical results: email notice to the advising doctor with a link only (no PHI, `lab.criticalNotify`), list on
+  "My patients", acknowledgement by a clinician.
+- Reports: PDF per result ("replaced" and "corrected" banners) and a combined visit lab report, `report.footerNote`,
+  email to the patient; order attachments stored as patient documents.
+- Orders: due time from the service's turnaround hours (overdue on worklists); cancel only before receipt or exam
+  start (`409 order_in_process`); ending a visit cancels only orders not started.
+- Web: Laboratory and Radiology worklists, result entry with live flags, Investigations setup (definitions editor and
+  modalities), Results card on the visit, Results tab on the patient record, order files, order status badges.
+- Permissions `investigation_definition:edit`, `specimen:collect`, `lab:process`, `lab_result:verify`,
+  `radiology:schedule`, `radiology:perform`, `radiology_report:write`, `result:view`; role templates Pathologist and
+  Radiology Technician.
+
+### Decided
+- Phase 11 approved (2026-12-12). Open: P12-1 (PCPNDT Form F for obstetric ultrasound, legal).
+
 ## 2026-12-12 – Phase 11: Diagnosis & Prescription (approved)
 
 ### Added
