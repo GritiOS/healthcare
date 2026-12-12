@@ -136,6 +136,9 @@ test.describe.serial('Phase 09: OPD and billing', () => {
     const billing = page.locator('section', { has: page.getByRole('heading', { name: 'Billing' }) });
     await expect(billing.getByText('OPD consultation (OPC)')).toBeVisible();
     await billing.getByRole('button', { name: /Issue bill/ }).click();
+    const issue = page.getByRole('dialog', { name: 'Issue bill' });
+    await issue.getByRole('button', { name: 'Issue bill' }).click();
+    await expect(issue).toBeHidden();
     await billing.getByRole('button', { name: 'Collect payment' }).click();
     const pay = page.getByRole('dialog', { name: 'Collect payment' });
     await expect(pay.getByLabel('Amount (₹)')).toHaveValue('500.00');

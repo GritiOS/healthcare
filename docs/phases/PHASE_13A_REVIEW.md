@@ -21,9 +21,9 @@ amounts are integers in paise throughout; no tax rate is shipped (rates come fro
 |---|---|
 | Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | __TESTS__ |
+| Unit and integration tests | **374 passed (API 303, contracts 62, permissions 6, UI 3)** |
 | New Phase 13A tests | 8 billing rule unit tests (discount spread, tax, balances, status, credit tax and payer part, share), 15 integration tests (`billing.e2e.test.ts`), schema drift check covers the new tables |
-| Browser end-to-end tests (Playwright) | __E2E__ |
+| Browser end-to-end tests (Playwright) | **19 passed (18 from Phases 04–12, 1 new)** |
 | OpenAPI | Regenerated: 316 paths (27 new) |
 
 ## 2. Acceptance criteria
@@ -65,7 +65,10 @@ discount, visit bill with credit note and refund, closed day, finance report).
 | 3 | Revenue-share organization checks called an access chain that does not exist for the organization. | Removed; rules are organization data guarded by `revenue_share:manage`, payouts by the hospital scope. |
 | 4 | Two patient pickers on one page (Cash & deposits) shared a radio group and unchecked each other. | Each picker has its own group (found by the browser test). |
 | 5 | A direct visit showed "Waiting for doctor". | Shown as "Open". |
-| 6 | The web hid payment, credit-note, refund and closing actions in read-only states although the API allows them (R13-13). | Added to the read-only allow-list in `packages/ui`. |
+| 6 | The database isolation test tried to update the new insert-only tables (`credit_note_lines`, `cash_closings`, `revenue_share_accruals`). | Listed with the other append-only tables; isolation still checked by reading. |
+| 7 | The Phase 09 browser test expected "Issue bill" to issue at once; it now opens the dialog. | Test updated. |
+| 8 | The Phase 08 browser test cannot find a free slot when run between 23:45 and midnight IST (the test doctor's day ends at 23:45). Pre-existing, time-of-day only; passes at any other time. | Noted, not changed. |
+| 9 | The web hid payment, credit-note, refund and closing actions in read-only states although the API allows them (R13-13). | Added to the read-only allow-list in `packages/ui`. |
 
 ## 5. Choices taken (recommended options)
 
