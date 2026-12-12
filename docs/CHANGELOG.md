@@ -2,7 +2,7 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-12 – Phase 09: OPD & Consultation (in review)
+## 2026-12-12 – Phase 09: OPD & Consultation (approved)
 
 ### Added
 - Migration `0007_opd_billing`: visits (`app.encounters`), charges, bills, bill lines, payments; queue tokens link to

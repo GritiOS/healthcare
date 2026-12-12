@@ -36,8 +36,8 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 06 | Master data management | Implementation | Done (approved 2026-12-11) |
 | 07 | Patient management | Implementation | Done (approved 2026-12-12) |
 | 08 | Appointment management | Implementation | Done (approved 2026-12-12) |
-| 09 | OPD & consultation | Implementation | In review |
-| 10 | EMR & clinical assessment | Implementation | Not started |
+| 09 | OPD & consultation | Implementation | Done (approved 2026-12-12) |
+| 10 | EMR & clinical assessment | Implementation | Designing |
 | 11 | Diagnosis & prescription | Implementation | Not started |
 | 12 | Laboratory & radiology | Implementation | Not started |
 | 13 | Billing & pharmacy | Implementation | Not started |

@@ -1,6 +1,6 @@
 # Phase 09 – OPD & Consultation
 
-Status: **In review** · Date: 2026-12-12 · Roadmap row 09 · Modules: F (OPD), Encounter core, Charge service and
+Status: **Done** (approved 2026-12-12) · Date: 2026-12-12 · Roadmap row 09 · Modules: F (OPD), Encounter core, Charge service and
 basic OPD bill/receipt (ADJ-05)
 
 ## 1. Objective

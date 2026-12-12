@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-12 · Current phase: **09 – OPD & consultation (in review, awaiting approval)**
+Last updated: 2026-12-12 · Current phase: **10 – EMR & clinical assessment (designing)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -17,8 +17,8 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 06 | Master data management | Done | Approved 2026-12-11 |
 | 07 | Patient management | Done | Approved 2026-12-12 |
 | 08 | Appointment management | Done | Approved 2026-12-12 |
-| 09 | OPD & consultation | In review | Awaiting approval |
-| 10 | EMR & clinical assessment | Not started | — |
+| 09 | OPD & consultation | Done | Approved 2026-12-12 |
+| 10 | EMR & clinical assessment | Designing | — |
 | 11 | Diagnosis & prescription | Not started | — |
 | 12 | Laboratory & radiology | Not started | — |
 | 13 | Billing & pharmacy | Not started | — |
@@ -46,8 +46,8 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Documents service and file storage | Done (Phase 07) | Encrypted local disk (default) or S3-compatible driver; storage entitlement |
 | E Appointments – slots, desk/phone/online booking, reschedule, cancel, check-in, no-show, doctor leave and blocks, waitlist | Done (Phase 08) | Scheduling in the branch time zone; overbooking with a reason |
 | F (part) Tokens and queue | Done (Phase 08) | Per doctor, branch and day; display board in Phase 09 |
-| F OPD – visits from check-in, walk-in and referral, doctor worklist, consultation status, hold, follow-up, completion, reassignment, cancel/entered-in-error, day-end closing, display board | In review (Phase 09) | Encounter core shared with IPD later; clinical notes and vitals: Phase 10 |
-| Charge service, basic OPD bill, payment and receipt (ADJ-05) | In review (Phase 09) | Consultation fee from the visit type's tariff, manual charges, GST per line, bill cancel, same-day payment void; HTML print (PDF: Phase 11); discounts, refunds and reports: Phase 13 |
+| F OPD – visits from check-in, walk-in and referral, doctor worklist, consultation status, hold, follow-up, completion, reassignment, cancel/entered-in-error, day-end closing, display board | Done (Phase 09) | Encounter core shared with IPD later; clinical notes and vitals: Phase 10 |
+| Charge service, basic OPD bill, payment and receipt (ADJ-05) | Done (Phase 09) | Consultation fee from the visit type's tariff, manual charges, GST per line, bill cancel, same-day payment void; HTML print (PDF: Phase 11); discounts, refunds and reports: Phase 13 |
 | Notification service | Done (Phase 08) | Email channel; SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |
 | Staff web app and admin console | Done (Phases 04–06) | Screens for Phases 03–06 features, self-service sign-up |

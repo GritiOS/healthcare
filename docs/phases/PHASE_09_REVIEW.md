@@ -4,6 +4,9 @@ Date: 2026-12-12 · Reviewer: Claude · Scope: [PHASE_09_OPD.md](PHASE_09_OPD.md
 
 ## 1. Result
 
+Approved by the product owner on 2026-12-12. P9-1 taken as recommended: visits are counted and shown only; no
+buffer or blocking until plan prices are set.
+
 **Ready for product-owner approval.** All acceptance criteria pass. D-07 (a referral opens a new linked visit) and
 R9-1 to R9-12 are implemented as written. Finished visits, issued bills, bill lines and payments are never edited:
 corrections are cancellations, entries in error or voids with a reason. No record is deleted.
