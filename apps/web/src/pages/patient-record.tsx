@@ -38,6 +38,7 @@ import { ReactNode, useState } from 'react';
 import { optionLabel, useBranches, useMasterOptions } from '../lib/data';
 import { PatientVisits } from './visits';
 import { PatientClinical } from './clinical';
+import { PatientResults } from './diagnostics';
 import { PatientOrders, PatientPrescriptions } from './prescribing';
 import { PatientAppointments } from './appointments';
 import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
@@ -50,6 +51,7 @@ type Tab =
   | 'clinical'
   | 'prescriptions'
   | 'orders'
+  | 'results'
   | 'summary'
   | 'documents'
   | 'consent'
@@ -61,6 +63,7 @@ const TABS: [Tab, string, string?][] = [
   ['clinical', 'Clinical record', 'clinical_document:view'],
   ['prescriptions', 'Prescriptions', 'prescription:view'],
   ['orders', 'Orders', 'order:view'],
+  ['results', 'Results', 'result:view'],
   ['summary', 'Clinical summary'],
   ['documents', 'Documents'],
   ['consent', 'Privacy consent'],
@@ -203,6 +206,7 @@ export function PatientRecordPage({ id }: { id: string }) {
         {tab === 'clinical' && <PatientClinical patientId={p.id} />}
         {tab === 'prescriptions' && <PatientPrescriptions patientId={p.id} />}
         {tab === 'orders' && <PatientOrders patientId={p.id} />}
+        {tab === 'results' && <PatientResults patientId={p.id} />}
         {tab === 'summary' && <SummaryTab patient={p} readOnly={readOnly} />}
         {tab === 'documents' && <DocumentsTab patient={p} readOnly={readOnly} />}
         {tab === 'consent' && <ConsentTab patient={p} readOnly={readOnly} />}

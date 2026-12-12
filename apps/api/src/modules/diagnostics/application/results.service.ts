@@ -131,7 +131,9 @@ export class ResultsService implements OnModuleInit {
         verifiedBy: ref(r.verifiedBy),
         verifiedAt: r.verifiedAt?.toISOString() ?? null,
         contentHash: r.contentHash,
-        acknowledgement: a ? { by: ref(a.acknowledgedBy)!, at: a.acknowledgedAt.toISOString(), note: a.note } : null,
+        acknowledgement: a
+          ? { by: ref(a.acknowledgedBy)!, at: a.acknowledgedAt.toISOString(), note: a.note }
+          : null,
         version: r.version,
       };
     });
@@ -271,7 +273,12 @@ export class ResultsService implements OnModuleInit {
   }
 
   /** Current released results of a patient across visits the caller may read. */
-  async forPatient(db: Db, tenantId: string, patientId: string, q: { kind?: InvestigationKind; limit: number }) {
+  async forPatient(
+    db: Db,
+    tenantId: string,
+    patientId: string,
+    q: { kind?: InvestigationKind; limit: number },
+  ) {
     const filter = await this.access.listFilter(db, 'result:view');
     if (!filter.all && !filter.branchIds.size && !filter.hospitalIds.size && !filter.departmentIds.size)
       throw Errors.permissionDenied();
@@ -325,7 +332,12 @@ export class ResultsService implements OnModuleInit {
       )
       .orderBy(desc(investigationResults.verifiedAt))
       .limit(100);
-    return { data: await this.describe(db, rows.map((x) => x.r)) };
+    return {
+      data: await this.describe(
+        db,
+        rows.map((x) => x.r),
+      ),
+    };
   }
 
   // ------------------------------------------------------------------------------------------------ content
@@ -339,7 +351,9 @@ export class ResultsService implements OnModuleInit {
   ): { content: ResultContent; hasAbnormal: boolean; hasCritical: boolean } {
     const problems: FieldProblem[] = [];
     if (def.kind !== input.kind)
-      throw Errors.validation([{ field: 'content.kind', code: 'kind_mismatch', message: `Enter a ${def.kind} result.` }]);
+      throw Errors.validation([
+        { field: 'content.kind', code: 'kind_mismatch', message: `Enter a ${def.kind} result.` },
+      ]);
     if (def.kind === 'radiology' && input.kind === 'radiology') {
       const keys = new Set(def.sections.map((s) => s.key));
       input.sections.forEach((s, i) => {
@@ -367,16 +381,26 @@ export class ResultsService implements OnModuleInit {
     input.values.forEach((v, i) => {
       const p = byCode.get(v.code);
       const field = `content.values.${i}.value`;
-      if (!p) return problems.push({ field: `content.values.${i}.code`, code: 'unknown', message: 'Unknown parameter.' });
+      if (!p)
+        return problems.push({
+          field: `content.values.${i}.code`,
+          code: 'unknown',
+          message: 'Unknown parameter.',
+        });
       if (v.value === null || v.value === '') return;
       if (p.type === 'numeric') {
-        if (typeof v.value !== 'number') return problems.push({ field, code: 'not_number', message: `${p.name}: enter a number.` });
+        if (typeof v.value !== 'number')
+          return problems.push({ field, code: 'not_number', message: `${p.name}: enter a number.` });
         if (p.decimals !== undefined && Math.round(v.value * 10 ** p.decimals) !== v.value * 10 ** p.decimals)
           problems.push({ field, code: 'decimals', message: `${p.name}: at most ${p.decimals} decimals.` });
       } else if (typeof v.value !== 'string') {
         problems.push({ field, code: 'not_text', message: `${p.name}: enter text.` });
       } else if (p.type === 'choice' && !p.choices!.includes(v.value)) {
-        problems.push({ field, code: 'not_a_choice', message: `${p.name}: choose one of the listed values.` });
+        problems.push({
+          field,
+          code: 'not_a_choice',
+          message: `${p.name}: choose one of the listed values.`,
+        });
       }
     });
     if (problems.length) throw Errors.validation(problems);
@@ -394,10 +418,17 @@ export class ResultsService implements OnModuleInit {
         unit: p.unit ?? null,
         value,
         display:
-          value === null ? '' : typeof value === 'number' && p.decimals !== undefined ? value.toFixed(p.decimals) : String(value),
+          value === null
+            ? ''
+            : typeof value === 'number' && p.decimals !== undefined
+              ? value.toFixed(p.decimals)
+              : String(value),
         range: rangeText(range),
         flag,
-        delta: change !== null && prev ? { previous: prev.value, previousAt: prev.at, changePercent: change } : null,
+        delta:
+          change !== null && prev
+            ? { previous: prev.value, previousAt: prev.at, changePercent: change }
+            : null,
         comment: v?.comment ?? null,
       };
     });
@@ -421,12 +452,22 @@ export class ResultsService implements OnModuleInit {
       order.serviceKind === 'lab' ? this.previousValues(db, order.patientId, order.id) : Promise.resolve({}),
       this.specimenDate(db, order),
     ]);
-    return { def, ...this.compute(def.definition, input, patient!, ageDays(patient!.birthDate, when), previous) };
+    return {
+      def,
+      ...this.compute(def.definition, input, patient!, ageDays(patient!.birthDate, when), previous),
+    };
   }
 
   // ------------------------------------------------------------------------------------------------ writing
   /** Starts the result of an order, or a correction of its released result (R12-8). */
-  async create(db: Db, tenantId: string, kind: InvestigationKind, orderId: string, input: ResultInput, reason?: string) {
+  async create(
+    db: Db,
+    tenantId: string,
+    kind: InvestigationKind,
+    orderId: string,
+    input: ResultInput,
+    reason?: string,
+  ) {
     const { row: order } = await this.processing.order(db, orderId, WORK[kind].enter, kind);
     await this.processing.assertModule(db, tenantId, kind);
     const existing = await this.versionsOf(db, order, true);
@@ -435,14 +476,20 @@ export class ResultsService implements OnModuleInit {
     const released = existing.find((v) => v.status === 'final');
     if (released) {
       if (!reason)
-        throw Errors.validation([{ field: 'reason', code: 'required', message: 'Give the reason for the correction.' }]);
+        throw Errors.validation([
+          { field: 'reason', code: 'required', message: 'Give the reason for the correction.' },
+        ]);
     } else {
       if (reason)
-        throw Errors.validation([{ field: 'reason', code: 'not_correction', message: 'Only corrections take a reason.' }]);
+        throw Errors.validation([
+          { field: 'reason', code: 'not_correction', message: 'Only corrections take a reason.' },
+        ]);
       const ready = kind === 'lab' ? ['received', 'in_progress'] : ['in_progress'];
       if (!ready.includes(order.status))
         throw Errors.invalidTransition(
-          kind === 'lab' ? 'Receive the sample before entering results.' : 'Start the exam before writing the report.',
+          kind === 'lab'
+            ? 'Receive the sample before entering results.'
+            : 'Start the exam before writing the report.',
         );
     }
     const c = await this.computeFor(db, order, input);
@@ -498,7 +545,14 @@ export class ResultsService implements OnModuleInit {
   }
 
   /** Saving an entered (submitted) lab result returns it to draft (it must be submitted again). */
-  async update(db: Db, tenantId: string, kind: InvestigationKind, id: string, version: number, input: ResultInput) {
+  async update(
+    db: Db,
+    tenantId: string,
+    kind: InvestigationKind,
+    id: string,
+    version: number,
+    input: ResultInput,
+  ) {
     const { row, order } = await this.working(db, id, kind, WORK[kind].enter, version);
     await this.processing.assertModule(db, tenantId, kind);
     const c = await this.computeFor(db, order, input, row);
@@ -532,9 +586,13 @@ export class ResultsService implements OnModuleInit {
 
   private assertComplete(content: ResultContent) {
     if (content.kind === 'lab' && !content.values.some((v) => v.value !== null))
-      throw Errors.validation([{ field: 'content.values', code: 'empty', message: 'Enter at least one value.' }]);
+      throw Errors.validation([
+        { field: 'content.values', code: 'empty', message: 'Enter at least one value.' },
+      ]);
     if (content.kind === 'radiology' && !content.impression.trim())
-      throw Errors.validation([{ field: 'content.impression', code: 'required', message: 'Write the impression.' }]);
+      throw Errors.validation([
+        { field: 'content.impression', code: 'required', message: 'Write the impression.' },
+      ]);
   }
 
   /** Lab: the technician hands the result over for verification (order *resulted*). */
@@ -545,7 +603,14 @@ export class ResultsService implements OnModuleInit {
     const now = new Date();
     const [after] = await db
       .update(investigationResults)
-      .set({ status: 'entered', enteredBy: actorId(), enteredAt: now, version: row.version + 1, updatedAt: now, updatedBy: actorId() })
+      .set({
+        status: 'entered',
+        enteredBy: actorId(),
+        enteredAt: now,
+        version: row.version + 1,
+        updatedAt: now,
+        updatedBy: actorId(),
+      })
       .where(and(eq(investigationResults.id, id), eq(investigationResults.version, version)))
       .returning();
     if (!after) throw Errors.versionMismatch();
@@ -577,7 +642,9 @@ export class ResultsService implements OnModuleInit {
         scopeId: order.branchId,
       });
       if (!allowed)
-        throw Errors.conflict('Another person must verify a result you entered.', { code: 'self_verification' });
+        throw Errors.conflict('Another person must verify a result you entered.', {
+          code: 'self_verification',
+        });
     }
     const now = new Date();
     if (row.previousId)
@@ -645,7 +712,10 @@ export class ResultsService implements OnModuleInit {
 
   private async renderCritical(db: Db, n: NotificationRow) {
     // Sent for a released result even if a correction has replaced it since: the value was visible.
-    const [row] = await db.select().from(investigationResults).where(eq(investigationResults.id, n.resourceId));
+    const [row] = await db
+      .select()
+      .from(investigationResults)
+      .where(eq(investigationResults.id, n.resourceId));
     if (!row || !(RELEASED as readonly string[]).includes(row.status)) return null;
     const order = await this.orders.load(db, row.orderId);
     const l = await this.source.letterhead(db, row.branchId);
@@ -675,7 +745,8 @@ export class ResultsService implements OnModuleInit {
       .select()
       .from(resultAcknowledgements)
       .where(eq(resultAcknowledgements.resultId, id));
-    if (existing) throw Errors.conflict('This result is already acknowledged.', { code: 'already_acknowledged' });
+    if (existing)
+      throw Errors.conflict('This result is already acknowledged.', { code: 'already_acknowledged' });
     await db.insert(resultAcknowledgements).values({
       id: newId(),
       tenantId,

@@ -31,6 +31,8 @@ import { z } from 'zod';
 import { AppointmentsPage } from './pages/appointments';
 import { AuditPage } from './pages/audit';
 import { DashboardPage } from './pages/dashboard';
+import { LabPage, RadiologyPage } from './pages/diagnostics';
+import { InvestigationsSetupPage } from './pages/investigations-setup';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
 import { DepartmentsPage } from './pages/departments';
 import { DoctorsPage } from './pages/doctors';
@@ -93,6 +95,18 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Queue', to: '/queue', visible: access.has('appointment:view') },
     { label: 'Visits', to: '/visits', visible: access.has('encounter:view') },
     { label: 'My patients', to: '/worklist', visible: access.has('consultation:conduct') },
+    {
+      label: 'Laboratory',
+      to: '/lab',
+      visible: ['specimen:collect', 'lab:process', 'lab_result:verify'].some((p) => access.has(p)),
+    },
+    {
+      label: 'Radiology',
+      to: '/radiology',
+      visible: ['radiology:schedule', 'radiology:perform', 'radiology_report:write'].some((p) =>
+        access.has(p),
+      ),
+    },
     { label: 'Bills', to: '/bills', visible: access.has('bill:view') },
     { label: 'Waitlist', to: '/waitlist', visible: access.has('appointment:view') },
     { label: 'Doctor leave', to: '/doctor-leave', visible: access.has('appointment:view') },
@@ -104,6 +118,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Master data', to: '/masters', visible: access.has('master:view') },
     { label: 'Doctors', to: '/doctors', visible: access.has('master:view') },
     { label: 'Clinical templates', to: '/clinical-templates', visible: access.has('master:view') },
+    { label: 'Investigations setup', to: '/investigations-setup', visible: access.has('master:view') },
     { label: 'Privacy notice', to: '/privacy-notice', visible: access.has('privacy_notice:edit') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
@@ -262,6 +277,13 @@ const routes = [
       const { id } = useParams({ strict: false }) as { id: string };
       return <VisitPage key={id} id={id} />;
     },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lab', component: LabPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/radiology', component: RadiologyPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/investigations-setup',
+    component: InvestigationsSetupPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/bills', component: BillsPage }),
   createRoute({

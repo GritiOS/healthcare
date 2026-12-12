@@ -164,14 +164,23 @@ export class DiagnosticsSetupController extends TenantController {
 
   @Post('modalities')
   @RequirePermission('investigation_definition:edit')
-  @ApiContract({ summary: 'Create a modality', body: createModalitySchema, response: modalitySchema, status: 201 })
+  @ApiContract({
+    summary: 'Create a modality',
+    body: createModalitySchema,
+    response: modalitySchema,
+    status: 201,
+  })
   createModality(@ZBody(createModalitySchema) body: z.infer<typeof createModalitySchema>) {
     return this.tx((db, t) => this.modalities.create(db, t, body));
   }
 
   @Patch('modalities/:id')
   @RequirePermission('investigation_definition:edit')
-  @ApiContract({ summary: 'Change or deactivate a modality', body: updateModalitySchema, response: modalitySchema })
+  @ApiContract({
+    summary: 'Change or deactivate a modality',
+    body: updateModalitySchema,
+    response: modalitySchema,
+  })
   updateModality(
     @Param('id', uuid) id: string,
     @ZBody(updateModalitySchema) body: z.infer<typeof updateModalitySchema>,
@@ -237,7 +246,10 @@ export class LabController extends TenantController {
 
   @Get('specimens/labels')
   @RequirePermission('specimen:collect')
-  @ApiContract({ summary: 'Specimen labels (PDF, one 50 × 25 mm label per specimen)', query: labelQuerySchema })
+  @ApiContract({
+    summary: 'Specimen labels (PDF, one 50 × 25 mm label per specimen)',
+    query: labelQuerySchema,
+  })
   async labels(@ZQuery(labelQuerySchema) q: { ids: string }, @Res({ passthrough: true }) res: Response) {
     const ids = [...new Set(q.ids.split(','))];
     for (const id of ids) uuid.transform(id, { type: 'query' });
@@ -274,7 +286,11 @@ export class LabController extends TenantController {
   @Post('lab/orders/:id/send-out')
   @HttpCode(200)
   @RequirePermission('lab:process')
-  @ApiContract({ summary: 'Send a received sample to an external laboratory', body: sendOutSchema, response: serviceOrderSchema })
+  @ApiContract({
+    summary: 'Send a received sample to an external laboratory',
+    body: sendOutSchema,
+    response: serviceOrderSchema,
+  })
   sendOut(
     @Param('id', uuid) id: string,
     @ZBody(sendOutSchema) body: { externalLab: string },
@@ -299,7 +315,11 @@ export class LabController extends TenantController {
   @Patch('lab/results/:id')
   @AllowWhenReadOnly()
   @RequirePermission('lab:process')
-  @ApiContract({ summary: 'Save a lab result in work', body: updateResultSchema, response: investigationResultSchema })
+  @ApiContract({
+    summary: 'Save a lab result in work',
+    body: updateResultSchema,
+    response: investigationResultSchema,
+  })
   update(
     @Param('id', uuid) id: string,
     @ZBody(updateResultSchema) body: z.infer<typeof updateResultSchema>,
@@ -392,7 +412,11 @@ export class RadiologyController extends TenantController {
   @Patch('radiology/reports/:id')
   @AllowWhenReadOnly()
   @RequirePermission('radiology_report:write')
-  @ApiContract({ summary: 'Save a report in work', body: updateResultSchema, response: investigationResultSchema })
+  @ApiContract({
+    summary: 'Save a report in work',
+    body: updateResultSchema,
+    response: investigationResultSchema,
+  })
   update(
     @Param('id', uuid) id: string,
     @ZBody(updateResultSchema) body: z.infer<typeof updateResultSchema>,
@@ -437,14 +461,20 @@ export class ResultsController extends TenantController {
 
   @Get('orders/:id/results')
   @RequirePermission('result:view')
-  @ApiContract({ summary: 'Released versions of an order’s result (viewing is logged)', response: investigationResultListSchema })
+  @ApiContract({
+    summary: 'Released versions of an order’s result (viewing is logged)',
+    response: investigationResultListSchema,
+  })
   forOrder(@Param('id', uuid) id: string) {
     return this.tx((db, t) => this.results.forOrder(db, t, id));
   }
 
   @Get('visits/:id/results')
   @RequirePermission('result:view')
-  @ApiContract({ summary: 'Released results of a visit (viewing is logged)', response: investigationResultListSchema })
+  @ApiContract({
+    summary: 'Released results of a visit (viewing is logged)',
+    response: investigationResultListSchema,
+  })
   forVisit(@Param('id', uuid) id: string) {
     return this.tx((db, t) => this.results.forVisit(db, t, id));
   }
@@ -465,7 +495,10 @@ export class ResultsController extends TenantController {
 
   @Get('results/critical')
   @RequirePermission('result:view')
-  @ApiContract({ summary: 'Critical results of my orders not yet acknowledged', response: investigationResultListSchema })
+  @ApiContract({
+    summary: 'Critical results of my orders not yet acknowledged',
+    response: investigationResultListSchema,
+  })
   critical() {
     return this.tx((db) => this.results.criticalForMe(db));
   }

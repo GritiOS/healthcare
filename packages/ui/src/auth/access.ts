@@ -3,7 +3,14 @@ import { covers, type ScopeChain } from '@hms/permissions';
 
 /** Mirrors the API's RealmGuard: in these states only reads and the subscription screens accept changes. */
 const READ_ONLY_STATES = ['expired', 'restricted', 'suspended', 'cancelled', 'archived'];
-const ALLOWED_WHEN_READ_ONLY = ['subscription:manage'];
+/** Finishing tests already in the laboratory or radiology stays possible (Phase 12); the API checks each action. */
+const ALLOWED_WHEN_READ_ONLY = [
+  'subscription:manage',
+  'lab:process',
+  'lab_result:verify',
+  'radiology:perform',
+  'radiology_report:write',
+];
 
 /**
  * Frontend permission checks from /auth/me. They hide navigation and actions the user cannot use; the API

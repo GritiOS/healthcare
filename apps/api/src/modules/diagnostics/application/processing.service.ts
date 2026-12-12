@@ -73,11 +73,18 @@ export class ProcessingService implements OnModuleInit {
   }
 
   async assertModule(db: Db, tenantId: string, kind: 'lab' | 'radiology') {
-    await this.entitlements.assertFeature(db, tenantId, kind === 'lab' ? 'module.laboratory' : 'module.radiology');
+    await this.entitlements.assertFeature(
+      db,
+      tenantId,
+      kind === 'lab' ? 'module.laboratory' : 'module.radiology',
+    );
   }
 
   private timeZone(db: Db, tenantId: string, branchId: string) {
-    return this.settings.value<string>(db, tenantId, 'general.timeZone', { scopeType: 'branch', scopeId: branchId });
+    return this.settings.value<string>(db, tenantId, 'general.timeZone', {
+      scopeType: 'branch',
+      scopeId: branchId,
+    });
   }
 
   // ---------------------------------------------------------------------------------------------- specimens
@@ -162,7 +169,11 @@ export class ProcessingService implements OnModuleInit {
     rows.forEach(({ row }, i) => {
       if (row.status !== 'ordered' && row.status !== 'rejected')
         throw Errors.validation([
-          { field: `orderIds.${i}`, code: 'not_collectable', message: `${row.number} is not waiting for a sample.` },
+          {
+            field: `orderIds.${i}`,
+            code: 'not_collectable',
+            message: `${row.number} is not waiting for a sample.`,
+          },
         ]);
     });
     await this.assertModule(db, tenantId, 'lab');
@@ -207,7 +218,9 @@ export class ProcessingService implements OnModuleInit {
         })
         .returning();
       for (const o of g.orders) {
-        await db.insert(labSpecimenOrders).values({ id: newId(), tenantId, specimenId: sp!.id, orderId: o.id });
+        await db
+          .insert(labSpecimenOrders)
+          .values({ id: newId(), tenantId, specimenId: sp!.id, orderId: o.id });
         await this.orders.advance(db, o, { status: 'collected', specimenId: sp!.id });
       }
       await this.audit.record(db, {
@@ -225,7 +238,8 @@ export class ProcessingService implements OnModuleInit {
 
   async receive(db: Db, tenantId: string, id: string, version: number) {
     const sp = await this.specimen(db, id, 'lab:process');
-    if (sp.status !== 'collected') throw Errors.invalidTransition('Only a collected specimen can be received.');
+    if (sp.status !== 'collected')
+      throw Errors.invalidTransition('Only a collected specimen can be received.');
     if (sp.version !== version) throw Errors.versionMismatch();
     await this.assertModule(db, tenantId, 'lab');
     const now = new Date();
@@ -282,7 +296,8 @@ export class ProcessingService implements OnModuleInit {
       .returning();
     if (!after) throw Errors.versionMismatch();
     for (const o of orders)
-      if (o.status !== 'cancelled') await this.orders.advance(db, o, { status: 'rejected', externalLab: null, sentOutAt: null });
+      if (o.status !== 'cancelled')
+        await this.orders.advance(db, o, { status: 'rejected', externalLab: null, sentOutAt: null });
     await this.audit.record(db, {
       tenantId,
       action: 'specimen.rejected',
@@ -298,8 +313,7 @@ export class ProcessingService implements OnModuleInit {
   /** R12-9: a received sample sent to an external laboratory; its result is entered from their report. */
   async sendOut(db: Db, tenantId: string, id: string, version: number, externalLab: string) {
     const { row } = await this.order(db, id, 'lab:process', 'lab');
-    if (row.status !== 'received')
-      throw Errors.invalidTransition('Only a received sample can be sent out.');
+    if (row.status !== 'received') throw Errors.invalidTransition('Only a received sample can be sent out.');
     if (row.version !== version) throw Errors.versionMismatch();
     await this.assertModule(db, tenantId, 'lab');
     const after = await this.orders.advance(db, row, { externalLab, sentOutAt: new Date() });
@@ -351,7 +365,11 @@ export class ProcessingService implements OnModuleInit {
     const modality = await this.modalitiesService.load(db, modalityId);
     if (!modality.isActive || modality.branchId !== row.branchId)
       throw Errors.validation([
-        { field: 'modalityId', code: 'not_found', message: 'Choose an active modality of the order’s branch.' },
+        {
+          field: 'modalityId',
+          code: 'not_found',
+          message: 'Choose an active modality of the order’s branch.',
+        },
       ]);
     const service = (await this.source.services(db, [row.serviceId])).get(row.serviceId)!;
     const def = (await this.definitions.current(db, service)).definition;
@@ -462,6 +480,7 @@ export class ProcessingService implements OnModuleInit {
               AND (o.scheduled_start AT TIME ZONE ${tz})::date = ${date}::date
             ORDER BY o.scheduled_start`);
     return {
+      timeZone: tz,
       data: r.rows.map((x) => ({
         orderId: x.id,
         orderNumber: x.number,
@@ -550,7 +569,13 @@ export class ProcessingService implements OnModuleInit {
         const w = working.find((x) => x.orderId === o.id);
         return {
           ...o,
-          patient: { id: p.id, uhid: p.uhid, name: p.name, sex: p.sex, ageText: ageText(p.birthDate, p.birthDateEstimated) },
+          patient: {
+            id: p.id,
+            uhid: p.uhid,
+            name: p.name,
+            sex: p.sex,
+            ageText: ageText(p.birthDate, p.birthDateEstimated),
+          },
           overdue: !!rows[i]!.dueAt && rows[i]!.dueAt!.getTime() < now && o.status !== 'reported',
           working: w ? { id: w.id, status: w.status, versionNumber: w.versionNumber } : null,
         };
@@ -566,7 +591,13 @@ export class ProcessingService implements OnModuleInit {
     const rows = await db
       .select()
       .from(labSpecimens)
-      .where(and(eq(labSpecimens.branchId, branchId), gte(labSpecimens.collectedAt, since), lt(labSpecimens.collectedAt, new Date(Date.now() + 60_000))))
+      .where(
+        and(
+          eq(labSpecimens.branchId, branchId),
+          gte(labSpecimens.collectedAt, since),
+          lt(labSpecimens.collectedAt, new Date(Date.now() + 60_000)),
+        ),
+      )
       .orderBy(desc(labSpecimens.collectedAt))
       .limit(200);
     return { data: await this.describeSpecimens(db, rows) };

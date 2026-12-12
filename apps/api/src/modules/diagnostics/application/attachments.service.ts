@@ -46,7 +46,15 @@ export class AttachmentsService {
     file: UploadedFile,
     stored: Awaited<ReturnType<DocumentsService['store']>>,
   ): Promise<OrderAttachment> {
-    const doc = await this.documents.record(db, tenantId, p.order.patientId, p.input, file, p.prepared, stored);
+    const doc = await this.documents.record(
+      db,
+      tenantId,
+      p.order.patientId,
+      p.input,
+      file,
+      p.prepared,
+      stored,
+    );
     const id = newId();
     await db.insert(orderAttachments).values({
       id,

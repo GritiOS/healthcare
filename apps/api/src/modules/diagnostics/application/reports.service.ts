@@ -55,7 +55,10 @@ export class ReportsService implements OnModuleInit {
     const [sp] = order.specimenId
       ? await db.select().from(labSpecimens).where(eq(labSpecimens.id, order.specimenId))
       : [];
-    const names = await this.source.names(db, [row.enteredBy, row.verifiedBy].filter((x): x is string => !!x));
+    const names = await this.source.names(
+      db,
+      [row.enteredBy, row.verifiedBy].filter((x): x is string => !!x),
+    );
     let replacedBy: number | null = null;
     if (row.status === 'superseded') {
       const [next] = await db
@@ -129,7 +132,9 @@ export class ReportsService implements OnModuleInit {
           .filter((v) => v.value !== null)
           .map((v) => [
             v.comment ? `${v.name}\n${v.comment}` : v.name,
-            v.delta ? `${v.display}\n(Δ ${v.delta.changePercent > 0 ? '+' : ''}${v.delta.changePercent}%)` : v.display,
+            v.delta
+              ? `${v.display}\n(Δ ${v.delta.changePercent > 0 ? '+' : ''}${v.delta.changePercent}%)`
+              : v.display,
             v.flag ? FLAG_TEXT[v.flag]! : '',
             v.unit ?? '',
             v.range ?? '',
@@ -189,7 +194,10 @@ export class ReportsService implements OnModuleInit {
       changes: { versionNumber: row.versionNumber },
     });
     const bytes = await this.render(db, tenantId, [row], row.encounterId);
-    return { bytes, fileName: `report-${order.number.replace(/[^A-Za-z0-9-]+/g, '-')}-v${row.versionNumber}.pdf` };
+    return {
+      bytes,
+      fileName: `report-${order.number.replace(/[^A-Za-z0-9-]+/g, '-')}-v${row.versionNumber}.pdf`,
+    };
   }
 
   /** Every released lab result of a visit in one report. */
@@ -224,7 +232,8 @@ export class ReportsService implements OnModuleInit {
     const { row } = await this.results.printable(db, id);
     if (row.status !== 'final') throw Errors.invalidTransition('Only the current report can be shared.');
     const patient = await this.source.patient(db, row.patientId);
-    if (!patient?.email) throw Errors.conflict('The patient has no email address on record.', { code: 'no_email' });
+    if (!patient?.email)
+      throw Errors.conflict('The patient has no email address on record.', { code: 'no_email' });
     if (patient.optOuts.includes('email'))
       throw Errors.conflict('The patient opted out of email.', { code: 'opted_out' });
     await this.notifications.enqueue(db, tenantId, {
@@ -250,7 +259,10 @@ export class ReportsService implements OnModuleInit {
 
   /** Rendered when the worker sends the message, so a replaced report is never sent. */
   private async renderShare(db: Db, n: NotificationRow) {
-    const [row] = await db.select().from(investigationResults).where(eq(investigationResults.id, n.resourceId));
+    const [row] = await db
+      .select()
+      .from(investigationResults)
+      .where(eq(investigationResults.id, n.resourceId));
     if (!row || row.status !== 'final') return null;
     const order = await this.orders.load(db, row.orderId);
     const bytes = await this.render(db, n.tenantId, [row], row.encounterId);

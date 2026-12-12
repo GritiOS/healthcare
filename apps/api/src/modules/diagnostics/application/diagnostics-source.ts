@@ -131,7 +131,13 @@ export class DiagnosticsSource {
   }
 
   async investigationServices(db: Db, kind?: 'lab' | 'radiology') {
-    const r = await db.execute<{ id: string; code: string; name: string; kind: 'lab' | 'radiology'; is_active: boolean }>(
+    const r = await db.execute<{
+      id: string;
+      code: string;
+      name: string;
+      kind: 'lab' | 'radiology';
+      is_active: boolean;
+    }>(
       sql`SELECT id, code, name, kind, is_active FROM app.services
            WHERE kind IN ('lab', 'radiology') ${kind ? sql`AND kind = ${kind}` : sql``}
            ORDER BY name`,
@@ -173,7 +179,8 @@ export class DiagnosticsSource {
 
   /** Header lines for printed reports. */
   async letterhead(db: Db, branchId: string): Promise<Letterhead> {
-    const r = await db.execute<Letterhead>(sql`SELECT o.display_name AS organization, h.name AS hospital, b.name AS branch,
+    const r =
+      await db.execute<Letterhead>(sql`SELECT o.display_name AS organization, h.name AS hospital, b.name AS branch,
                   nullif(concat_ws(', ', coalesce(b.address_line1, h.address_line1), coalesce(b.address_line2, h.address_line2),
                   coalesce(b.city, h.city), coalesce(b.state, h.state), coalesce(b.postal_code, h.postal_code)), '') AS address,
                   coalesce(b.contact_phone, h.contact_phone, o.contact_phone) AS phone,

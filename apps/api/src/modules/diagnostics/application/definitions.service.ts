@@ -38,12 +38,19 @@ export class DefinitionsService {
     private readonly source: DiagnosticsSource,
   ) {}
 
-  private async service(db: Db, serviceId: string): Promise<InvestigationService & { kind: InvestigationKind }> {
+  private async service(
+    db: Db,
+    serviceId: string,
+  ): Promise<InvestigationService & { kind: InvestigationKind }> {
     const s = (await this.source.services(db, [serviceId])).get(serviceId);
     if (!s) throw Errors.notFound('Service');
     if (s.kind !== 'lab' && s.kind !== 'radiology')
       throw Errors.validation([
-        { field: 'serviceId', code: 'not_investigation', message: 'Only lab and radiology services have definitions.' },
+        {
+          field: 'serviceId',
+          code: 'not_investigation',
+          message: 'Only lab and radiology services have definitions.',
+        },
       ]);
     return s as InvestigationService & { kind: InvestigationKind };
   }
@@ -100,7 +107,10 @@ export class DefinitionsService {
       .select()
       .from(investigationDefinitions)
       .where(
-        and(eq(investigationDefinitions.serviceId, service.id), eq(investigationDefinitions.status, 'published')),
+        and(
+          eq(investigationDefinitions.serviceId, service.id),
+          eq(investigationDefinitions.status, 'published'),
+        ),
       );
     if (row) return { id: row.id, number: row.number, definition: row.definition };
     return {

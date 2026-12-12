@@ -64,7 +64,9 @@ export const serviceOrderSchema = z.object({
   cancelledAt: z.string().nullable(),
   /** Processing (Phase 12). */
   dueAt: z.string().nullable(),
-  specimen: z.object({ id: z.string(), number: z.string(), status: z.string() }).nullable(),
+  specimen: z
+    .object({ id: z.string(), number: z.string(), status: z.string(), version: z.number().int() })
+    .nullable(),
   externalLab: z.string().nullable(),
   modality: z.object({ id: z.string(), code: z.string(), name: z.string() }).nullable(),
   scheduledStart: z.string().nullable(),

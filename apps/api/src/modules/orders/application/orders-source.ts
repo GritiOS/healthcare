@@ -29,7 +29,7 @@ export interface OrderableService {
 }
 
 export interface OrderProcessing {
-  specimens: Map<string, { id: string; number: string; status: string }>;
+  specimens: Map<string, { id: string; number: string; status: string; version: number }>;
   modalities: Map<string, { id: string; code: string; name: string }>;
   results: Map<
     string,
@@ -122,7 +122,7 @@ export class OrdersSource {
     const [sp, mo, rs] = await Promise.all([
       specimenIds.length
         ? db.execute<{ id: string; number: string; status: string }>(
-            sql`SELECT id, number, status FROM app.lab_specimens WHERE id IN (${uuidList(specimenIds)})`,
+            sql`SELECT id, number, status, version FROM app.lab_specimens WHERE id IN (${uuidList(specimenIds)})`,
           )
         : none,
       modalityIds.length
@@ -144,7 +144,9 @@ export class OrdersSource {
         : none,
     ]);
     return {
-      specimens: new Map((sp.rows as { id: string; number: string; status: string }[]).map((x) => [x.id, x])),
+      specimens: new Map(
+        (sp.rows as { id: string; number: string; status: string; version: number }[]).map((x) => [x.id, x]),
+      ),
       modalities: new Map((mo.rows as { id: string; code: string; name: string }[]).map((x) => [x.id, x])),
       results: new Map(
         (

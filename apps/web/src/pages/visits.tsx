@@ -25,6 +25,7 @@ import { addDays, browserToday, longDate, timeIn } from '../lib/time';
 import { BranchPicker, useBranchChoice, useScheduleDay } from './appointments';
 import { VisitBillingCard } from './billing';
 import { VisitClinical } from './clinical';
+import { CriticalResults } from './diagnostics';
 
 interface VisitList {
   date: string | null;
@@ -274,6 +275,7 @@ export function WorklistPage() {
             : 'Your visits for today, in order of arrival.'
         }
       />
+      <CriticalResults />
       <Card>
         <div className="w-56">
           <BranchPicker branches={branches} value={branchId} onChange={setBranchId} />

@@ -7,7 +7,12 @@ import type {
   ServiceOrder,
   Visit,
 } from '@hms/contracts';
-import { DIAGNOSIS_CERTAINTIES, DURATION_UNITS, MEDICINE_TIMINGS } from '@hms/contracts';
+import {
+  CANCELLABLE_ORDER_STATUSES,
+  DIAGNOSIS_CERTAINTIES,
+  DURATION_UNITS,
+  MEDICINE_TIMINGS,
+} from '@hms/contracts';
 import {
   Alert,
   ApiError,
@@ -28,6 +33,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactNode, useState } from 'react';
 import { CodePicker, CodeRef } from './code-picker';
 import { ReasonDialog } from './common';
+import { OrderAttachments, OrderStatusBadge } from './diagnostics';
 
 /**
  * Phase 11 (docs/phases/PHASE_11_DIAGNOSIS_PRESCRIPTION.md): diagnosis and prescription editors, investigations,
@@ -43,7 +49,7 @@ const when = (iso: string) =>
 const rupees = (minor: number) =>
   `₹${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Rows of cells on the shared table. */
-function Grid({ columns, rows, empty }: { columns: string[]; rows: ReactNode[][]; empty: string }) {
+export function Grid({ columns, rows, empty }: { columns: string[]; rows: ReactNode[][]; empty: string }) {
   return (
     <Table
       rows={rows.map((cells, i) => ({ i, cells }))}
@@ -781,6 +787,7 @@ export function OrdersCard({ visit: v }: { visit: Visit }) {
   });
   const [adding, setAdding] = useState(false);
   const [cancelling, setCancelling] = useState<ServiceOrder | null>(null);
+  const [files, setFiles] = useState<ServiceOrder | null>(null);
   if (!access.has('order:view')) return null;
   const refresh = () =>
     Promise.all([
@@ -824,14 +831,19 @@ export function OrdersCard({ visit: v }: { visit: Visit }) {
               <Badge tone="warning">Not priced</Badge>
             ),
             o.advisedBy.name,
-            o.status === 'cancelled' ? <Badge tone="neutral">Cancelled: {o.cancelReason}</Badge> : 'Ordered',
-            o.status === 'ordered' && canOrder && o.charge?.status !== 'billed' ? (
-              <Button variant="ghost" onClick={() => setCancelling(o)}>
-                Cancel
-              </Button>
-            ) : (
-              ''
-            ),
+            <OrderStatusBadge key="st" order={o} />,
+            <span key="a" className="flex flex-wrap gap-1">
+              {o.service.kind !== 'procedure' && o.status !== 'cancelled' && (
+                <Button variant="ghost" onClick={() => setFiles(o)}>
+                  Files
+                </Button>
+              )}
+              {CANCELLABLE_ORDER_STATUSES.includes(o.status) && canOrder && o.charge?.status !== 'billed' && (
+                <Button variant="ghost" onClick={() => setCancelling(o)}>
+                  Cancel
+                </Button>
+              )}
+            </span>,
           ])}
           empty="No orders."
         />
@@ -846,6 +858,14 @@ export function OrdersCard({ visit: v }: { visit: Visit }) {
             }}
           />
         )}
+      </Dialog>
+      <Dialog
+        open={!!files}
+        wide
+        title={files ? `Files · ${files.service.name} · ${files.number}` : ''}
+        onClose={() => setFiles(null)}
+      >
+        {files && <OrderAttachments order={files} />}
       </Dialog>
       <ReasonDialog
         title={cancelling ? `Cancel order ${cancelling.number}` : null}
@@ -981,7 +1001,7 @@ export function PatientOrders({ patientId }: { patientId: string }) {
             o.number,
             o.service.name,
             o.encounterNumber,
-            o.status === 'cancelled' ? 'Cancelled' : o.priority === 'urgent' ? 'Ordered (urgent)' : 'Ordered',
+            <OrderStatusBadge key="s" order={o} />,
           ])}
           empty="No orders."
         />

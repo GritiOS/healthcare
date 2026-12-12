@@ -34,6 +34,7 @@ import {
   useApi,
   useAuth,
 } from '@hms/ui';
+import { VisitResults } from './diagnostics';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ReactNode, useState } from 'react';
@@ -133,6 +134,7 @@ export function VisitClinical({ visit: v }: { visit: Visit }) {
       <>
         <VisitPrescription visit={v} />
         <OrdersCard visit={v} />
+        <VisitResults visit={v} />
       </>
     );
   if (docs.isError) return <Alert>{errorMessage(docs.error)}</Alert>;
@@ -152,6 +154,7 @@ export function VisitClinical({ visit: v }: { visit: Visit }) {
       <SingleDocCard ctx={ctx} kind="diagnosis" doc={all.find((d) => d.kind === 'diagnosis')} />
       <SingleDocCard ctx={ctx} kind="prescription" doc={all.find((d) => d.kind === 'prescription')} />
       <OrdersCard visit={v} />
+      <VisitResults visit={v} />
       <TemplateNotesCard ctx={ctx} docs={all.filter((d) => d.kind === 'template_note')} />
       <AttachmentsCard ctx={ctx} />
     </>

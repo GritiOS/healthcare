@@ -261,7 +261,11 @@ export const modalityBookingSchema = z.object({
   end: z.string(),
   status: z.string(),
 });
-export const modalityScheduleSchema = z.object({ data: z.array(modalityBookingSchema) });
+/** Bookings of a modality on a date; times are shown in the branch time zone. */
+export const modalityScheduleSchema = z.object({
+  timeZone: z.string(),
+  data: z.array(modalityBookingSchema),
+});
 
 // --------------------------------------------------------------------------------------------- attachments (R12-10)
 export const uploadAttachmentSchema = z.object({ title: z.string().trim().min(1).max(200) });

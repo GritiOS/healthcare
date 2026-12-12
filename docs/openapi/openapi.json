@@ -65092,12 +65092,18 @@
                                   },
                                   "status": {
                                     "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
                                   "id",
                                   "number",
-                                  "status"
+                                  "status",
+                                  "version"
                                 ],
                                 "additionalProperties": false
                               },
@@ -65493,12 +65499,18 @@
                                   },
                                   "status": {
                                     "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
                                   "id",
                                   "number",
-                                  "status"
+                                  "status",
+                                  "version"
                                 ],
                                 "additionalProperties": false
                               },
@@ -65860,12 +65872,18 @@
                                   },
                                   "status": {
                                     "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
                                   "id",
                                   "number",
-                                  "status"
+                                  "status",
+                                  "version"
                                 ],
                                 "additionalProperties": false
                               },
@@ -66231,12 +66249,18 @@
                             },
                             "status": {
                               "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "id",
                             "number",
-                            "status"
+                            "status",
+                            "version"
                           ],
                           "additionalProperties": false
                         },
@@ -68654,6 +68678,9 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "timeZone": {
+                      "type": "string"
+                    },
                     "data": {
                       "type": "array",
                       "items": {
@@ -68695,6 +68722,7 @@
                     }
                   },
                   "required": [
+                    "timeZone",
                     "data"
                   ],
                   "additionalProperties": false
@@ -68713,18 +68741,6 @@
       "get": {
         "operationId": "LabController_worklist",
         "parameters": [
-          {
-            "name": "kind",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "lab",
-                "radiology"
-              ]
-            }
-          },
           {
             "name": "branchId",
             "required": true,
@@ -68968,12 +68984,18 @@
                                   },
                                   "status": {
                                     "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
                                   "id",
                                   "number",
-                                  "status"
+                                  "status",
+                                  "version"
                                 ],
                                 "additionalProperties": false
                               },
@@ -70164,12 +70186,18 @@
                             },
                             "status": {
                               "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "id",
                             "number",
-                            "status"
+                            "status",
+                            "version"
                           ],
                           "additionalProperties": false
                         },
@@ -72286,18 +72314,6 @@
         "operationId": "RadiologyController_worklist",
         "parameters": [
           {
-            "name": "kind",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "lab",
-                "radiology"
-              ]
-            }
-          },
-          {
             "name": "branchId",
             "required": true,
             "in": "query",
@@ -72540,12 +72556,18 @@
                                   },
                                   "status": {
                                     "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
                                   "id",
                                   "number",
-                                  "status"
+                                  "status",
+                                  "version"
                                 ],
                                 "additionalProperties": false
                               },
@@ -72990,12 +73012,18 @@
                             },
                             "status": {
                               "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "id",
                             "number",
-                            "status"
+                            "status",
+                            "version"
                           ],
                           "additionalProperties": false
                         },
@@ -73334,12 +73362,18 @@
                             },
                             "status": {
                               "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "id",
                             "number",
-                            "status"
+                            "status",
+                            "version"
                           ],
                           "additionalProperties": false
                         },
@@ -75218,12 +75252,18 @@
                                 },
                                 "status": {
                                   "type": "string"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
                                 }
                               },
                               "required": [
                                 "id",
                                 "number",
-                                "status"
+                                "status",
+                                "version"
                               ],
                               "additionalProperties": false
                             },
