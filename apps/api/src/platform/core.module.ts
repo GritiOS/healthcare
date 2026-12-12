@@ -18,6 +18,7 @@ import {
 import { EventHandlerRegistry } from './events/event-handler.registry';
 import { OutboxService } from './events/outbox.service';
 import { NumberingService } from './numbering/numbering.service';
+import { NotificationService, NotificationTemplates } from './notifications/notification.service';
 
 /** Shared platform services available to every module (MODULE_DEPENDENCIES.md §4). */
 @Global()
@@ -39,6 +40,8 @@ import { NumberingService } from './numbering/numbering.service';
     { provide: ENTITLEMENT_PROVIDER, useClass: SubscriptionEntitlementProvider },
     UsageRegistry,
     UsageService,
+    NotificationService,
+    NotificationTemplates,
     SubscriptionStatusCache,
   ],
   exports: [
@@ -58,6 +61,8 @@ import { NumberingService } from './numbering/numbering.service';
     SubscriptionStatusCache,
     UsageRegistry,
     UsageService,
+    NotificationService,
+    NotificationTemplates,
   ],
 })
 export class PlatformCoreModule {}

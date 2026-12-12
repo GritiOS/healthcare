@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AuditEvent, AuditQuery } from '@hms/contracts';
-import { and, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql, SQL } from 'drizzle-orm';
 import { AccessService } from '../authorization/access.service';
 import type { Db } from '../database/database.service';
 import { Errors } from '../http/app-error';
@@ -77,6 +77,26 @@ export class AuditQueryService {
       and(
         eq(auditEvents.resourceType, resourceType),
         inArray(auditEvents.resourceId, resourceIds),
+        excludeActions.length ? notInArray(auditEvents.action, excludeActions) : undefined,
+      ),
+    );
+  }
+
+  /** Events of several resource types at once (for example a patient and the patient's appointments). */
+  async forResourceSets(
+    db: Db,
+    sets: { resourceType: string; ids: string[] }[],
+    q: { cursor?: string; limit: number },
+    excludeActions: string[] = [],
+  ) {
+    const parts = sets
+      .filter((s) => s.ids.length)
+      .map((s) => and(eq(auditEvents.resourceType, s.resourceType), inArray(auditEvents.resourceId, s.ids)));
+    return this.query(
+      db,
+      q as AuditQuery,
+      and(
+        parts.length ? or(...parts) : sql`false`,
         excludeActions.length ? notInArray(auditEvents.action, excludeActions) : undefined,
       ),
     );

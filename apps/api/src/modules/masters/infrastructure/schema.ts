@@ -114,6 +114,7 @@ export const doctorProfiles = app.table('doctor_profiles', {
   qualifications: text('qualifications'),
   primarySpecialtyId: uuid('primary_specialty_id'),
   consultationMinutes: integer('consultation_minutes').notNull().default(15),
+  onlineBooking: boolean('online_booking').notNull().default(false),
   ...standardColumns(),
 });
 export const doctorSpecialties = app.table('doctor_specialties', {

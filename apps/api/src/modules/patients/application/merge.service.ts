@@ -29,14 +29,24 @@ export class PatientLinkRegistry {
     'patient_documents',
   ]);
 
-  /** A table in the `app` schema with `tenant_id`, `id` and `patient_id` columns. */
-  register(table: string): void {
+  private readonly timeline = new Map<string, string>();
+
+  /**
+   * A table in the `app` schema with `tenant_id`, `id` and `patient_id` columns. With `timelineResourceType`, the
+   * audit events of its rows appear on the patient timeline.
+   */
+  register(table: string, opts: { timelineResourceType?: string } = {}): void {
     if (!TABLE_NAME.test(table)) throw new Error(`Invalid table name ${table}`);
     this.tables.add(table);
+    if (opts.timelineResourceType) this.timeline.set(table, opts.timelineResourceType);
   }
 
   list(): string[] {
     return [...this.tables].sort();
+  }
+
+  timelineSources(): { table: string; resourceType: string }[] {
+    return [...this.timeline].map(([table, resourceType]) => ({ table, resourceType }));
   }
 }
 

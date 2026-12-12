@@ -63,6 +63,7 @@ const DEMOGRAPHIC_KEYS = [
   'categoryId',
   'notes',
   'isUnknown',
+  'communicationOptOuts',
 ] as const satisfies (keyof PatientRow)[];
 
 /**
@@ -286,6 +287,7 @@ export class PatientsService {
       categoryId: row.categoryId,
       notes: row.notes,
       allergyStatus: row.allergyStatus,
+      communicationOptOuts: row.communicationOptOuts,
       identifiers: ids.map((i) => ({
         id: i.id,
         type: i.type,

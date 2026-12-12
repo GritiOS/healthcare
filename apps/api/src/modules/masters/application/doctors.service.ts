@@ -97,6 +97,7 @@ export class DoctorsService {
                 .filter((d) => d.membershipId === m.membershipId)
                 .map((d) => d.departmentId),
               consultationMinutes: p.consultationMinutes,
+              onlineBooking: p.onlineBooking,
               version: p.version,
             }
           : null,
@@ -182,6 +183,7 @@ export class DoctorsService {
       qualifications: input.qualifications ?? null,
       primarySpecialtyId: input.primarySpecialtyId ?? null,
       consultationMinutes: input.consultationMinutes,
+      onlineBooking: input.onlineBooking,
     };
     let after;
     if (before) {
@@ -225,6 +227,7 @@ export class DoctorsService {
               'qualifications',
               'primarySpecialtyId',
               'consultationMinutes',
+              'onlineBooking',
             ])
           : {}),
         departmentIds: { from: beforeDepts, to: departmentIds },

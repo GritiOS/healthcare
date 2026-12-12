@@ -3,6 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 import { RoleTemplateSyncJob } from './modules/access';
 import { SubscriptionJobs } from './modules/subscriptions';
+import { AppointmentJobs } from './modules/appointments';
+import { NotificationJobs } from './platform/notifications';
 import { OutboxRelay } from './platform/events';
 import { MaintenanceJobs } from './platform/jobs/maintenance';
 import { loadEnv } from './platform/config';
@@ -16,6 +18,8 @@ async function main(): Promise<void> {
   await app.get(RoleTemplateSyncJob).run();
   await app.get(MaintenanceJobs).start();
   await app.get(SubscriptionJobs).start();
+  await app.get(NotificationJobs).start();
+  await app.get(AppointmentJobs).start();
   app.get(OutboxRelay).start();
 }
 

@@ -34,6 +34,8 @@ const pastDate = isoDate.refine(
   'Date cannot be in the future.',
 );
 
+export const COMMUNICATION_CHANNELS = ['email', 'sms', 'whatsapp'] as const;
+export type CommunicationChannel = (typeof COMMUNICATION_CHANNELS)[number];
 export const PATIENT_SEXES = ['male', 'female', 'other', 'unknown'] as const;
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 export const MARITAL_STATUSES = ['single', 'married', 'divorced', 'widowed', 'separated', 'other'] as const;
@@ -182,6 +184,8 @@ export const updatePatientSchema = z
     preferredLanguage: nullableText(50),
     categoryId: z.uuid().nullable(),
     notes: nullableText(1000),
+    /** Channels the patient does not want messages on (AP-09). */
+    communicationOptOuts: z.array(z.enum(COMMUNICATION_CHANNELS)).max(3),
     /** Set to false to complete an unknown patient (requires a birth date or age). */
     isUnknown: z.literal(false),
   })
@@ -257,6 +261,7 @@ export const patientSchema = patientSummarySchema
     categoryId: z.string().nullable(),
     notes: z.string().nullable(),
     allergyStatus: z.enum(['unknown', 'none_known', 'has_allergies']),
+    communicationOptOuts: z.array(z.enum(COMMUNICATION_CHANNELS)),
     identifiers: z.array(patientIdentifierSchema),
     contacts: z.array(patientContactSchema),
     coverages: z.array(patientCoverageSchema),

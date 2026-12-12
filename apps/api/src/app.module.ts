@@ -4,6 +4,8 @@ import { AccessModule, AccessResolver } from './modules/access';
 import { MastersModule } from './modules/masters';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { PatientsModule } from './modules/patients';
+import { AppointmentsModule } from './modules/appointments';
+import { NotificationsController } from './platform/notifications';
 import { SubscriptionsModule } from './modules/subscriptions';
 import { TenantsModule } from './modules/tenants';
 import { AuditController, PlatformAuditController } from './platform/audit';
@@ -48,8 +50,9 @@ export class AppModule implements NestModule {
         SettingsModule,
         MastersModule,
         PatientsModule,
+        AppointmentsModule,
       ],
-      controllers: [HealthController, AuditController, PlatformAuditController],
+      controllers: [HealthController, AuditController, PlatformAuditController, NotificationsController],
       providers: [
         { provide: PERMISSION_RESOLVER, useExisting: AccessResolver },
         { provide: APP_GUARD, useClass: AuthenticationGuard },

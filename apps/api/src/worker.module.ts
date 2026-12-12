@@ -1,5 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { AccessModule } from './modules/access';
+import { AppointmentsModule } from './modules/appointments';
 import { SubscriptionsModule } from './modules/subscriptions';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { ConfigModule, Env } from './platform/config';
@@ -7,6 +8,8 @@ import { PlatformCoreModule } from './platform/core.module';
 import { DatabaseModule } from './platform/database';
 import { OutboxRelay } from './platform/events';
 import { MaintenanceJobs } from './platform/jobs/maintenance';
+import { NotificationJobs } from './platform/notifications';
+import { StorageModule } from './platform/storage';
 import { loggingModule } from './platform/logging';
 import { RedisModule } from './platform/redis';
 import { ScopesModule } from './platform/scopes';
@@ -26,8 +29,10 @@ export class WorkerModule {
         PlatformCoreModule,
         AccessModule,
         SubscriptionsModule,
+        StorageModule,
+        AppointmentsModule,
       ],
-      providers: [OutboxRelay, MaintenanceJobs],
+      providers: [OutboxRelay, MaintenanceJobs, NotificationJobs],
     };
   }
 }

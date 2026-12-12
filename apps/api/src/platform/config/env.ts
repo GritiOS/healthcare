@@ -32,6 +32,7 @@ export const envSchema = z
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'Must be 32 bytes, base64-encoded.'),
     WEB_APP_URL: z.url().default('http://localhost:5173'),
     ADMIN_APP_URL: z.url().default('http://localhost:5174'),
+    BOOKING_APP_URL: z.url().default('http://localhost:5175'),
     /** Browser origins allowed to call the API with credentials. */
     CORS_ORIGINS: csv,
     COOKIE_SECURE: bool.default(true),

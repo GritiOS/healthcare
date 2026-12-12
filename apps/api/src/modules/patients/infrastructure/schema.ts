@@ -33,6 +33,11 @@ export const patients = app.table('patients', {
     .notNull()
     .default('unknown'),
   notes: text('notes'),
+  communicationOptOuts: text('communication_opt_outs')
+    .array()
+    .$type<('email' | 'sms' | 'whatsapp')[]>()
+    .notNull()
+    .default([]),
   ...standardColumns(),
 });
 export type PatientRow = typeof patients.$inferSelect;

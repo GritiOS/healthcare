@@ -345,6 +345,8 @@ export const putDoctorProfileSchema = z.object({
   specialtyIds: z.array(z.uuid()).max(20).default([]),
   departmentIds: z.array(z.uuid()).max(50).default([]),
   consultationMinutes: z.number().int().min(5).max(240).default(15),
+  /** The doctor appears on the public booking page (Phase 08, R8-2). */
+  onlineBooking: z.boolean().default(false),
 });
 export type PutDoctorProfileInput = z.infer<typeof putDoctorProfileSchema>;
 export const doctorSchema = z.object({
@@ -362,6 +364,7 @@ export const doctorSchema = z.object({
       specialtyIds: z.array(z.string()),
       departmentIds: z.array(z.string()),
       consultationMinutes: z.number().int(),
+      onlineBooking: z.boolean(),
       version: z.number().int(),
     })
     .nullable(),

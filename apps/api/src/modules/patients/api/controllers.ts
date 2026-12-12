@@ -59,6 +59,7 @@ import {
   UploadDocumentInput,
   uploadDocumentSchema,
 } from '@hms/contracts';
+import { sql } from 'drizzle-orm';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { AuditQueryService } from '../../../platform/audit';
@@ -75,7 +76,7 @@ import {
   ZQuery,
 } from '../../../platform/http';
 import { DocumentsService, UploadedFile as File } from '../application/documents.service';
-import { MergeService } from '../application/merge.service';
+import { MergeService, PatientLinkRegistry } from '../application/merge.service';
 import { PatientsService } from '../application/patients.service';
 import { PrivacyService } from '../application/privacy.service';
 import { SummaryService } from '../application/summary.service';
@@ -113,6 +114,7 @@ export class PatientsController {
     private readonly privacy: PrivacyService,
     private readonly merges: MergeService,
     private readonly auditQuery: AuditQueryService,
+    private readonly links: PatientLinkRegistry,
   ) {}
 
   private tx<T>(
@@ -474,7 +476,17 @@ export class PatientsController {
     return this.tx(async (db) => {
       await this.patients.load(db, id);
       const ids = await this.merges.historyIds(db, id);
-      const page = await this.auditQuery.forResources(db, 'patient', ids, q, ACCESS_ACTIONS);
+      const sets = [{ resourceType: 'patient', ids }];
+      for (const src of this.links.timelineSources()) {
+        const r = await db.execute<{ id: string }>(
+          sql`SELECT id FROM ${sql.identifier('app')}.${sql.identifier(src.table)} WHERE patient_id IN (${sql.join(
+            ids.map((x) => sql`${x}::uuid`),
+            sql`, `,
+          )})`,
+        );
+        sets.push({ resourceType: src.resourceType, ids: r.rows.map((x) => x.id) });
+      }
+      const page = await this.auditQuery.forResourceSets(db, sets, q, ACCESS_ACTIONS);
       return {
         data: page.data.map((e) => ({
           id: e.id,
@@ -483,7 +495,7 @@ export class PatientsController {
           actorLabel: e.actorLabel,
           branchId: e.branchId,
           reason: e.reason,
-          patientId: e.resourceId,
+          patientId: e.resourceType === 'patient' ? e.resourceId : id,
           changes: (e.changes as Record<string, unknown> | null) ?? null,
         })),
         page: page.page,

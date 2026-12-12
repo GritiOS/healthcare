@@ -42,6 +42,10 @@ export const TENANT_PERMISSIONS = {
   'patient_document:create': 'Upload patient documents and mark them entered in error',
   'patient:merge': 'Merge duplicate patients and undo merges',
   'privacy_notice:edit': 'Write and publish the privacy notice',
+  'appointment:view': 'View the appointment calendar, queue and waitlist',
+  'appointment:book': 'Book, confirm, reschedule, cancel and check in appointments; manage the waitlist',
+  'queue:manage': 'Issue walk-in tokens and call, complete or release patients in the queue',
+  'notification:view': 'View the message delivery log',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -134,6 +138,10 @@ export const ROLE_TEMPLATES = {
       'patient:edit',
       'patient_document:create',
       'patient:merge',
+      'appointment:view',
+      'appointment:book',
+      'queue:manage',
+      'notification:view',
     ],
   },
   department_head: {
@@ -147,13 +155,23 @@ export const ROLE_TEMPLATES = {
       'role:view',
       'clinical_template:edit',
       'patient:view',
+      'appointment:view',
     ],
   },
   receptionist: {
     name: 'Receptionist',
     description: 'Front desk.',
     defaultScope: 'branch',
-    permissions: [...BASE_VIEW, 'patient:view', 'patient:create', 'patient:edit', 'patient_document:create'],
+    permissions: [
+      ...BASE_VIEW,
+      'patient:view',
+      'patient:create',
+      'patient:edit',
+      'patient_document:create',
+      'appointment:view',
+      'appointment:book',
+      'queue:manage',
+    ],
   },
   doctor: {
     name: 'Doctor',
@@ -166,6 +184,9 @@ export const ROLE_TEMPLATES = {
       'patient:edit',
       'patient_summary:edit',
       'patient_document:create',
+      'appointment:view',
+      'appointment:book',
+      'queue:manage',
     ],
   },
   nurse: {
@@ -178,6 +199,8 @@ export const ROLE_TEMPLATES = {
       'patient:edit',
       'patient_summary:edit',
       'patient_document:create',
+      'appointment:view',
+      'queue:manage',
     ],
   },
   lab_technician: {
@@ -202,7 +225,7 @@ export const ROLE_TEMPLATES = {
     name: 'Billing Executive',
     description: 'Billing counter.',
     defaultScope: 'branch',
-    permissions: [...BASE_VIEW, 'patient:view'],
+    permissions: [...BASE_VIEW, 'patient:view', 'appointment:view'],
   },
   accountant: {
     name: 'Accountant',

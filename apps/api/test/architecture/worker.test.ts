@@ -1,8 +1,10 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { RoleTemplateSyncJob } from '../../src/modules/access';
+import { AppointmentJobs } from '../../src/modules/appointments';
 import { OutboxRelay } from '../../src/platform/events';
 import { MaintenanceJobs } from '../../src/platform/jobs/maintenance';
+import { NotificationJobs } from '../../src/platform/notifications';
 import { WorkerModule } from '../../src/worker.module';
 import { createTestApp, registerTenant, withAdmin } from '../helpers/app';
 import { testEnv } from '../helpers/env';
@@ -23,6 +25,8 @@ describe('worker process', () => {
     try {
       expect(worker.get(OutboxRelay)).toBeDefined();
       expect(worker.get(MaintenanceJobs)).toBeDefined();
+      expect(worker.get(NotificationJobs)).toBeDefined();
+      expect(await worker.get(AppointmentJobs).markNoShows(new Date(0))).toBe(0);
       expect(await worker.get(RoleTemplateSyncJob).run()).toBeGreaterThan(0);
       const restored = await withAdmin((c) =>
         c.query(
