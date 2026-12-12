@@ -103,7 +103,7 @@ export class BillsController extends TenantController {
   @RequirePermission('bill:cancel')
   @AllowWhenReadOnly()
   @ApiContract({
-    summary: 'Cancel a bill without payments; its charges become unbilled (R9-6)',
+    summary: 'Cancel a bill without payments or credit notes; its charges become unbilled (R9-6, R13-5)',
     body: cancelBillSchema,
     response: billSchema,
   })
@@ -119,7 +119,7 @@ export class BillsController extends TenantController {
   @RequirePermission('payment:collect')
   @AllowWhenReadOnly()
   @ApiContract({
-    summary: 'Record a payment and issue a receipt (R9-7)',
+    summary: 'Record a patient or payer payment and issue a receipt (R9-7, R13-7)',
     body: collectPaymentSchema,
     response: billSchema,
     status: 201,

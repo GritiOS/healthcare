@@ -4,19 +4,108 @@ import type { BillingStatus } from '@hms/contracts';
 export const lineTax = (amountMinor: number, rateBp: number): number =>
   Math.floor((amountMinor * rateBp + 5000) / 10000);
 
-/** Bill status after payments (OP-08). */
-export const billStatusFor = (totalMinor: number, paidMinor: number): 'issued' | 'partially_paid' | 'paid' =>
-  paidMinor <= 0
-    ? totalMinor === 0
-      ? 'paid'
-      : 'issued'
-    : paidMinor >= totalMinor
-      ? 'paid'
-      : 'partially_paid';
+/** a × num / den rounded half up, for non-negative values. */
+export const proportion = (a: number, num: number, den: number): number =>
+  den <= 0 ? 0 : Math.floor((a * num * 2 + den) / (den * 2));
+
+/**
+ * Spreads a discount over lines in proportion to their value (R13-1), by largest remainder so the parts add up
+ * exactly. No line gets more than its own value.
+ */
+export const spreadDiscount = (amounts: number[], discount: number): number[] => {
+  const total = amounts.reduce((s, a) => s + a, 0);
+  if (discount <= 0 || total <= 0) return amounts.map(() => 0);
+  const d = Math.min(discount, total);
+  const parts = amounts.map((a) => Math.floor((a * d) / total));
+  let left = d - parts.reduce((s, p) => s + p, 0);
+  const order = amounts
+    .map((a, i) => ({ i, rem: (a * d) % total }))
+    .sort((x, y) => y.rem - x.rem || x.i - y.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    if (parts[i]! < amounts[i]!) {
+      parts[i]! += 1;
+      left -= 1;
+    }
+  }
+  return parts;
+};
+
+/** Discount in paise from a percentage (two decimals) or an amount, never above the subtotal. */
+export const discountAmount = (subtotal: number, kind: 'percent' | 'amount', value: number): number =>
+  Math.min(subtotal, kind === 'percent' ? Math.round((subtotal * Math.round(value * 100)) / 10000) : value);
+
+export interface BillMoney {
+  totalMinor: number;
+  paidMinor: number;
+  creditedMinor: number;
+  refundedMinor: number;
+  payerMinor: number;
+  payerPaidMinor: number;
+  creditedPayerMinor: number;
+}
+
+/** Balances of a bill (R13-3, R13-7). Refunds are paid back to the patient. */
+export const billBalances = (b: BillMoney) => {
+  const owed = b.totalMinor - b.creditedMinor;
+  const kept = b.paidMinor - b.refundedMinor;
+  const payerOwed = b.payerMinor - b.creditedPayerMinor;
+  const patientOwed = owed - payerOwed;
+  const patientKept = kept - b.payerPaidMinor;
+  return {
+    owed,
+    kept,
+    balance: Math.max(0, owed - kept),
+    refundDue: Math.max(0, kept - owed),
+    payerBalance: Math.max(0, payerOwed - b.payerPaidMinor),
+    patientBalance: Math.max(0, patientOwed - patientKept),
+  };
+};
+
+/** Bill status after payments, credit notes and refunds (OP-08, R13-3). */
+export const billStatusFor = (
+  b: Pick<BillMoney, 'totalMinor' | 'paidMinor'> & Partial<BillMoney>,
+): 'issued' | 'partially_paid' | 'paid' | 'credited' => {
+  const credited = b.creditedMinor ?? 0;
+  if (b.totalMinor > 0 && credited >= b.totalMinor) return 'credited';
+  const owed = b.totalMinor - credited;
+  const kept = b.paidMinor - (b.refundedMinor ?? 0);
+  if (kept <= 0) return owed === 0 ? 'paid' : 'issued';
+  return kept >= owed ? 'paid' : 'partially_paid';
+};
+
+/** Tax reversed with part of a line: the rest of the tax when the rest of the value goes (R13-2). */
+export const creditTax = (
+  line: { amountMinor: number; taxMinor: number },
+  done: { amountMinor: number; taxMinor: number },
+  amount: number,
+): number => {
+  const leftAmount = line.amountMinor - done.amountMinor;
+  const leftTax = line.taxMinor - done.taxMinor;
+  if (amount >= leftAmount) return leftTax;
+  return Math.min(leftTax, proportion(line.taxMinor, amount, line.amountMinor));
+};
+
+/** The payer's part of a credit note, in proportion to what each share still owes (R13-7). */
+export const creditPayerPart = (b: BillMoney, creditTotal: number): number => {
+  const owed = b.totalMinor - b.creditedMinor;
+  const payerOwed = b.payerMinor - b.creditedPayerMinor;
+  if (creditTotal >= owed) return payerOwed;
+  return Math.min(payerOwed, proportion(creditTotal, payerOwed, owed));
+};
+
+/** Revenue share of a bill line (R13-11): percentage of the discounted value, or a fixed amount per unit. */
+export const shareAmount = (
+  rule: { basis: 'percent' | 'fixed'; percentBp: number | null; amountMinor: number | null },
+  line: { amountMinor: number; quantity: number },
+): number =>
+  rule.basis === 'percent'
+    ? proportion(line.amountMinor, rule.percentBp ?? 0, 10000)
+    : (rule.amountMinor ?? 0) * line.quantity;
 
 /**
  * Billing status shown on a visit (R9-1): derived from its charges and bills, never stored.
- * Unbilled charges win; then the weakest payment state of the valid bills.
+ * Unbilled charges win; then the weakest payment state of the valid bills. Fully credited bills count as settled.
  */
 export const visitBillingStatus = (
   charges: { status: string }[],

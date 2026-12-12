@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Bill, Payment } from '@hms/contracts';
+import type { IssuerSnapshot } from '../infrastructure/schema';
 import { eq } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
 import { Db } from '../../../platform/database';
@@ -7,7 +8,10 @@ import { Errors } from '../../../platform/http';
 import { PaperSize, PdfService, PdfWriter } from '../../../platform/pdf';
 import { SettingsService } from '../../../platform/settings';
 import { payments } from '../infrastructure/schema';
+import { BillingSource } from './billing-source';
 import { BillsService } from './bills.service';
+import { CreditNotesService } from './credit-notes.service';
+import { MoneyService } from './money.service';
 
 export const money = (minor: number) =>
   `₹${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -25,7 +29,10 @@ const MODES: Record<string, string> = {
   card: 'Card',
   upi: 'UPI',
   bank_transfer: 'Bank transfer',
+  deposit: 'Deposit',
+  other: 'Other',
 };
+const safeName = (n: string) => n.replace(/[^A-Za-z0-9-]+/g, '-');
 
 /** Bill and receipt PDFs (R11-13, R9-11): rendered from the stored bill and its issuer snapshot, never stored. */
 @Injectable()
@@ -35,9 +42,12 @@ export class BillPrintService {
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
     private readonly pdf: PdfService,
+    private readonly creditNotes: CreditNotesService,
+    private readonly money: MoneyService,
+    private readonly source: BillingSource,
   ) {}
 
-  private header(w: PdfWriter, bill: Bill, title: string) {
+  private header(w: PdfWriter, bill: { issuer: IssuerSnapshot }, title: string) {
     const i = bill.issuer;
     w.title(i.organization);
     w.text(i.hospital === i.branch ? i.hospital : `${i.hospital} — ${i.branch}`, { bold: true });
@@ -122,12 +132,29 @@ export class BillPrintService {
           money(l.amountMinor + l.taxMinor),
         ]),
       );
+      if (bill.discountMinor)
+        w.text(
+          `Discount ${money(bill.discountMinor)} (${bill.discountReason}) — included in the amounts above`,
+          {
+            align: 'right',
+          },
+        );
       w.text(`Subtotal ${money(bill.subtotalMinor)}`, { align: 'right' });
       w.text(`Tax ${money(bill.taxMinor)}`, { align: 'right' });
       w.text(`Total ${money(bill.totalMinor)}`, { align: 'right', bold: true });
+      if (bill.creditedMinor) w.text(`Credit notes ${money(bill.creditedMinor)}`, { align: 'right' });
       w.text(`Paid ${money(bill.paidMinor)}`, { align: 'right' });
-      if (bill.status !== 'cancelled')
+      if (bill.refundedMinor) w.text(`Refunded ${money(bill.refundedMinor)}`, { align: 'right' });
+      if (bill.payer)
+        w.text(
+          `Payer share (${bill.payer.name}) ${money(bill.payer.amountMinor - bill.payer.creditedMinor)}, due ${money(bill.payer.balanceMinor)}`,
+          { align: 'right' },
+        );
+      if (bill.status !== 'cancelled') {
         w.text(`Balance ${money(bill.balanceMinor)}`, { align: 'right', bold: true });
+        if (bill.refundDueMinor)
+          w.text(`Refund due ${money(bill.refundDueMinor)}`, { align: 'right', bold: true });
+      }
       const received = bill.payments.filter((p) => p.status === 'received');
       if (received.length) {
         w.heading('Payments');
@@ -141,7 +168,7 @@ export class BillPrintService {
           received.map((p) => [
             p.receiptNumber,
             at(p.receivedAt),
-            MODES[p.mode] ?? p.mode,
+            `${MODES[p.mode] ?? p.mode}${p.payer ? ' (payer)' : ''}`,
             money(p.amountMinor),
           ]),
         );
@@ -206,5 +233,155 @@ export class BillPrintService {
       if (footer) w.text(footer, { muted: true, size: 7.5 });
     });
     return { bytes, fileName: `receipt-${p.receiptNumber.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf` };
+  }
+
+  private async look(db: Db, tenantId: string, branchId: string) {
+    const [size, footer, tz] = await Promise.all([
+      this.paper(db, tenantId, branchId),
+      this.footer(db, tenantId, branchId),
+      this.zone(db, tenantId, branchId),
+    ]);
+    return { size, footer, at: (iso: string) => when(iso, tz) };
+  }
+
+  /** Credit note PDF (R13-2): lines, tax reversed and the original bill. */
+  async creditNotePdf(db: Db, tenantId: string, id: string) {
+    const cn = await this.creditNotes.get(db, id);
+    const bill = await this.bills.get(db, cn.bill.id);
+    const { size, footer, at } = await this.look(db, tenantId, cn.branchId);
+    await this.audit.record(db, {
+      tenantId,
+      action: 'credit_note.printed',
+      resourceType: 'credit_note',
+      resourceId: cn.id,
+      branchId: cn.branchId,
+    });
+    const bytes = await this.pdf.render(size, { title: `Credit note ${cn.number}` }, (w) => {
+      this.header(w, bill, 'Credit note');
+      if (cn.status === 'cancelled')
+        w.banner(`Cancelled on ${at(cn.cancelledAt!)}: ${cn.cancelReason}`, 'danger');
+      w.pairs([
+        ['Credit note', cn.number],
+        ['Date', at(cn.issuedAt)],
+      ]);
+      w.pairs([
+        ['Against bill', cn.bill.number],
+        ['Bill date', at(cn.bill.issuedAt)],
+      ]);
+      w.pairs([
+        ['Patient', cn.patient.name],
+        ['UHID', cn.patient.uhid],
+      ]);
+      w.pairs([['Reason', cn.reason]]);
+      w.space(0.5);
+      w.table(
+        [
+          { header: '#', width: 5 },
+          { header: 'Description', width: 40 },
+          { header: 'SAC/HSN', width: 13 },
+          { header: 'Value', width: 14, align: 'right' },
+          { header: 'Tax', width: 14, align: 'right' },
+          { header: 'Amount', width: 14, align: 'right' },
+        ],
+        cn.lines.map((l) => [
+          String(l.lineNo),
+          l.description,
+          l.sacHsn ?? '',
+          money(l.amountMinor),
+          l.taxRateBp ? `${money(l.taxMinor)} (${l.taxRateBp / 100}%)` : '—',
+          money(l.amountMinor + l.taxMinor),
+        ]),
+      );
+      w.text(`Value ${money(cn.subtotalMinor)}`, { align: 'right' });
+      w.text(`Tax ${money(cn.taxMinor)}`, { align: 'right' });
+      w.text(`Total credited ${money(cn.totalMinor)}`, { align: 'right', bold: true });
+      if (cn.payerMinor) w.text(`Of which payer share ${money(cn.payerMinor)}`, { align: 'right' });
+      w.space(1);
+      w.text('This is a computer-generated document.', { muted: true, size: 7.5 });
+      if (footer) w.text(footer, { muted: true, size: 7.5 });
+    });
+    return { bytes, fileName: `credit-note-${safeName(cn.number)}.pdf` };
+  }
+
+  /** Deposit receipt PDF (R13-6). */
+  async depositPdf(db: Db, tenantId: string, id: string) {
+    const d = await this.money.getDeposit(db, id);
+    const issuer = await this.source.issuer(db, d.branchId);
+    const { size, footer, at } = await this.look(db, tenantId, d.branchId);
+    await this.audit.record(db, {
+      tenantId,
+      action: 'deposit.receipt_printed',
+      resourceType: 'deposit',
+      resourceId: d.id,
+      branchId: d.branchId,
+    });
+    const bytes = await this.pdf.render(size, { title: `Deposit ${d.receiptNumber}` }, (w) => {
+      this.header(w, { issuer }, 'Deposit receipt');
+      if (d.status === 'voided') w.banner(`Voided on ${at(d.voidedAt!)}: ${d.voidReason}`, 'danger');
+      w.pairs([
+        ['Receipt', d.receiptNumber],
+        ['Date', at(d.receivedAt)],
+      ]);
+      w.pairs([
+        ['Patient', d.patient.name],
+        ['UHID', d.patient.uhid],
+      ]);
+      w.space(0.6);
+      w.text(`Deposit received: ${money(d.amountMinor)}`, { bold: true, size: 12 });
+      w.pairs([
+        ['Mode', MODES[d.mode] ?? d.mode],
+        ['Reference', d.reference],
+      ]);
+      w.space(0.4);
+      w.text('Advance against future bills at this hospital. The unused balance is refundable.', {
+        muted: true,
+      });
+      w.space(1);
+      w.text('This is a computer-generated receipt.', { muted: true, size: 7.5 });
+      if (footer) w.text(footer, { muted: true, size: 7.5 });
+    });
+    return { bytes, fileName: `deposit-${safeName(d.receiptNumber)}.pdf` };
+  }
+
+  /** Refund voucher PDF (R13-4). */
+  async refundPdf(db: Db, tenantId: string, id: string) {
+    const r = await this.money.getRefund(db, id);
+    const issuer = await this.source.issuer(db, r.branchId);
+    const { size, footer, at } = await this.look(db, tenantId, r.branchId);
+    await this.audit.record(db, {
+      tenantId,
+      action: 'refund.printed',
+      resourceType: 'refund',
+      resourceId: r.id,
+      branchId: r.branchId,
+    });
+    const bytes = await this.pdf.render(size, { title: `Refund ${r.number}` }, (w) => {
+      this.header(w, { issuer }, 'Refund voucher');
+      if (r.status === 'voided') w.banner(`Voided on ${at(r.voidedAt!)}: ${r.voidReason}`, 'danger');
+      w.pairs([
+        ['Refund', r.number],
+        ['Date', at(r.paidAt)],
+      ]);
+      w.pairs([
+        ['Patient', r.patient.name],
+        ['UHID', r.patient.uhid],
+      ]);
+      w.pairs([
+        [r.bill ? 'Against bill' : 'Against deposit', r.bill?.number ?? r.deposit?.receiptNumber ?? ''],
+      ]);
+      w.space(0.6);
+      w.text(`Amount refunded: ${money(r.amountMinor)}`, { bold: true, size: 12 });
+      w.pairs([
+        ['Mode', MODES[r.mode] ?? r.mode],
+        ['Reference', r.reference],
+      ]);
+      w.pairs([['Reason', r.reason]]);
+      w.space(1.5);
+      w.text('Received by (signature): ____________________', {});
+      w.space(1);
+      w.text('This is a computer-generated document.', { muted: true, size: 7.5 });
+      if (footer) w.text(footer, { muted: true, size: 7.5 });
+    });
+    return { bytes, fileName: `refund-${safeName(r.number)}.pdf` };
   }
 }

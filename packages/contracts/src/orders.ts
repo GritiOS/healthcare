@@ -55,6 +55,8 @@ export const serviceOrderSchema = z.object({
   priority: z.enum(ORDER_PRIORITIES),
   clinicalNote: z.string().nullable(),
   advisedBy: ref,
+  /** Referring doctor of a direct visit (free text, R13-8). */
+  referringDoctor: z.string().nullable(),
   orderedBy: ref,
   orderedAt: z.string(),
   /** Charge at the tariff price; null when the service has no price (R11-7). */

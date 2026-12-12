@@ -48,7 +48,13 @@ export class ChargesService {
     db: Db,
     tenantId: string,
     ctx: ChargeContext,
-    input: { serviceId: string; quantity: number; origin: 'consultation' | 'manual' | 'order' },
+    input: {
+      serviceId: string;
+      quantity: number;
+      origin: 'consultation' | 'manual' | 'order';
+      /** Doctor credited with the service for revenue share (R13-11). */
+      doctorId?: string | null;
+    },
   ): Promise<ChargeRow | null> {
     const service = await this.source.service(db, input.serviceId);
     if (!service?.isActive) {
@@ -73,6 +79,8 @@ export class ChargesService {
         },
       ]);
     }
+    if (input.doctorId && input.origin === 'manual' && !(await this.source.isMember(db, input.doctorId)))
+      throw Errors.validation([{ field: 'doctorId', code: 'not_found', message: 'Doctor not found.' }]);
     const amount = tariff.amountMinor * input.quantity;
     const actor = actorId();
     const [row] = await db
@@ -95,6 +103,7 @@ export class ChargesService {
         taxMinor: lineTax(amount, service.taxRateBp),
         tariffId: tariff.id,
         origin: input.origin,
+        doctorMembershipId: input.doctorId ?? null,
         createdBy: actor,
         updatedBy: actor,
       })
@@ -237,7 +246,13 @@ export class ChargesService {
   }
 
   async describe(db: Db, rows: ChargeRow[]): Promise<Charge[]> {
-    const codes = await this.source.serviceCodes(db, [...new Set(rows.map((r) => r.serviceId))]);
+    const [codes, doctors] = await Promise.all([
+      this.source.serviceCodes(db, [...new Set(rows.map((r) => r.serviceId))]),
+      this.source.members(
+        db,
+        rows.map((r) => r.doctorMembershipId),
+      ),
+    ]);
     return rows.map((r) => ({
       id: r.id,
       encounterId: r.encounterId,
@@ -249,6 +264,9 @@ export class ChargesService {
       taxRateBp: r.taxRateBp,
       taxMinor: r.taxMinor,
       origin: r.origin,
+      doctor: r.doctorMembershipId
+        ? { id: r.doctorMembershipId, name: doctors.get(r.doctorMembershipId) ?? '' }
+        : null,
       status: r.status,
       billId: r.billId,
       cancelReason: r.cancelReason,

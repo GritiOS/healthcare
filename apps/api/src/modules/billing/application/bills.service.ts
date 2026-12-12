@@ -1,32 +1,64 @@
 import { Injectable } from '@nestjs/common';
-import type { Bill, BillingStatus, CollectPaymentInput, VisitBilling } from '@hms/contracts';
+import type {
+  ApplyDepositInput,
+  Bill,
+  BillingStatus,
+  CollectPaymentInput,
+  IssueBillInput,
+  VisitBilling,
+} from '@hms/contracts';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
-import { RequestContextStore } from '../../../platform/context';
+import { AccessService } from '../../../platform/authorization';
 import { Db, newId } from '../../../platform/database';
+import { EntitlementService } from '../../../platform/entitlements';
 import { Errors } from '../../../platform/http';
 import { DocumentNumberService } from '../../../platform/numbering';
 import { SettingsService } from '../../../platform/settings';
-import { billStatusFor, visitBillingStatus } from '../domain/rules';
-import { BillRow, billLines, bills, charges, PaymentRow, payments } from '../infrastructure/schema';
+import {
+  billBalances,
+  billStatusFor,
+  discountAmount,
+  lineTax,
+  spreadDiscount,
+  visitBillingStatus,
+} from '../domain/rules';
+import {
+  BillRow,
+  billLines,
+  bills,
+  charges,
+  creditNoteLines,
+  creditNotes,
+  deposits,
+  discountApprovals,
+  PaymentRow,
+  payments,
+  refunds,
+} from '../infrastructure/schema';
 import { BillingSource } from './billing-source';
+import { actorId, CashDay, iso } from './cash-day';
 import { ChargeContext, ChargesService } from './charges.service';
+import { RevenueShareService } from './revenue-share.service';
 
-const actorId = () => RequestContextStore.get()?.actor?.id ?? null;
-const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const rupees = (minor: number) => (minor / 100).toFixed(2);
 
-/** Basic OPD bills, payments and receipts (ADJ-05, R9-6, R9-7, OP-08, OP-09). */
+/** OPD bills, payments and receipts (ADJ-05, R9-6, R9-7, OP-08, OP-09) with discounts and payer share (R13-1, R13-7). */
 @Injectable()
 export class BillsService {
   constructor(
     private readonly audit: AuditService,
+    private readonly access: AccessService,
     private readonly charges: ChargesService,
     private readonly numbers: DocumentNumberService,
     private readonly settings: SettingsService,
+    private readonly entitlements: EntitlementService,
     private readonly source: BillingSource,
+    private readonly cashDay: CashDay,
+    private readonly shares: RevenueShareService,
   ) {}
 
-  private async load(db: Db, id: string, permission: string, lock = false): Promise<BillRow> {
+  async load(db: Db, id: string, permission: string, lock = false): Promise<BillRow> {
     const q = db.select().from(bills).where(eq(bills.id, id));
     const [row] = lock ? await q.for('update') : await q;
     if (!row) throw Errors.notFound('Bill');
@@ -34,47 +66,114 @@ export class BillsService {
     return row;
   }
 
+  private async can(db: Db, branchId: string, permission: string): Promise<boolean> {
+    const chain = await this.access.chain(db, 'branch', branchId);
+    return !!chain && this.access.covers(permission, chain);
+  }
+
   async describe(db: Db, rows: BillRow[]): Promise<Bill[]> {
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
-    const [lines, pays, numbers] = await Promise.all([
+    const [lines, pays, numbers, notes, credited, refundRows] = await Promise.all([
       db.select().from(billLines).where(inArray(billLines.billId, ids)).orderBy(asc(billLines.lineNo)),
       db.select().from(payments).where(inArray(payments.billId, ids)).orderBy(asc(payments.receivedAt)),
       this.source.encounterNumbers(db, [...new Set(rows.map((r) => r.encounterId))]),
+      db
+        .select()
+        .from(creditNotes)
+        .where(inArray(creditNotes.billId, ids))
+        .orderBy(asc(creditNotes.issuedAt)),
+      db
+        .select({
+          billLineId: creditNoteLines.billLineId,
+          amount: sql<string>`sum(${creditNoteLines.amountMinor})`,
+          tax: sql<string>`sum(${creditNoteLines.taxMinor})`,
+        })
+        .from(creditNoteLines)
+        .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
+        .where(and(inArray(creditNotes.billId, ids), eq(creditNotes.status, 'issued')))
+        .groupBy(creditNoteLines.billLineId),
+      db.select().from(refunds).where(inArray(refunds.billId, ids)).orderBy(asc(refunds.paidAt)),
     ]);
-    return rows.map((r) => ({
-      id: r.id,
-      number: r.number,
-      branchId: r.branchId,
-      encounterId: r.encounterId,
-      encounterNumber: numbers.get(r.encounterId) ?? '',
-      patient: { id: r.patientId, name: r.patientName, uhid: r.patientUhid },
-      issuer: r.issuer,
-      lines: lines
-        .filter((l) => l.billId === r.id)
-        .map((l) => ({
-          lineNo: l.lineNo,
-          description: l.description,
-          sacHsn: l.sacHsn,
-          quantity: l.quantity,
-          unitPriceMinor: l.unitPriceMinor,
-          amountMinor: l.amountMinor,
-          taxRateBp: l.taxRateBp,
-          taxMinor: l.taxMinor,
-        })),
-      subtotalMinor: r.subtotalMinor,
-      taxMinor: r.taxMinor,
-      totalMinor: r.totalMinor,
-      paidMinor: r.paidMinor,
-      balanceMinor: r.status === 'cancelled' ? 0 : r.totalMinor - r.paidMinor,
-      status: r.status,
-      issuedAt: r.issuedAt.toISOString(),
-      issuedBy: r.issuedBy,
-      cancelReason: r.cancelReason,
-      cancelledAt: iso(r.cancelledAt),
-      payments: pays.filter((p) => p.billId === r.id).map(toPayment),
-      version: r.version,
-    }));
+    const creditedBy = new Map(
+      credited.map((c) => [c.billLineId, { a: Number(c.amount), t: Number(c.tax) }]),
+    );
+    return rows.map((r) => {
+      const bal = billBalances(r);
+      const cancelled = r.status === 'cancelled';
+      return {
+        id: r.id,
+        number: r.number,
+        branchId: r.branchId,
+        encounterId: r.encounterId,
+        encounterNumber: numbers.get(r.encounterId) ?? '',
+        patient: { id: r.patientId, name: r.patientName, uhid: r.patientUhid },
+        issuer: r.issuer,
+        lines: lines
+          .filter((l) => l.billId === r.id)
+          .map((l) => ({
+            id: l.id,
+            lineNo: l.lineNo,
+            description: l.description,
+            sacHsn: l.sacHsn,
+            quantity: l.quantity,
+            unitPriceMinor: l.unitPriceMinor,
+            amountMinor: l.amountMinor,
+            taxRateBp: l.taxRateBp,
+            taxMinor: l.taxMinor,
+            discountMinor: l.discountMinor,
+            creditedMinor: creditedBy.get(l.id)?.a ?? 0,
+            creditedTaxMinor: creditedBy.get(l.id)?.t ?? 0,
+          })),
+        subtotalMinor: r.subtotalMinor,
+        taxMinor: r.taxMinor,
+        totalMinor: r.totalMinor,
+        discountMinor: r.discountMinor,
+        discountReason: r.discountReason,
+        payer: r.payerCoverageId
+          ? {
+              coverageId: r.payerCoverageId,
+              name: r.payerName ?? '',
+              amountMinor: r.payerMinor,
+              creditedMinor: r.creditedPayerMinor,
+              paidMinor: r.payerPaidMinor,
+              balanceMinor: cancelled ? 0 : bal.payerBalance,
+            }
+          : null,
+        paidMinor: r.paidMinor,
+        creditedMinor: r.creditedMinor,
+        refundedMinor: r.refundedMinor,
+        balanceMinor: cancelled ? 0 : bal.balance,
+        patientBalanceMinor: cancelled ? 0 : bal.patientBalance,
+        refundDueMinor: cancelled ? 0 : bal.refundDue,
+        status: r.status,
+        issuedAt: r.issuedAt.toISOString(),
+        issuedBy: r.issuedBy,
+        cancelReason: r.cancelReason,
+        cancelledAt: iso(r.cancelledAt),
+        payments: pays.filter((p) => p.billId === r.id).map(toPayment),
+        creditNotes: notes
+          .filter((n) => n.billId === r.id)
+          .map((n) => ({
+            id: n.id,
+            number: n.number,
+            totalMinor: n.totalMinor,
+            status: n.status,
+            issuedAt: n.issuedAt.toISOString(),
+          })),
+        refunds: refundRows
+          .filter((f) => f.billId === r.id)
+          .map((f) => ({
+            id: f.id,
+            number: f.number,
+            amountMinor: f.amountMinor,
+            mode: f.mode,
+            status: f.status,
+            paidAt: f.paidAt.toISOString(),
+          })),
+        version: r.version,
+      };
+    });
   }
 
   async get(db: Db, id: string): Promise<Bill> {
@@ -83,10 +182,8 @@ export class BillsService {
 
   async list(db: Db, tenantId: string, q: { branchId: string; date?: string }) {
     await this.charges.assertBranch(db, q.branchId, 'bill:view');
-    const tz = await this.timeZone(db, tenantId, q.branchId);
-    const date =
-      q.date ??
-      (await db.execute<{ d: string }>(sql`SELECT (now() AT TIME ZONE ${tz})::date::text AS d`)).rows[0]!.d;
+    const tz = await this.cashDay.timeZone(db, tenantId, q.branchId);
+    const date = q.date ?? (await this.cashDay.dateOf(db, tenantId, q.branchId));
     const rows = await db
       .select()
       .from(bills)
@@ -100,13 +197,6 @@ export class BillsService {
       .limit(500);
     const data = (await this.describe(db, rows)).map(({ lines: _l, issuer: _i, ...b }) => b);
     return { date, data };
-  }
-
-  private timeZone(db: Db, tenantId: string, branchId: string) {
-    return this.settings.value<string>(db, tenantId, 'general.timeZone', {
-      scopeType: 'branch',
-      scopeId: branchId,
-    });
   }
 
   /** Billing of one visit: charges, bills and the derived status (R9-1). */
@@ -164,8 +254,60 @@ export class BillsService {
     );
   }
 
-  /** Issues a numbered bill from the visit's unbilled charges (R9-6). */
-  async issue(db: Db, tenantId: string, ctx: ChargeContext): Promise<Bill> {
+  /**
+   * Checks a discount against the limit (R13-1, BL-02): within `billing.discountLimitPercent` with
+   * `bill:discount`; above it with `discount:approve` or an approved, unused, unexpired approval for the patient.
+   */
+  private async checkDiscount(
+    db: Db,
+    tenantId: string,
+    ctx: ChargeContext,
+    subtotal: number,
+    discount: number,
+    approvalId: string | undefined,
+  ): Promise<string | null> {
+    await this.charges.assertBranch(db, ctx.branchId, 'bill:discount');
+    const limitPercent = await this.settings.value<number>(db, tenantId, 'billing.discountLimitPercent', {
+      scopeType: 'branch',
+      scopeId: ctx.branchId,
+    });
+    const limit = Math.floor((subtotal * limitPercent) / 100);
+    if (approvalId) {
+      const [a] = await db
+        .select()
+        .from(discountApprovals)
+        .where(eq(discountApprovals.id, approvalId))
+        .for('update');
+      const problem = !a
+        ? 'Discount approval not found.'
+        : a.patientId !== ctx.patientId || (a.encounterId && a.encounterId !== ctx.encounterId)
+          ? 'This approval is for another patient or visit.'
+          : a.status !== 'approved'
+            ? `This approval is ${a.status === 'used' ? 'already used' : a.status}.`
+            : a.validUntil <= new Date()
+              ? 'This approval has expired.'
+              : a.maxAmountMinor < discount
+                ? `This approval covers up to ${rupees(a.maxAmountMinor)}.`
+                : null;
+      if (problem)
+        throw Errors.validation([{ field: 'discount.approvalId', code: 'approval', message: problem }]);
+      return a!.id;
+    }
+    if (discount <= limit || (await this.can(db, ctx.branchId, 'discount:approve'))) return null;
+    throw Errors.validation([
+      {
+        field: 'discount.value',
+        code: 'over_limit',
+        message: `Discounts above ${limitPercent}% (${rupees(limit)}) need an approval.`,
+      },
+    ]);
+  }
+
+  /**
+   * Issues a numbered bill from the visit's unbilled charges (R9-6), with an optional discount spread over the
+   * lines before tax (R13-1) and an optional payer share (R13-7). Stores revenue-share accruals (R13-11).
+   */
+  async issue(db: Db, tenantId: string, ctx: ChargeContext, input: IssueBillInput = {}): Promise<Bill> {
     await this.charges.assertBranch(db, ctx.branchId, 'bill:create');
     const open = await db
       .select()
@@ -176,9 +318,45 @@ export class BillsService {
     if (!open.length) throw Errors.invalidTransition('This visit has no unbilled charges.');
     const patient = await this.source.patient(db, ctx.patientId);
     if (!patient) throw Errors.notFound('Patient');
+    const gross = open.reduce((s, c) => s + c.amountMinor, 0);
+    const discount = input.discount ? discountAmount(gross, input.discount.kind, input.discount.value) : 0;
+    let approvalId: string | null = null;
+    if (input.discount) {
+      if (discount <= 0)
+        throw Errors.validation([
+          { field: 'discount.value', code: 'zero', message: 'The discount is zero.' },
+        ]);
+      approvalId = await this.checkDiscount(db, tenantId, ctx, gross, discount, input.discount.approvalId);
+    }
+    const parts = spreadDiscount(
+      open.map((c) => c.amountMinor),
+      discount,
+    );
+    const priced = open.map((c, i) => {
+      const amount = c.amountMinor - parts[i]!;
+      return { c, discount: parts[i]!, amount, tax: parts[i] ? lineTax(amount, c.taxRateBp) : c.taxMinor };
+    });
+    const subtotal = priced.reduce((s, p) => s + p.amount, 0);
+    const tax = priced.reduce((s, p) => s + p.tax, 0);
+    const total = subtotal + tax;
+    let payer: { coverageId: string; name: string; amount: number } | null = null;
+    if (input.payer) {
+      await this.entitlements.assertFeature(db, tenantId, 'billing.advanced');
+      const cov = await this.source.coverage(db, input.payer.coverageId);
+      const today = await this.cashDay.dateOf(db, tenantId, ctx.branchId);
+      const problem = !cov
+        ? 'Coverage not found.'
+        : cov.patientId !== ctx.patientId
+          ? 'This coverage belongs to another patient.'
+          : !cov.active || !cov.validOn(today)
+            ? 'This coverage is not active today.'
+            : input.payer.amountMinor > total
+              ? `The payer share cannot be more than the bill (${rupees(total)}).`
+              : null;
+      if (problem) throw Errors.validation([{ field: 'payer', code: 'coverage', message: problem }]);
+      payer = { coverageId: input.payer.coverageId, name: cov!.payerName, amount: input.payer.amountMinor };
+    }
     const { number } = await this.numbers.issue(db, tenantId, 'bill', ctx.branchId);
-    const subtotal = open.reduce((s, c) => s + c.amountMinor, 0);
-    const tax = open.reduce((s, c) => s + c.taxMinor, 0);
     const actor = actorId();
     const [bill] = await db
       .insert(bills)
@@ -195,29 +373,39 @@ export class BillsService {
         issuer: await this.source.issuer(db, ctx.branchId),
         subtotalMinor: subtotal,
         taxMinor: tax,
-        totalMinor: subtotal + tax,
-        status: billStatusFor(subtotal + tax, 0),
+        totalMinor: total,
+        discountMinor: discount,
+        discountReason: input.discount?.reason ?? null,
+        discountApprovalId: approvalId,
+        payerCoverageId: payer?.coverageId ?? null,
+        payerName: payer?.name ?? null,
+        payerMinor: payer?.amount ?? 0,
+        status: billStatusFor({ totalMinor: total, paidMinor: 0 }),
         issuedBy: actor,
         createdBy: actor,
         updatedBy: actor,
       })
       .returning();
-    await db.insert(billLines).values(
-      open.map((c, i) => ({
-        id: newId(),
-        tenantId,
-        billId: bill!.id,
-        chargeId: c.id,
-        lineNo: i + 1,
-        description: c.description,
-        sacHsn: c.sacHsn,
-        quantity: c.quantity,
-        unitPriceMinor: c.unitPriceMinor,
-        amountMinor: c.amountMinor,
-        taxRateBp: c.taxRateBp,
-        taxMinor: c.taxMinor,
-      })),
-    );
+    const lines = await db
+      .insert(billLines)
+      .values(
+        priced.map((p, i) => ({
+          id: newId(),
+          tenantId,
+          billId: bill!.id,
+          chargeId: p.c.id,
+          lineNo: i + 1,
+          description: p.c.description,
+          sacHsn: p.c.sacHsn,
+          quantity: p.c.quantity,
+          unitPriceMinor: p.c.unitPriceMinor,
+          amountMinor: p.amount,
+          taxRateBp: p.c.taxRateBp,
+          taxMinor: p.tax,
+          discountMinor: p.discount,
+        })),
+      )
+      .returning();
     await db
       .update(charges)
       .set({
@@ -232,25 +420,52 @@ export class BillsService {
           open.map((c) => c.id),
         ),
       );
+    if (approvalId)
+      await db
+        .update(discountApprovals)
+        .set({
+          status: 'used',
+          usedBillId: bill!.id,
+          version: sql`${discountApprovals.version} + 1`,
+          updatedAt: new Date(),
+          updatedBy: actor,
+        })
+        .where(eq(discountApprovals.id, approvalId));
+    await this.shares.accrueBill(db, tenantId, bill!, lines, open);
     await this.audit.record(db, {
       tenantId,
       action: 'bill.issued',
       resourceType: 'bill',
       resourceId: bill!.id,
       branchId: ctx.branchId,
-      changes: { number, encounterId: ctx.encounterId, totalMinor: bill!.totalMinor, lines: open.length },
+      changes: {
+        number,
+        encounterId: ctx.encounterId,
+        totalMinor: total,
+        lines: open.length,
+        ...(discount ? { discountMinor: discount, approvalId } : {}),
+        ...(payer ? { payerMinor: payer.amount } : {}),
+      },
+      ...(input.discount ? { reason: input.discount.reason } : {}),
     });
     return (await this.describe(db, [bill!]))[0]!;
   }
 
-  /** Cancels a bill without payments; its charges become unbilled again (R9-6, OP-08). */
+  /**
+   * Cancels a bill without payments or credit notes; its charges become unbilled again (R9-6, OP-08). Paid bills
+   * are corrected with a full credit note and a refund (R13-5).
+   */
   async cancel(db: Db, tenantId: string, id: string, version: number, reason: string): Promise<Bill> {
     const row = await this.load(db, id, 'bill:cancel', true);
     if (row.version !== version) throw Errors.versionMismatch();
     if (row.status === 'cancelled') throw Errors.invalidTransition('This bill is already cancelled.');
     if (row.paidMinor > 0)
       throw Errors.invalidTransition(
-        'This bill has payments. Void the payments first; refunds arrive with full billing.',
+        'This bill has payments. Issue a full credit note and refund the payments instead.',
+      );
+    if (row.creditedMinor > 0)
+      throw Errors.invalidTransition(
+        'This bill has credit notes. Credit the rest of it instead of cancelling.',
       );
     const [after] = await db
       .update(bills)
@@ -270,6 +485,7 @@ export class BillsService {
       .update(charges)
       .set({ status: 'unbilled', billId: null, version: sql`${charges.version} + 1`, updatedAt: new Date() })
       .where(and(eq(charges.billId, id), eq(charges.status, 'billed')));
+    await this.shares.reverseBill(db, tenantId, id);
     await this.audit.record(db, {
       tenantId,
       action: 'bill.cancelled',
@@ -282,20 +498,39 @@ export class BillsService {
     return (await this.describe(db, [after]))[0]!;
   }
 
-  /** Records a payment with a receipt number; never more than the balance (R9-7). */
-  async collect(db: Db, tenantId: string, billId: string, input: CollectPaymentInput): Promise<Bill> {
-    const row = await this.load(db, billId, 'payment:collect', true);
-    if (row.status === 'cancelled') throw Errors.invalidTransition('This bill is cancelled.');
-    const balance = row.totalMinor - row.paidMinor;
-    if (balance <= 0) throw Errors.invalidTransition('This bill is already paid.');
-    if (input.amountMinor > balance)
-      throw Errors.validation([
-        {
-          field: 'amountMinor',
-          code: 'over_balance',
-          message: `The amount is more than the balance (${(balance / 100).toFixed(2)}).`,
-        },
-      ]);
+  /** Recalculates the status after a money change and saves the bill. */
+  async saveMoney(db: Db, row: BillRow, patch: Partial<BillRow>): Promise<BillRow> {
+    const next = { ...row, ...patch };
+    const [after] = await db
+      .update(bills)
+      .set({
+        paidMinor: next.paidMinor,
+        payerPaidMinor: next.payerPaidMinor,
+        creditedMinor: next.creditedMinor,
+        creditedPayerMinor: next.creditedPayerMinor,
+        refundedMinor: next.refundedMinor,
+        status: billStatusFor(next),
+        version: sql`${bills.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(eq(bills.id, row.id))
+      .returning();
+    return after!;
+  }
+
+  private async insertPayment(
+    db: Db,
+    tenantId: string,
+    row: BillRow,
+    values: {
+      amountMinor: number;
+      mode: PaymentRow['mode'];
+      reference: string | null;
+      payer: boolean;
+      depositId: string | null;
+    },
+  ): Promise<PaymentRow> {
     const { number } = await this.numbers.issue(db, tenantId, 'receipt', row.branchId);
     const actor = actorId();
     const [payment] = await db
@@ -307,50 +542,133 @@ export class BillsService {
         hospitalId: row.hospitalId,
         branchId: row.branchId,
         patientId: row.patientId,
-        billId,
-        amountMinor: input.amountMinor,
-        mode: input.mode,
-        reference: input.reference ?? null,
+        billId: row.id,
+        ...values,
         receivedBy: actor,
         createdBy: actor,
         updatedBy: actor,
       })
       .returning();
-    const paid = row.paidMinor + input.amountMinor;
-    const [after] = await db
-      .update(bills)
-      .set({
-        paidMinor: paid,
-        status: billStatusFor(row.totalMinor, paid),
-        version: sql`${bills.version} + 1`,
-        updatedAt: new Date(),
-        updatedBy: actor,
-      })
-      .where(eq(bills.id, billId))
-      .returning();
+    return payment!;
+  }
+
+  private overBalance(balance: number, field = 'amountMinor') {
+    return Errors.validation([
+      { field, code: 'over_balance', message: `The amount is more than the balance (${rupees(balance)}).` },
+    ]);
+  }
+
+  /** Records a patient or payer payment with a receipt number; never more than that share's balance (R9-7, BL-04). */
+  async collect(db: Db, tenantId: string, billId: string, input: CollectPaymentInput): Promise<Bill> {
+    const row = await this.load(db, billId, 'payment:collect', true);
+    if (row.status === 'cancelled') throw Errors.invalidTransition('This bill is cancelled.');
+    await this.cashDay.assertOpenNow(db, tenantId, row.branchId);
+    const bal = billBalances(row);
+    if (input.payer && !row.payerCoverageId)
+      throw Errors.validation([
+        { field: 'payer', code: 'no_payer', message: 'This bill has no payer share.' },
+      ]);
+    const balance = input.payer ? bal.payerBalance : bal.patientBalance;
+    if (balance <= 0)
+      throw Errors.invalidTransition(
+        input.payer ? 'The payer share is already paid.' : 'This bill is already paid.',
+      );
+    if (input.amountMinor > balance) throw this.overBalance(balance);
+    const payment = await this.insertPayment(db, tenantId, row, {
+      amountMinor: input.amountMinor,
+      mode: input.mode,
+      reference: input.reference ?? null,
+      payer: !!input.payer,
+      depositId: null,
+    });
+    const after = await this.saveMoney(db, row, {
+      paidMinor: row.paidMinor + input.amountMinor,
+      payerPaidMinor: row.payerPaidMinor + (input.payer ? input.amountMinor : 0),
+    });
     await this.audit.record(db, {
       tenantId,
       action: 'payment.received',
       resourceType: 'payment',
-      resourceId: payment!.id,
+      resourceId: payment.id,
       branchId: row.branchId,
-      changes: { receipt: number, bill: row.number, amountMinor: input.amountMinor, mode: input.mode },
+      changes: {
+        receipt: payment.receiptNumber,
+        bill: row.number,
+        amountMinor: input.amountMinor,
+        mode: input.mode,
+        ...(input.payer ? { payer: true } : {}),
+      },
     });
-    return (await this.describe(db, [after!]))[0]!;
+    return (await this.describe(db, [after]))[0]!;
   }
 
-  /** Voids a wrongly entered payment on the day it was received (R9-7). The receipt stays, marked void. */
+  /** Pays part of the patient share from one of the patient's deposits (R13-6). */
+  async applyDeposit(db: Db, tenantId: string, billId: string, input: ApplyDepositInput): Promise<Bill> {
+    const row = await this.load(db, billId, 'payment:collect', true);
+    if (row.status === 'cancelled') throw Errors.invalidTransition('This bill is cancelled.');
+    const [dep] = await db.select().from(deposits).where(eq(deposits.id, input.depositId)).for('update');
+    if (!dep || dep.patientId !== row.patientId || dep.hospitalId !== row.hospitalId)
+      throw Errors.validation([
+        { field: 'depositId', code: 'not_found', message: 'No deposit of this patient at this hospital.' },
+      ]);
+    if (dep.status !== 'received') throw Errors.invalidTransition('This deposit is void.');
+    const depositLeft = dep.amountMinor - dep.appliedMinor - dep.refundedMinor;
+    if (input.amountMinor > depositLeft)
+      throw Errors.validation([
+        {
+          field: 'amountMinor',
+          code: 'over_deposit',
+          message: `The deposit has ${rupees(depositLeft)} left.`,
+        },
+      ]);
+    const balance = billBalances(row).patientBalance;
+    if (balance <= 0) throw Errors.invalidTransition('The patient share is already paid.');
+    if (input.amountMinor > balance) throw this.overBalance(balance);
+    const payment = await this.insertPayment(db, tenantId, row, {
+      amountMinor: input.amountMinor,
+      mode: 'deposit',
+      reference: dep.receiptNumber,
+      payer: false,
+      depositId: dep.id,
+    });
+    await db
+      .update(deposits)
+      .set({
+        appliedMinor: dep.appliedMinor + input.amountMinor,
+        version: sql`${deposits.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(eq(deposits.id, dep.id));
+    const after = await this.saveMoney(db, row, { paidMinor: row.paidMinor + input.amountMinor });
+    await this.audit.record(db, {
+      tenantId,
+      action: 'deposit.applied',
+      resourceType: 'payment',
+      resourceId: payment.id,
+      branchId: row.branchId,
+      changes: {
+        receipt: payment.receiptNumber,
+        bill: row.number,
+        deposit: dep.receiptNumber,
+        amountMinor: input.amountMinor,
+      },
+    });
+    return (await this.describe(db, [after]))[0]!;
+  }
+
+  /**
+   * Voids a wrongly entered payment on the day it was received, unless its cashier closed the day (R9-7, BL-06).
+   * The receipt stays, marked void. A deposit payment returns to the deposit.
+   */
   async voidPayment(db: Db, tenantId: string, paymentId: string, reason: string): Promise<Bill> {
     const [p] = await db.select().from(payments).where(eq(payments.id, paymentId));
     if (!p) throw Errors.notFound('Payment');
     const bill = await this.load(db, p.billId, 'bill:cancel', true);
     if (p.status !== 'received') throw Errors.invalidTransition('This payment is already void.');
-    const tz = await this.timeZone(db, tenantId, p.branchId);
-    const sameDay = await db.execute<{ ok: boolean }>(
-      sql`SELECT (${p.receivedAt}::timestamptz AT TIME ZONE ${tz})::date = (now() AT TIME ZONE ${tz})::date AS ok`,
-    );
-    if (!sameDay.rows[0]?.ok)
-      throw Errors.invalidTransition('Payments can be voided only on the day they were received.');
+    await this.cashDay.assertVoidable(db, tenantId, p.branchId, p.receivedBy, p.receivedAt, 'Payments');
+    if (bill.paidMinor - p.amountMinor < bill.refundedMinor)
+      throw Errors.invalidTransition('Money was refunded on this bill. Void the refund first.');
     const actor = actorId();
     const now = new Date();
     const [voided] = await db
@@ -367,18 +685,20 @@ export class BillsService {
       .where(and(eq(payments.id, paymentId), eq(payments.status, 'received')))
       .returning();
     if (!voided) throw Errors.versionMismatch();
-    const paid = bill.paidMinor - p.amountMinor;
-    const [after] = await db
-      .update(bills)
-      .set({
-        paidMinor: paid,
-        status: billStatusFor(bill.totalMinor, paid),
-        version: sql`${bills.version} + 1`,
-        updatedAt: now,
-        updatedBy: actor,
-      })
-      .where(eq(bills.id, bill.id))
-      .returning();
+    if (p.depositId)
+      await db
+        .update(deposits)
+        .set({
+          appliedMinor: sql`${deposits.appliedMinor} - ${p.amountMinor}`,
+          version: sql`${deposits.version} + 1`,
+          updatedAt: now,
+          updatedBy: actor,
+        })
+        .where(eq(deposits.id, p.depositId));
+    const after = await this.saveMoney(db, bill, {
+      paidMinor: bill.paidMinor - p.amountMinor,
+      payerPaidMinor: bill.payerPaidMinor - (p.payer ? p.amountMinor : 0),
+    });
     await this.audit.record(db, {
       tenantId,
       action: 'payment.voided',
@@ -388,17 +708,19 @@ export class BillsService {
       reason,
       changes: { receipt: p.receiptNumber, bill: bill.number, amountMinor: p.amountMinor },
     });
-    return (await this.describe(db, [after!]))[0]!;
+    return (await this.describe(db, [after]))[0]!;
   }
 }
 
-const toPayment = (p: PaymentRow) => ({
+export const toPayment = (p: PaymentRow) => ({
   id: p.id,
   receiptNumber: p.receiptNumber,
   billId: p.billId,
   amountMinor: p.amountMinor,
   mode: p.mode,
   reference: p.reference,
+  payer: p.payer,
+  depositId: p.depositId,
   receivedAt: p.receivedAt.toISOString(),
   receivedBy: p.receivedBy,
   status: p.status,

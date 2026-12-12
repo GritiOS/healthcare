@@ -76,7 +76,14 @@ export class ReportsService implements OnModuleInit {
     };
   }
 
-  private header(w: PdfWriter, l: Letterhead, p: PatientInfo, visitNumber: string, title: string) {
+  private header(
+    w: PdfWriter,
+    l: Letterhead,
+    p: PatientInfo,
+    visitNumber: string,
+    title: string,
+    referredBy: string | null = null,
+  ) {
     w.title(l.organization);
     w.text(l.hospital === l.branch ? l.hospital : `${l.hospital} — ${l.branch}`, { bold: true });
     if (l.address) w.text(l.address, { muted: true });
@@ -93,7 +100,10 @@ export class ReportsService implements OnModuleInit {
       ['Age', ageText(p.birthDate, p.birthDateEstimated)],
       ['Sex', p.sex.charAt(0).toUpperCase() + p.sex.slice(1)],
     ]);
-    w.pairs([['Visit', visitNumber]]);
+    w.pairs([
+      ['Visit', visitNumber],
+      ['Referred by', referredBy],
+    ]);
   }
 
   private body(w: PdfWriter, e: Entry, tz: string) {
@@ -171,7 +181,7 @@ export class ReportsService implements OnModuleInit {
     ]);
     const title = rows.length > 1 || first.kind === 'lab' ? 'Laboratory report' : 'Radiology report';
     const bytes = await this.pdf.render('A4', { title }, (w) => {
-      this.header(w, l, patient!, visit?.number ?? '', title);
+      this.header(w, l, patient!, visit?.number ?? '', title, visit?.referringDoctor ?? null);
       for (const e of entries) this.body(w, e, tz);
       w.space(0.8);
       w.rule();

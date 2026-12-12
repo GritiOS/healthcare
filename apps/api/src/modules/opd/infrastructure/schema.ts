@@ -5,23 +5,25 @@ import { standardColumns } from '../../../platform/database';
 const app = pgSchema('app');
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
-/** Encounter core (PATIENT_WORKFLOW.md §2.2). Phase 09 uses type `opd`; IPD and ER add their types later. */
+/** Encounter core (PATIENT_WORKFLOW.md §2.2): `opd` (Phase 09) and `direct` walk-ins for tests (R13-8); IPD and ER later. */
 export const encounters = app.table('encounters', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),
   number: text('number').notNull(),
-  type: text('type').$type<'opd'>().notNull().default('opd'),
+  type: text('type').$type<'opd' | 'direct'>().notNull().default('opd'),
   hospitalId: uuid('hospital_id').notNull(),
   branchId: uuid('branch_id').notNull(),
   branchType: text('branch_type').notNull(),
   departmentId: uuid('department_id'),
-  doctorMembershipId: uuid('doctor_membership_id').notNull(),
+  /** Null on direct visits. */
+  doctorMembershipId: uuid('doctor_membership_id'),
+  referringDoctor: text('referring_doctor'),
   patientId: uuid('patient_id').notNull(),
   appointmentId: uuid('appointment_id'),
   queueEntryId: uuid('queue_entry_id'),
   visitTypeId: uuid('visit_type_id'),
   serviceDate: date('service_date', { mode: 'string' }).notNull(),
-  source: text('source').$type<'appointment' | 'walk_in' | 'referral'>().notNull(),
+  source: text('source').$type<'appointment' | 'walk_in' | 'referral' | 'direct'>().notNull(),
   category: text('category').$type<'new' | 'follow_up'>().notNull(),
   freeFollowUpOfId: uuid('free_follow_up_of_id'),
   referredFromId: uuid('referred_from_id'),

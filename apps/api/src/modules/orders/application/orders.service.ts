@@ -65,8 +65,9 @@ export class OrdersService {
   async describe(db: Db, rows: ServiceOrderRow[]): Promise<ServiceOrder[]> {
     if (!rows.length) return [];
     const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
-    const [numbers, names, charges, p] = await Promise.all([
+    const [numbers, referring, names, charges, p] = await Promise.all([
       this.source.encounterNumbers(db, uniq(rows.map((r) => r.encounterId))),
+      this.source.referringDoctors(db, uniq(rows.map((r) => r.encounterId))),
       this.source.names(db, uniq([...rows.map((r) => r.advisedBy), ...rows.map((r) => r.orderedBy)])),
       this.charges.states(db, uniq(rows.map((r) => r.chargeId))),
       this.source.processing(
@@ -89,6 +90,7 @@ export class OrdersService {
         priority: r.priority,
         clinicalNote: r.clinicalNote,
         advisedBy: { id: r.advisedBy, name: names.get(r.advisedBy) ?? '' },
+        referringDoctor: referring.get(r.encounterId) ?? null,
         orderedBy: { id: r.orderedBy, name: names.get(r.orderedBy) ?? '' },
         orderedAt: r.orderedAt.toISOString(),
         charge: c && r.chargeId ? { id: r.chargeId, ...c } : null,
@@ -182,7 +184,8 @@ export class OrdersService {
         db,
         tenantId,
         { encounterId: v.id, hospitalId: v.hospitalId, branchId: v.branchId, patientId: v.patientId },
-        { serviceId: s.id, quantity: 1, origin: 'order' },
+        // Revenue share: the advising doctor of an OPD visit; direct visits have no staff doctor (R13-8, R13-11).
+        { serviceId: s.id, quantity: 1, origin: 'order', doctorId: v.type === 'opd' ? v.doctorId : null },
       );
       const { number } = await this.numbers.issue(
         db,
@@ -206,7 +209,8 @@ export class OrdersService {
           serviceKind: s.kind as OrderKind,
           priority: item.priority,
           clinicalNote: item.clinicalNote ?? null,
-          advisedBy: v.doctorId,
+          // Direct visits: the staff user who placed the order; the referring doctor shows from the visit.
+          advisedBy: v.doctorId ?? actor,
           orderedBy: actor,
           chargeId: charge?.id ?? null,
           dueAt: s.turnaroundHours === null ? null : new Date(Date.now() + s.turnaroundHours * 3_600_000),

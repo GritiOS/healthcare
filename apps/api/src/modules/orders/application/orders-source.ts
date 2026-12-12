@@ -14,7 +14,10 @@ export interface OrderVisit {
   hospitalId: string;
   branchId: string;
   departmentId: string | null;
-  doctorId: string;
+  /** Null on direct visits (R13-8). */
+  doctorId: string | null;
+  type: 'opd' | 'direct';
+  referringDoctor: string | null;
   patientId: string;
   status: string;
 }
@@ -47,10 +50,13 @@ export class OrdersSource {
       hospital_id: string;
       branch_id: string;
       department_id: string | null;
-      doctor_membership_id: string;
+      doctor_membership_id: string | null;
+      type: 'opd' | 'direct';
+      referring_doctor: string | null;
       patient_id: string;
       status: string;
-    }>(sql`SELECT id, number, hospital_id, branch_id, department_id, doctor_membership_id, patient_id, status
+    }>(sql`SELECT id, number, hospital_id, branch_id, department_id, doctor_membership_id, type, referring_doctor,
+                  patient_id, status
              FROM app.encounters WHERE id = ${id}::uuid`);
     const v = r.rows[0];
     return v
@@ -61,6 +67,8 @@ export class OrdersSource {
           branchId: v.branch_id,
           departmentId: v.department_id,
           doctorId: v.doctor_membership_id,
+          type: v.type,
+          referringDoctor: v.referring_doctor,
           patientId: v.patient_id,
           status: v.status,
         }
@@ -169,5 +177,15 @@ export class OrdersSource {
         ]),
       ),
     };
+  }
+
+  /** Referring doctors (free text) of direct visits, for orders and results (R13-8). */
+  async referringDoctors(db: Db, ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const r = await db.execute<{ id: string; referring_doctor: string }>(
+      sql`SELECT id, referring_doctor FROM app.encounters
+           WHERE id = ANY(${`{${ids.join(',')}}`}::uuid[]) AND referring_doctor IS NOT NULL`,
+    );
+    return new Map(r.rows.map((x) => [x.id, x.referring_doctor]));
   }
 }

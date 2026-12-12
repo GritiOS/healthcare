@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import type { CompleteVisitInput, ReferVisitInput, Visit, VisitListQuery } from '@hms/contracts';
+import type {
+  CompleteVisitInput,
+  CreateDirectVisitInput,
+  ReferVisitInput,
+  Visit,
+  VisitListQuery,
+} from '@hms/contracts';
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
 import { AccessService } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import { Db, newId } from '../../../platform/database';
+import { EntitlementService } from '../../../platform/entitlements';
 import { Errors } from '../../../platform/http';
 import { DocumentNumberService } from '../../../platform/numbering';
 import { SettingsService } from '../../../platform/settings';
@@ -57,6 +64,7 @@ export class EncountersService {
     private readonly source: OpdSource,
     private readonly clinical: ClinicalDocumentsService,
     private readonly orders: OrdersService,
+    private readonly entitlements: EntitlementService,
   ) {}
 
   // ----------------------------------------------------------------------------------------------- helpers
@@ -199,6 +207,7 @@ export class EncountersService {
         serviceId: visitType.serviceId,
         quantity: 1,
         origin: 'consultation',
+        doctorId: e.doctorMembershipId,
       });
       charge = c?.id ?? null;
     }
@@ -281,6 +290,7 @@ export class EncountersService {
     const byId = new Map(all.map((r) => [r.id, r]));
     const me = actorId();
     const doctorRef = (id: string) => ({ id, name: doctors.get(id)?.name ?? '' });
+    const maybeDoctor = (id: string | null) => (id ? doctorRef(id) : null);
     return rows.map((r) => {
       const p = patients.get(r.patientId);
       const q = r.queueEntryId ? tokens.get(r.queueEntryId) : undefined;
@@ -289,13 +299,14 @@ export class EncountersService {
       return {
         id: r.id,
         number: r.number,
-        type: 'opd' as const,
+        type: r.type,
         branchId: r.branchId,
         branchName: branches.get(r.branchId) ?? '',
         department: r.departmentId
           ? { id: r.departmentId, name: departments.get(r.departmentId) ?? '' }
           : null,
-        doctor: doctorRef(r.doctorMembershipId),
+        doctor: maybeDoctor(r.doctorMembershipId),
+        referringDoctor: r.referringDoctor,
         patient: {
           id: r.patientId,
           name: p?.name ?? '',
@@ -317,14 +328,14 @@ export class EncountersService {
         category: r.category,
         freeFollowUpOf: followOf ? { id: followOf.id, number: followOf.number } : null,
         referredFrom: from
-          ? { id: from.id, number: from.number, doctor: doctorRef(from.doctorMembershipId) }
+          ? { id: from.id, number: from.number, doctor: doctorRef(from.doctorMembershipId ?? '') }
           : null,
         referrals: children
           .filter((c) => c.referredFromId === r.id)
           .map((c) => ({
             id: c.id,
             number: c.number,
-            doctor: doctorRef(c.doctorMembershipId),
+            doctor: doctorRef(c.doctorMembershipId ?? ''),
             status: c.status,
           })),
         referralNote: r.referralNote,
@@ -627,9 +638,74 @@ export class EncountersService {
     return this.one(db, after);
   }
 
+  /**
+   * R13-8: a direct visit for tests or procedures: no staff doctor, no token, an optional referring doctor (free
+   * text). Orders, lab, radiology and billing treat it like any visit.
+   */
+  async createDirect(db: Db, tenantId: string, input: CreateDirectVisitInput): Promise<Visit> {
+    await this.assertBranch(db, input.branchId, 'encounter:manage');
+    await this.entitlements.assertFeature(db, tenantId, 'billing.advanced');
+    const branch = await this.source.branch(db, input.branchId);
+    if (!branch?.isActive)
+      throw Errors.validation([{ field: 'branchId', code: 'inactive', message: 'The branch is inactive.' }]);
+    if (!(await this.source.patients(db, [input.patientId])).size)
+      throw Errors.validation([{ field: 'patientId', code: 'not_found', message: 'Patient not found.' }]);
+    if (input.departmentId && !(await this.source.departmentNames(db, [input.departmentId])).size)
+      throw Errors.validation([
+        { field: 'departmentId', code: 'not_found', message: 'Department not found.' },
+      ]);
+    const { number } = await this.numbers.issue(db, tenantId, 'visit', input.branchId);
+    const actor = actorId();
+    const [row] = await db
+      .insert(encounters)
+      .values({
+        id: newId(),
+        tenantId,
+        number,
+        type: 'direct',
+        hospitalId: branch.hospitalId,
+        branchId: input.branchId,
+        branchType: branch.type,
+        departmentId: input.departmentId ?? null,
+        doctorMembershipId: null,
+        referringDoctor: input.referringDoctor ?? null,
+        patientId: input.patientId,
+        appointmentId: null,
+        queueEntryId: null,
+        visitTypeId: null,
+        serviceDate: await this.today(db, tenantId, input.branchId),
+        source: 'direct',
+        category: 'new',
+        reason: input.reason ?? null,
+        createdBy: actor,
+        updatedBy: actor,
+      })
+      .returning();
+    await this.record(db, tenantId, row!, 'created', {
+      number,
+      type: 'direct',
+      ...(input.referringDoctor ? { referringDoctor: true } : {}),
+    });
+    return this.one(db, row!);
+  }
+
+  /** R13-8: the desk closes a direct visit once its tests are ordered (no consultation, no follow-up). */
+  async closeDirect(db: Db, tenantId: string, id: string, version: number): Promise<Visit> {
+    const row = await this.load(db, id, 'encounter:manage');
+    if (row.type !== 'direct') throw Errors.invalidTransition('Only direct visits are closed at the desk.');
+    const after = await this.transition(db, row, version, 'close_direct', {
+      finishedAt: new Date(),
+      finishedBy: actorId(),
+      followUp: 'none',
+    });
+    await this.record(db, tenantId, after, 'finished', { direct: true });
+    return this.one(db, after);
+  }
+
   /** OP-05: another doctor before the consultation starts; a new token in the new doctor's queue. */
   async reassign(db: Db, tenantId: string, id: string, version: number, doctorId: string): Promise<Visit> {
     const row = await this.load(db, id, 'encounter:manage');
+    if (row.type === 'direct') throw Errors.invalidTransition('Direct visits have no doctor to reassign.');
     if (row.status !== 'arrived')
       throw Errors.invalidTransition('Only visits not yet started can be reassigned.');
     if (row.version !== version) throw Errors.versionMismatch();
@@ -699,7 +775,7 @@ export class EncountersService {
     });
     const token = await this.queue.issue(db, tenantId, {
       branchId: e.branchId,
-      doctorId: e.doctorMembershipId,
+      doctorId: e.doctorMembershipId!,
       serviceDate: today,
       patientId: e.patientId,
       appointmentId: null,

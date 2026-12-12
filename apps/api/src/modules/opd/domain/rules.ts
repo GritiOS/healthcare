@@ -1,6 +1,7 @@
 import type { EncounterStatus } from '@hms/contracts';
 
-export type VisitAction = 'start' | 'hold' | 'resume' | 'complete' | 'cancel' | 'entered_in_error';
+export type VisitAction =
+  'start' | 'hold' | 'resume' | 'complete' | 'close_direct' | 'cancel' | 'entered_in_error';
 
 /** Encounter transitions (PATIENT_WORKFLOW.md §2.2, OP-04). */
 export const TRANSITIONS: Record<
@@ -19,6 +20,7 @@ export const TRANSITIONS: Record<
     to: 'finished',
     message: 'Start the consultation before completing the visit.',
   },
+  close_direct: { from: ['arrived'], to: 'finished', message: 'This visit is already closed.' },
   cancel: {
     from: ['arrived'],
     to: 'cancelled',

@@ -97,4 +97,79 @@ export class BillingSource {
     );
     return new Map(r.rows.map((x) => [x.id, x.number]));
   }
+
+  /** Display names of memberships (staff), for refs. */
+  async members(db: Db, ids: (string | null)[]): Promise<Map<string, string>> {
+    const list = [...new Set(ids.filter((x): x is string => !!x))];
+    if (!list.length) return new Map();
+    const r = await db.execute<{ id: string; name: string }>(
+      sql`SELECT m.id, u.name FROM app.memberships m JOIN identity.users u ON u.id = m.user_id
+           WHERE m.id = ANY(${`{${list.join(',')}}`}::uuid[])`,
+    );
+    return new Map(r.rows.map((x) => [x.id, x.name]));
+  }
+
+  /** Categories of services, for revenue-share rules. */
+  async serviceCategories(db: Db, ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const r = await db.execute<{ id: string; category_id: string }>(
+      sql`SELECT id, category_id FROM app.services WHERE id = ANY(${`{${ids.join(',')}}`}::uuid[])`,
+    );
+    return new Map(r.rows.map((x) => [x.id, x.category_id]));
+  }
+
+  async serviceRefs(db: Db, ids: string[]): Promise<Map<string, { code: string; name: string }>> {
+    if (!ids.length) return new Map();
+    const r = await db.execute<{ id: string; code: string; name: string }>(
+      sql`SELECT id, code, name FROM app.services WHERE id = ANY(${`{${ids.join(',')}}`}::uuid[])`,
+    );
+    return new Map(r.rows.map((x) => [x.id, { code: x.code, name: x.name }]));
+  }
+
+  async categoryNames(db: Db, ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const r = await db.execute<{ id: string; name: string }>(
+      sql`SELECT id, name FROM app.service_categories WHERE id = ANY(${`{${ids.join(',')}}`}::uuid[])`,
+    );
+    return new Map(r.rows.map((x) => [x.id, x.name]));
+  }
+
+  /** A patient's coverage (Phase 07), for the payer share (R13-7). */
+  async coverage(
+    db: Db,
+    id: string,
+  ): Promise<{
+    patientId: string;
+    payerName: string;
+    active: boolean;
+    validOn: (d: string) => boolean;
+  } | null> {
+    const r = await db.execute<{
+      patient_id: string;
+      payer_name: string;
+      is_active: boolean;
+      valid_from: string | null;
+      valid_to: string | null;
+    }>(
+      sql`SELECT patient_id, payer_name, is_active, valid_from::text, valid_to::text FROM app.patient_coverages WHERE id = ${id}`,
+    );
+    const c = r.rows[0];
+    if (!c) return null;
+    return {
+      patientId: c.patient_id,
+      payerName: c.payer_name,
+      active: c.is_active,
+      validOn: (d) => (!c.valid_from || c.valid_from <= d) && (!c.valid_to || c.valid_to >= d),
+    };
+  }
+
+  /** Whether a membership is an active member that can be credited with services (doctor attribution). */
+  async isMember(db: Db, id: string): Promise<boolean> {
+    const r = await db.execute(sql`SELECT 1 FROM app.memberships WHERE id = ${id} AND status = 'active'`);
+    return r.rows.length > 0;
+  }
+
+  async encounterRefs(db: Db, ids: (string | null)[]): Promise<Map<string, string>> {
+    return this.encounterNumbers(db, [...new Set(ids.filter((x): x is string => !!x))]);
+  }
 }

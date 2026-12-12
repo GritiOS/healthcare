@@ -262,23 +262,26 @@ export const billListSchema = z.object({
   data: z.array(billSchema.omit({ lines: true, issuer: true })),
 });
 /** Options when issuing a bill: discount (R13-1) and payer share (R13-7). */
-export const issueBillSchema = z
-  .object({
-    discount: z
-      .object({
-        kind: z.enum(['percent', 'amount']),
-        /** Percent with up to two decimals, or an amount in paise. */
-        value: z.number().positive(),
-        reason: reasonSchema,
-        approvalId: z.uuid().optional(),
-      })
-      .optional(),
-    payer: z.object({ coverageId: z.uuid(), amountMinor: z.number().int().min(1) }).optional(),
-  })
-  .refine((b) => !b.discount || b.discount.kind !== 'percent' || b.discount.value <= 100, {
-    path: ['discount', 'value'],
-    message: 'A percentage cannot be more than 100.',
-  });
+export const issueBillSchema = z.preprocess(
+  (v) => v ?? {},
+  z
+    .object({
+      discount: z
+        .object({
+          kind: z.enum(['percent', 'amount']),
+          /** Percent with up to two decimals, or an amount in paise. */
+          value: z.number().positive(),
+          reason: reasonSchema,
+          approvalId: z.uuid().optional(),
+        })
+        .optional(),
+      payer: z.object({ coverageId: z.uuid(), amountMinor: z.number().int().min(1) }).optional(),
+    })
+    .refine((b) => !b.discount || b.discount.kind !== 'percent' || b.discount.value <= 100, {
+      path: ['discount', 'value'],
+      message: 'A percentage cannot be more than 100.',
+    }),
+);
 export type IssueBillInput = z.infer<typeof issueBillSchema>;
 export const cancelBillSchema = z.object({ reason: reasonSchema });
 export const collectPaymentSchema = z

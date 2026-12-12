@@ -164,10 +164,11 @@ export class DiagnosticsSource {
   }
 
   async encounter(db: Db, id: string) {
-    const r = await db.execute<{ number: string; service_date: string }>(
-      sql`SELECT number, service_date::text AS service_date FROM app.encounters WHERE id = ${id}::uuid`,
+    const r = await db.execute<{ number: string; service_date: string; referring_doctor: string | null }>(
+      sql`SELECT number, service_date::text AS service_date, referring_doctor FROM app.encounters WHERE id = ${id}::uuid`,
     );
-    return r.rows[0] ? { number: r.rows[0].number, serviceDate: r.rows[0].service_date } : null;
+    const e = r.rows[0];
+    return e ? { number: e.number, serviceDate: e.service_date, referringDoctor: e.referring_doctor } : null;
   }
 
   async branch(db: Db, id: string) {

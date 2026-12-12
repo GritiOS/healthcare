@@ -7,8 +7,12 @@ import {
   chargeSchema,
   CompleteVisitInput,
   completeVisitSchema,
+  CreateDirectVisitInput,
+  createDirectVisitSchema,
   endVisitSchema,
   holdVisitSchema,
+  IssueBillInput,
+  issueBillSchema,
   openVisitsQuerySchema,
   queueDisplayQuerySchema,
   queueDisplaySchema,
@@ -112,6 +116,27 @@ export class VisitsController extends TenantController {
     @IfMatchVersion() version: number,
   ) {
     return this.tx((db, t) => this.visits.updateReason(db, t, id, version, body.reason));
+  }
+
+  @Post('direct')
+  @RequirePermission('encounter:manage')
+  @ApiContract({
+    summary: 'Open a direct visit for tests or procedures, without a staff doctor or token (R13-8)',
+    body: createDirectVisitSchema,
+    response: visitSchema,
+    status: 201,
+  })
+  createDirect(@ZBody(createDirectVisitSchema) body: CreateDirectVisitInput) {
+    return this.tx((db, t) => this.visits.createDirect(db, t, body));
+  }
+
+  @Post(':id/close-direct')
+  @HttpCode(200)
+  @RequirePermission('encounter:manage')
+  @AllowWhenReadOnly()
+  @ApiContract({ summary: 'Close a direct visit at the desk (R13-8)', response: visitSchema })
+  closeDirect(@Param('id', uuid) id: string, @IfMatchVersion() version: number) {
+    return this.tx((db, t) => this.visits.closeDirect(db, t, id, version));
   }
 
   @Post(':id/start')
@@ -251,7 +276,11 @@ export class VisitsController extends TenantController {
       const v = await this.visits.load(db, id, 'charge:create');
       if (v.status === 'cancelled' || v.status === 'entered_in_error')
         throw Errors.invalidTransition('This visit was closed without care.');
-      const row = await this.charges.post(db, t, this.visits.context(v), { ...body, origin: 'manual' });
+      const row = await this.charges.post(db, t, this.visits.context(v), {
+        ...body,
+        origin: 'manual',
+        doctorId: body.doctorId ?? v.doctorMembershipId,
+      });
       return (await this.charges.describe(db, [row!]))[0]!;
     });
   }
@@ -260,14 +289,16 @@ export class VisitsController extends TenantController {
   @RequirePermission('bill:create')
   @AllowWhenReadOnly()
   @ApiContract({
-    summary: 'Issue a bill from the visit’s unbilled charges (R9-6)',
+    summary:
+      'Issue a bill from the visit’s unbilled charges, with an optional discount and payer share (R9-6, R13-1, R13-7)',
+    body: issueBillSchema,
     response: billSchema,
     status: 201,
   })
-  issueBill(@Param('id', uuid) id: string) {
+  issueBill(@Param('id', uuid) id: string, @ZBody(issueBillSchema) body: IssueBillInput) {
     return this.tx(async (db, t) => {
       const v = await this.visits.load(db, id, 'bill:create');
-      return this.bills.issue(db, t, this.visits.context(v));
+      return this.bills.issue(db, t, this.visits.context(v), body);
     });
   }
 }
