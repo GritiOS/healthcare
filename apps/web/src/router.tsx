@@ -45,6 +45,8 @@ import { PatientsPage, RegisterPatientPage } from './pages/patients';
 import { PrivacyNoticePage } from './pages/privacy-notice';
 import { BillPrintPage, BillsPage } from './pages/billing';
 import { CashDeskPage, FinanceReportsPage, MySharePage, RevenueSharePage } from './pages/finance';
+import { PharmacyPage } from './pages/pharmacy';
+import { PharmacySetupPage, PurchasingPage, StockPage, StockReportsPage } from './pages/stock';
 import { QueuePage } from './pages/queue';
 import { QueueDisplayPage } from './pages/queue-display';
 import { DoctorLeavePage, NotificationsPage, WaitlistPage } from './pages/schedule-pages';
@@ -108,6 +110,14 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
         access.has(p),
       ),
     },
+    { label: 'Pharmacy', to: '/pharmacy', visible: access.has('pharmacy:dispense') },
+    { label: 'Stock', to: '/stock', visible: access.has('stock:view') },
+    {
+      label: 'Purchasing',
+      to: '/purchasing',
+      visible: ['purchase:order', 'purchase:approve', 'stock:receive'].some((p) => access.has(p)),
+    },
+    { label: 'Stock reports', to: '/stock-reports', visible: access.has('stock:view') },
     { label: 'Bills', to: '/bills', visible: access.has('bill:view') },
     {
       label: 'Cash & deposits',
@@ -130,6 +140,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Doctors', to: '/doctors', visible: access.has('master:view') },
     { label: 'Clinical templates', to: '/clinical-templates', visible: access.has('master:view') },
     { label: 'Investigations setup', to: '/investigations-setup', visible: access.has('master:view') },
+    { label: 'Pharmacy setup', to: '/pharmacy-setup', visible: access.has('store:manage') },
     { label: 'Privacy notice', to: '/privacy-notice', visible: access.has('privacy_notice:edit') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
@@ -297,6 +308,11 @@ const routes = [
     component: InvestigationsSetupPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/bills', component: BillsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/pharmacy', component: PharmacyPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/stock', component: StockPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/purchasing', component: PurchasingPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/stock-reports', component: StockReportsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/pharmacy-setup', component: PharmacySetupPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cash-desk', component: CashDeskPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/finance-reports', component: FinanceReportsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/revenue-share', component: RevenueSharePage }),

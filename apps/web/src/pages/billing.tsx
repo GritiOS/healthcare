@@ -948,7 +948,7 @@ function AddChargeForm({ visitId, onDone }: { visitId: string; onDone: () => voi
   );
 }
 
-function PaymentForm({ bill, onDone }: { bill: Bill; onDone: () => void }) {
+export function PaymentForm({ bill, onDone }: { bill: Bill; onDone: () => void }) {
   const api = useApi();
   const payerDue = bill.payer?.balanceMinor ?? 0;
   const [payer, setPayer] = useState(bill.patientBalanceMinor === 0 && payerDue > 0);

@@ -335,7 +335,7 @@ export function DiagnosisView({ content }: { content: Values }) {
 }
 
 // ---------------------------------------------------------------------------------------------- prescription
-interface Medicine {
+export interface Medicine {
   id: string;
   genericName: string;
   brandName: string | null;
@@ -346,7 +346,7 @@ interface Medicine {
   isActive: boolean;
 }
 
-function useMedicines() {
+export function useMedicines() {
   const api = useApi();
   return useQuery({
     queryKey: ['masters', 'medicines', 'full'],

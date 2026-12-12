@@ -49,7 +49,7 @@ const fmtTime = (iso: string) =>
 
 const MODE_LABEL: Record<string, string> = { ...PAYMENT_MODE, cheque: 'Cheque' };
 
-function DateField({
+export function DateField({
   label,
   value,
   onChange,
@@ -576,7 +576,7 @@ const REPORT_LABEL: Record<FinanceReportKind, string> = {
   deposits: 'Deposits register',
 };
 
-function cell(value: string | number | null, type: string) {
+export function cell(value: string | number | null, type: string) {
   if (value === null || value === '') return '—';
   if (type === 'money') return formatMoney(Number(value));
   if (type === 'date' && typeof value === 'string')
