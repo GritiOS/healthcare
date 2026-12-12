@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { browserToday, timeIn } from '../lib/time';
 import { BranchPicker, useBranchChoice, useScheduleDay } from './appointments';
 import { PatientPicker } from './patient-picker';
+import { useVisitTypes } from './visits';
 
 interface QueueResponse {
   date: string;
@@ -33,9 +34,17 @@ const STATUS: Record<QueueEntry['status'], [string, 'neutral' | 'success' | 'war
   called: ['Called', 'warning'],
   completed: ['Seen', 'success'],
   left: ['Left', 'neutral'],
+  transferred: ['Moved to another doctor', 'neutral'],
 };
 
-/** Today's tokens per doctor (R8-4). Display boards for waiting rooms come with the OPD phase. */
+const SOURCE: Record<QueueEntry['source'], string> = {
+  appointment: 'Appointment',
+  walk_in: 'Walk-in',
+  referral: 'Referral',
+  transfer: 'Moved from another doctor',
+};
+
+/** Today's tokens per doctor (R8-4). Each token has a visit (Phase 09); the waiting-room board is /queue-display. */
 export function QueuePage() {
   const api = useApi();
   const qc = useQueryClient();
@@ -59,6 +68,7 @@ export function QueuePage() {
       setActionError('');
       await qc.invalidateQueries({ queryKey: ['queue'] });
       await qc.invalidateQueries({ queryKey: ['appointments'] });
+      await qc.invalidateQueries({ queryKey: ['visit'] });
     },
     onError: (err) => setActionError(errorMessage(err)),
   });
@@ -76,11 +86,23 @@ export function QueuePage() {
         title="Queue"
         description="Tokens for today, per doctor. Checked-in appointments and walk-ins join the queue here."
         actions={
-          canManage && (
-            <Button onClick={() => setWalkIn(true)} disabled={!branchId}>
-              Add walk-in
-            </Button>
-          )
+          <span className="flex gap-2">
+            {access.has('encounter:view') && branchId && (
+              <a
+                href={`/queue-display?branchId=${branchId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Open display board
+              </a>
+            )}
+            {canManage && (
+              <Button onClick={() => setWalkIn(true)} disabled={!branchId}>
+                Add walk-in
+              </Button>
+            )}
+          </span>
         }
       />
       <Card>
@@ -139,15 +161,28 @@ export function QueuePage() {
                     </Link>
                   ),
                 },
+                {
+                  header: 'Visit',
+                  cell: (e) =>
+                    e.encounterId ? (
+                      <Link
+                        to="/visits/$id"
+                        params={{ id: e.encounterId }}
+                        className="text-teal-700 hover:underline"
+                      >
+                        Open
+                      </Link>
+                    ) : (
+                      '—'
+                    ),
+                },
                 { header: 'Doctor', cell: (e) => e.doctor.name },
                 {
                   header: 'Type',
                   cell: (e) =>
                     e.appointmentStartsAt && tz
                       ? `Appointment ${timeIn(e.appointmentStartsAt, tz)}`
-                      : e.source === 'walk_in'
-                        ? 'Walk-in'
-                        : 'Appointment',
+                      : SOURCE[e.source],
                 },
                 {
                   header: 'Status',
@@ -170,7 +205,7 @@ export function QueuePage() {
                             onClick={() => act.mutate({ id: e.id, action: 'call' })}
                           />
                         )}
-                        {e.status === 'called' && (
+                        {e.status === 'called' && !e.encounterId && (
                           <QueueButton
                             label="Seen"
                             onClick={() => act.mutate({ id: e.id, action: 'complete' })}
@@ -228,10 +263,15 @@ function WalkInForm({
 }) {
   const api = useApi();
   const qc = useQueryClient();
-  const [doctorId, setDoctorId] = useState(doctors[0]?.id ?? '');
+  const [chosenDoctor, setDoctorId] = useState('');
+  // The doctor list can arrive after the dialog opens: default to the first doctor until one is chosen.
+  const doctorId = chosenDoctor || doctors[0]?.id || '';
   const [patient, setPatient] = useState<PatientSummary | null>(null);
   const [priority, setPriority] = useState(false);
   const [reason, setReason] = useState('');
+  const [visitReason, setVisitReason] = useState('');
+  const visitTypes = useVisitTypes();
+  const [visitTypeId, setVisitTypeId] = useState('');
   const add = useMutation({
     mutationFn: () =>
       api.post<QueueEntry>('/api/v1/queue/walk-in', {
@@ -239,6 +279,8 @@ function WalkInForm({
         doctorId,
         patientId: patient!.id,
         priority: priority ? { reason } : undefined,
+        visitTypeId: visitTypeId || undefined,
+        reason: visitReason.trim() || undefined,
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['queue'] });
@@ -260,6 +302,21 @@ function WalkInForm({
         )}
       </Field>
       <PatientPicker selected={patient} onSelect={setPatient} />
+      <Field label="Visit type (sets the consultation fee)">
+        {(f) => (
+          <Select {...f} value={visitTypeId} onChange={(e) => setVisitTypeId(e.target.value)}>
+            <option value="">No visit type (no fee)</option>
+            {(visitTypes.data ?? []).map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field label="Reason for visit (optional, shown to the doctor)">
+        {(f) => <Input {...f} value={visitReason} onChange={(e) => setVisitReason(e.target.value)} />}
+      </Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={priority} onChange={(e) => setPriority(e.target.checked)} />
         Priority (reason required)

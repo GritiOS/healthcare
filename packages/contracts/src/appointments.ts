@@ -105,6 +105,8 @@ export const updateAppointmentSchema = z
 
 export const checkInSchema = z.object({
   priority: z.object({ reason: reasonSchema }).optional(),
+  /** Reason for the visit, shown to the doctor (Phase 09). */
+  reason: text(500).optional(),
 });
 export const linkPatientSchema = z.object({ patientId: z.uuid() });
 
@@ -214,9 +216,12 @@ export const walkInSchema = z.object({
   doctorId: z.uuid(),
   patientId: z.uuid(),
   priority: z.object({ reason: reasonSchema }).optional(),
+  /** Visit type for the consultation fee and follow-up window (Phase 09). */
+  visitTypeId: z.uuid().optional(),
+  reason: text(500).optional(),
 });
 export type WalkInInput = z.infer<typeof walkInSchema>;
-export const QUEUE_STATUSES = ['waiting', 'called', 'completed', 'left'] as const;
+export const QUEUE_STATUSES = ['waiting', 'called', 'completed', 'left', 'transferred'] as const;
 export const queueEntrySchema = z.object({
   id: z.string(),
   token: z.number().int(),
@@ -226,7 +231,9 @@ export const queueEntrySchema = z.object({
   patient: z.object({ id: z.string(), name: z.string(), uhid: z.string() }),
   appointmentId: z.string().nullable(),
   appointmentStartsAt: z.string().nullable(),
-  source: z.enum(['appointment', 'walk_in']),
+  source: z.enum(['appointment', 'walk_in', 'referral', 'transfer']),
+  /** The visit (Phase 09); null for tokens issued before visits existed. */
+  encounterId: z.string().nullable(),
   priority: z.boolean(),
   priorityReason: z.string().nullable(),
   status: z.enum(QUEUE_STATUSES),

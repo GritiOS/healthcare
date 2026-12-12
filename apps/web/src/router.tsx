@@ -41,7 +41,9 @@ import { OrganizationPage } from './pages/organization';
 import { PatientRecordPage } from './pages/patient-record';
 import { PatientsPage, RegisterPatientPage } from './pages/patients';
 import { PrivacyNoticePage } from './pages/privacy-notice';
+import { BillPrintPage, BillsPage } from './pages/billing';
 import { QueuePage } from './pages/queue';
+import { QueueDisplayPage } from './pages/queue-display';
 import { DoctorLeavePage, NotificationsPage, WaitlistPage } from './pages/schedule-pages';
 import { RoleDetailPage, RolesPage } from './pages/roles';
 import { SettingsPage } from './pages/settings';
@@ -49,6 +51,7 @@ import { subscriptionNotice, SubscriptionPage } from './pages/subscription';
 import { SignupPage } from './pages/signup';
 import { SupportAccessPage } from './pages/support';
 import { UserDetailPage, UsersPage } from './pages/users';
+import { VisitPage, VisitsPage, WorklistPage } from './pages/visits';
 
 const PUBLIC = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation'];
 
@@ -60,6 +63,7 @@ function Root() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   if (PUBLIC.includes(path)) return <Outlet />;
+  const bare = path === '/queue-display' || path.endsWith('/print');
   if (status === 'loading') return <Loading />;
   if (status === 'anonymous') return <Navigate to="/login" />;
   if (!me?.workplace || me.workplace.kind === 'platform' || picking) {
@@ -74,6 +78,8 @@ function Root() {
       />
     );
   }
+  // Display board and print pages render without the application menu.
+  if (bare) return <Outlet />;
   return <Shell onSwitch={() => setPicking(true)} />;
 }
 
@@ -85,6 +91,9 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Patients', to: '/patients', visible: access.has('patient:view') },
     { label: 'Appointments', to: '/appointments', visible: access.has('appointment:view') },
     { label: 'Queue', to: '/queue', visible: access.has('appointment:view') },
+    { label: 'Visits', to: '/visits', visible: access.has('encounter:view') },
+    { label: 'My patients', to: '/worklist', visible: access.has('consultation:conduct') },
+    { label: 'Bills', to: '/bills', visible: access.has('bill:view') },
     { label: 'Waitlist', to: '/waitlist', visible: access.has('appointment:view') },
     { label: 'Doctor leave', to: '/doctor-leave', visible: access.has('appointment:view') },
     { label: 'Patient messages', to: '/notifications', visible: access.has('notification:view') },
@@ -235,6 +244,36 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/appointments', component: AppointmentsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/queue', component: QueuePage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/queue-display',
+    validateSearch: z.object({ branchId: z.string().catch('') }),
+    component: function Board() {
+      const { branchId } = useSearch({ strict: false }) as { branchId: string };
+      return <QueueDisplayPage branchId={branchId} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/visits', component: VisitsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/worklist', component: WorklistPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/visits/$id',
+    component: function Detail() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <VisitPage key={id} id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/bills', component: BillsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/bills/$id/print',
+    validateSearch: z.object({ receipt: z.string().optional().catch(undefined) }),
+    component: function Print() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      const { receipt } = useSearch({ strict: false }) as { receipt?: string };
+      return <BillPrintPage id={id} receipt={receipt} />;
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/waitlist', component: WaitlistPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/doctor-leave', component: DoctorLeavePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/notifications', component: NotificationsPage }),

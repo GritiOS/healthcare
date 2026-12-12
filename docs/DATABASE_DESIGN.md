@@ -207,6 +207,20 @@ the merge service so merges and unmerges move their rows.
 Bookings for a doctor's day are serialized with a transaction advisory lock. Appointments, tokens and waitlist
 entries are registered with the merge service.
 
+### 6.7 Visits and OPD billing (Phase 09 — implemented in `migrations/0007_opd_billing.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.encounters` | Visit (Encounter core, `type` = opd): number from `numbering.visit`; hospital, branch, department, doctor, patient, appointment, token, visit type, service date; source appointment/walk-in/referral; category new/follow-up with the visit it is a free follow-up of; referral link and note; status arrived → in progress ⇄ on hold → finished, or cancelled / entered in error with a reason; follow-up none or a date with advice. Finished, cancelled and entered in error are final (`prevent_finalized_mutation`; only `patient_id` may move on merge) |
+| `app.queue_entries` (changed) | `encounter_id`; status *transferred*; sources *referral* and *transfer* |
+| `app.charges` | Price snapshot (unit price, quantity, amount, tax rate, tax, tax code, SAC/HSN, tariff); origin consultation/manual; unbilled → billed (with the bill) or cancelled (final, reason). One active consultation charge per visit |
+| `app.bills` | Number from `numbering.bill`; patient name and UHID and issuer snapshots; subtotal, tax, total, paid; issued → partially paid → paid, or cancelled (final, unpaid bills only). Only status, paid amount, cancellation fields and `patient_id` can change |
+| `app.bill_lines` | Copy of each charge at issue; insert-only |
+| `app.payments` | Receipt number from `numbering.receipt`; amount, mode, reference (required unless cash); received → voided (final, reason) |
+
+Encounters, charges, bills and payments are registered with the merge service and the patient timeline. Unbilled
+charges are locked (`FOR UPDATE`) while a bill is issued; payments lock their bill.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -217,3 +231,4 @@ entries are registered with the merge service.
 | 06 | §6.4 | **Implemented** (`0004_master_data.sql`) |
 | 07 | §6.5 | **Implemented** (`0005_patients.sql`) |
 | 08 | §6.6 | **Implemented** (`0006_appointments.sql`) |
+| 09 | §6.7 | **Implemented** (`0007_opd_billing.sql`) |

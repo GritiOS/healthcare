@@ -451,7 +451,7 @@ describe('AC-04 check-in, tokens and queue', () => {
         .body as {
         date: string;
         order: string;
-        data: { token: number; position: number | null; id: string }[];
+        data: { token: number; position: number | null; id: string; encounterId: string | null }[];
       };
     const byPosition = (q: Awaited<ReturnType<typeof queue>>) =>
       [...q.data]
@@ -485,9 +485,11 @@ describe('AC-04 check-in, tokens and queue', () => {
     expect((await api().post(`/api/v1/queue/${id}/left`)).body.status).toBe('left');
     expect((await api().post(`/api/v1/queue/${id}/return`)).body.status).toBe('waiting');
     await api().post(`/api/v1/queue/${id}/call`);
+    // Phase 09: every token has a visit, and "seen" comes from completing the visit.
+    expect((await queue()).data.find((e) => e.token === 4)!.encounterId).toEqual(expect.any(String));
     const done = await api().post(`/api/v1/queue/${id}/complete`);
-    expect(done.body.status).toBe('completed');
-    expect((await api().post(`/api/v1/queue/${id}/complete`)).status).toBe(409);
+    expect(done.status).toBe(409);
+    expect(done.body.detail).toMatch(/completes the visit/);
 
     // Tokens restart for another doctor.
     const other = await api()

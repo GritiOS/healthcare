@@ -36,13 +36,15 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from '@tanstack/react-router';
 import { ReactNode, useState } from 'react';
 import { optionLabel, useBranches, useMasterOptions } from '../lib/data';
+import { PatientVisits } from './visits';
 import { PatientAppointments } from './appointments';
 import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
 
-type Tab = 'overview' | 'appointments' | 'summary' | 'documents' | 'consent' | 'timeline';
+type Tab = 'overview' | 'appointments' | 'visits' | 'summary' | 'documents' | 'consent' | 'timeline';
 const TABS: [Tab, string][] = [
   ['overview', 'Overview'],
   ['appointments', 'Appointments'],
+  ['visits', 'Visits'],
   ['summary', 'Clinical summary'],
   ['documents', 'Documents'],
   ['consent', 'Privacy consent'],
@@ -238,6 +240,7 @@ export function PatientRecordPage({ id }: { id: string }) {
       <div role="tabpanel">
         {tab === 'overview' && <OverviewTab patient={p} readOnly={readOnly} />}
         {tab === 'appointments' && <PatientAppointments patientId={p.id} />}
+        {tab === 'visits' && <PatientVisits patientId={p.id} />}
         {tab === 'summary' && <SummaryTab patient={p} readOnly={readOnly} />}
         {tab === 'documents' && <DocumentsTab patient={p} readOnly={readOnly} />}
         {tab === 'consent' && <ConsentTab patient={p} readOnly={readOnly} />}
@@ -1744,6 +1747,24 @@ const ACTION_LABEL: Record<string, string> = {
   'queue.returned': 'Returned to the queue',
   'waitlist.added': 'Added to the waitlist',
   'waitlist.cancelled': 'Removed from the waitlist',
+  'appointment.fulfilled': 'Appointment completed',
+  'queue.transferred': 'Moved to another doctor’s queue',
+  'encounter.created': 'Visit opened',
+  'encounter.started': 'Consultation started',
+  'encounter.on_hold': 'Consultation on hold',
+  'encounter.resumed': 'Consultation resumed',
+  'encounter.finished': 'Visit completed',
+  'encounter.cancelled': 'Visit cancelled',
+  'encounter.entered_in_error': 'Visit marked entered in error',
+  'encounter.reassigned': 'Visit moved to another doctor',
+  'encounter.referred': 'Referred to another doctor',
+  'encounter.updated': 'Reason for visit changed',
+  'charge.posted': 'Charge added',
+  'charge.cancelled': 'Charge cancelled',
+  'bill.issued': 'Bill issued',
+  'bill.cancelled': 'Bill cancelled',
+  'payment.received': 'Payment received',
+  'payment.voided': 'Payment voided',
 };
 
 interface TimelinePage {

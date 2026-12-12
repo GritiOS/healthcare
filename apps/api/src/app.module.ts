@@ -5,6 +5,8 @@ import { MastersModule } from './modules/masters';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { PatientsModule } from './modules/patients';
 import { AppointmentsModule } from './modules/appointments';
+import { BillingModule } from './modules/billing';
+import { OpdModule } from './modules/opd';
 import { NotificationsController } from './platform/notifications';
 import { SubscriptionsModule } from './modules/subscriptions';
 import { TenantsModule } from './modules/tenants';
@@ -51,6 +53,8 @@ export class AppModule implements NestModule {
         MastersModule,
         PatientsModule,
         AppointmentsModule,
+        BillingModule,
+        OpdModule,
       ],
       controllers: [HealthController, AuditController, PlatformAuditController, NotificationsController],
       providers: [

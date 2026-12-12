@@ -61,10 +61,14 @@ export const queueEntries = app.table('queue_entries', {
   tokenNumber: integer('token_number').notNull(),
   patientId: uuid('patient_id').notNull(),
   appointmentId: uuid('appointment_id'),
-  source: text('source').$type<'appointment' | 'walk_in'>().notNull(),
+  source: text('source').$type<'appointment' | 'walk_in' | 'referral' | 'transfer'>().notNull(),
+  encounterId: uuid('encounter_id'),
   priority: boolean('priority').notNull().default(false),
   priorityReason: text('priority_reason'),
-  status: text('status').$type<'waiting' | 'called' | 'completed' | 'left'>().notNull().default('waiting'),
+  status: text('status')
+    .$type<'waiting' | 'called' | 'completed' | 'left' | 'transferred'>()
+    .notNull()
+    .default('waiting'),
   checkedInAt: ts('checked_in_at').notNull().defaultNow(),
   calledAt: ts('called_at'),
   callCount: integer('call_count').notNull().default(0),

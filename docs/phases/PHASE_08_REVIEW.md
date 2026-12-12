@@ -4,6 +4,8 @@ Date: 2026-12-12 · Reviewer: Claude · Scope: [PHASE_08_APPOINTMENTS.md](PHASE_
 
 ## 1. Result
 
+Approved by the product owner on 2026-12-12.
+
 **Ready for product-owner approval.** All acceptance criteria pass. P8-1 (email now, SMS/WhatsApp later) and
 R8-1 to R8-6 are implemented as written. Messages carry no clinical content, the public page shows no patient data,
 leave never cancels appointments, and no appointment is deleted.

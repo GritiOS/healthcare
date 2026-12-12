@@ -264,3 +264,22 @@ Platform roles are never members of a tenant. Support access creates a temporary
   that covers all branches.
 - The public booking page needs no account: an emailed code proves the address, and the manage link allows only
   viewing and cancelling that booking.
+
+## 16. Implementation status (Phase 09)
+
+| Permission | Granted by default to |
+|---|---|
+| `encounter:view` (visits, worklist, display board) | Branch Admin, Department Head, Receptionist, Doctor, Nurse, Lab Technician, Radiologist, Pharmacist, Billing Executive |
+| `encounter:manage` (cancel, entered in error, move to another doctor) | Branch Admin, Receptionist |
+| `consultation:conduct` (start, hold, resume, complete, refer) | Doctor |
+| `bill:view` | Branch Admin, Receptionist, Billing Executive, Accountant |
+| `charge:create` (add and remove unbilled charges) | Branch Admin, Receptionist, Billing Executive |
+| `bill:create` | Branch Admin, Receptionist, Billing Executive |
+| `payment:collect` | Branch Admin, Receptionist, Billing Executive |
+| `bill:cancel` (cancel unpaid bills, void same-day payments) | Branch Admin, Billing Executive |
+
+- Hospital Owner and Hospital Admin hold all of them.
+- `consultation:conduct` acts only on the caller's own visits: a doctor cannot start or complete another doctor's
+  visit (R9-2). An owner who practises needs the prescriber flag to be assigned visits.
+- Receptionists hold billing by default because small clinics bill at the front desk; a custom role can
+  separate them.

@@ -17,3 +17,4 @@ export * from './subscriptions';
 export * from './master-data';
 export * from './patients';
 export * from './appointments';
+export * from './opd';

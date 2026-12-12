@@ -237,7 +237,13 @@ export class AppointmentsController extends TenantController {
     @IfMatchVersion() version: number,
   ) {
     return this.tx((db, t) =>
-      this.appointments.checkIn(db, t, id, version, this.queue.forAppointment(db, t, body.priority?.reason)),
+      this.appointments.checkIn(
+        db,
+        t,
+        id,
+        version,
+        this.queue.forAppointment(db, t, body.priority?.reason, body.reason),
+      ),
     );
   }
 

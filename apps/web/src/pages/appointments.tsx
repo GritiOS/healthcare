@@ -620,10 +620,13 @@ export function AppointmentDetail({ id, onClose }: { id: string; onClose: () => 
       {mode === 'checkin' && (
         <CheckInForm
           busy={act.isPending}
-          onSubmit={(priorityReason) =>
+          onSubmit={(priorityReason, visitReason) =>
             act.mutate({
               path: 'check-in',
-              body: priorityReason ? { priority: { reason: priorityReason } } : {},
+              body: {
+                ...(priorityReason ? { priority: { reason: priorityReason } } : {}),
+                ...(visitReason ? { reason: visitReason } : {}),
+              },
             })
           }
           onBack={() => setMode(null)}
@@ -685,13 +688,17 @@ function CheckInForm({
   onBack,
 }: {
   busy: boolean;
-  onSubmit: (priorityReason?: string) => void;
+  onSubmit: (priorityReason?: string, visitReason?: string) => void;
   onBack: () => void;
 }) {
   const [priority, setPriority] = useState(false);
   const [reason, setReason] = useState('');
+  const [visitReason, setVisitReason] = useState('');
   return (
     <div className="grid gap-3 rounded-md bg-slate-50 p-4">
+      <Field label="Reason for visit (optional, shown to the doctor)">
+        {(f) => <Input {...f} value={visitReason} onChange={(e) => setVisitReason(e.target.value)} />}
+      </Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={priority} onChange={(e) => setPriority(e.target.checked)} />
         Priority (moves to the front of the queue; reason required)
@@ -705,7 +712,7 @@ function CheckInForm({
         <Button
           busy={busy}
           disabled={priority && reason.trim().length < 3}
-          onClick={() => onSubmit(priority ? reason : undefined)}
+          onClick={() => onSubmit(priority ? reason : undefined, visitReason.trim() || undefined)}
         >
           Check in and issue token
         </Button>

@@ -2,7 +2,32 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-12 – Phase 08: Appointment Management (in review)
+## 2026-12-12 – Phase 09: OPD & Consultation (in review)
+
+### Added
+- Migration `0007_opd_billing`: visits (`app.encounters`), charges, bills, bill lines, payments; queue tokens link to
+  their visit and gain *transferred*, *referral* and *transfer*; feature `feature.queue_display` (on by default).
+- Visits open at check-in and walk-in (visit type and reason), one open visit per patient, doctor and day; free
+  follow-up within the visit type's `followUpDays`; consultation fee from the visit type's service and tariff.
+- Consultation by the assigned doctor: start, hold with reason, resume, complete with a follow-up decision; the
+  queue and appointment follow. Same-day referral opens a linked visit with its own token (D-07). The desk can cancel,
+  mark entered in error, or move a waiting visit to another doctor. Day-end job closes unseen visits.
+- Charges with price snapshots and GST per line, bills, payments (cash, card, UPI, bank transfer, other) with
+  receipt numbers, cancel unpaid bills, void same-day payments; pay-before-consult setting.
+- Waiting-room display board with token numbers and doctor names only.
+- Monthly visit usage (`monthly_visits`) counted from visits.
+- Web: Visits, My patients, visit workspace, Bills, bill and receipt print, display board, patient Visits tab.
+- Permissions `encounter:view`, `encounter:manage`, `consultation:conduct`, `bill:view`, `charge:create`,
+  `bill:create`, `payment:collect`, `bill:cancel`. Settings `opd.payBeforeConsult`, `opd.freeFollowUpScope`,
+  `opd.closeUnseenVisits`.
+
+### Changed
+- Queue "Seen" is recorded when the doctor completes the visit.
+
+### Decided
+- Phase 08 approved (2026-12-12). D-07: a referral opens a new linked visit.
+
+## 2026-12-12 – Phase 08: Appointment Management (approved)
 
 ### Added
 - Migration `0006_appointments`: appointments, doctor leave and blocks, queue tokens, waitlist, notifications; doctor

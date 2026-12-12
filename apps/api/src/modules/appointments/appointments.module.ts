@@ -17,6 +17,7 @@ import { PublicBookingService } from './application/public-booking.service';
 import { QueueService } from './application/queue.service';
 import { ScheduleSource } from './application/schedule-source';
 import { SchedulingService } from './application/scheduling.service';
+import { VisitHooks } from './application/visit-hooks';
 import { WaitlistService } from './application/waitlist.service';
 
 /**
@@ -43,8 +44,16 @@ import { WaitlistService } from './application/waitlist.service';
     WaitlistService,
     PublicBookingService,
     AppointmentJobs,
+    VisitHooks,
   ],
-  exports: [AppointmentsService, AppointmentJobs],
+  exports: [
+    AppointmentsService,
+    AppointmentJobs,
+    QueueService,
+    SchedulingService,
+    ScheduleSource,
+    VisitHooks,
+  ],
 })
 export class AppointmentsModule implements OnModuleInit {
   constructor(private readonly links: PatientLinkRegistry) {}

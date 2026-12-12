@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { QueueEntry, WalkInInput } from '@hms/contracts';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
 import { AccessService } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
@@ -11,6 +11,7 @@ import { queueOrder } from '../domain/rules';
 import { AppointmentRow, appointments, QueueRow, queueEntries } from '../infrastructure/schema';
 import { ScheduleSource } from './schedule-source';
 import { BranchSettings, SchedulingService } from './scheduling.service';
+import { VisitHooks } from './visit-hooks';
 
 const actorId = () => RequestContextStore.get()?.actor?.id ?? null;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -41,6 +42,7 @@ export class QueueService {
     private readonly scheduling: SchedulingService,
     private readonly source: ScheduleSource,
     private readonly patients: PatientsService,
+    private readonly visits: VisitHooks,
   ) {}
 
   private async assertBranch(db: Db, branchId: string, permission: string) {
@@ -61,6 +63,8 @@ export class QueueService {
       patientId: string;
       appointmentId: string | null;
       priorityReason?: string;
+      source?: QueueRow['source'];
+      encounterId?: string;
     },
   ): Promise<QueueRow> {
     await db.execute(
@@ -83,7 +87,8 @@ export class QueueService {
         tokenNumber: r.rows[0]!.n,
         patientId: input.patientId,
         appointmentId: input.appointmentId,
-        source: input.appointmentId ? 'appointment' : 'walk_in',
+        source: input.source ?? (input.appointmentId ? 'appointment' : 'walk_in'),
+        encounterId: input.encounterId ?? null,
         priority: !!input.priorityReason,
         priorityReason: input.priorityReason ?? null,
         createdBy: actor,
@@ -100,16 +105,17 @@ export class QueueService {
         token: row!.tokenNumber,
         patientId: row!.patientId,
         appointmentId: row!.appointmentId,
+        source: row!.source,
         ...(row!.priority ? { priorityReason: row!.priorityReason } : {}),
       },
     });
     return row!;
   }
 
-  /** Token for a checked-in appointment. */
-  forAppointment(db: Db, tenantId: string, priorityReason?: string) {
-    return (a: AppointmentRow, s: BranchSettings) =>
-      this.issue(db, tenantId, {
+  /** Token and visit for a checked-in appointment. */
+  forAppointment(db: Db, tenantId: string, priorityReason?: string, reason?: string) {
+    return async (a: AppointmentRow, s: BranchSettings) => {
+      const row = await this.issue(db, tenantId, {
         branchId: a.branchId,
         doctorId: a.doctorMembershipId,
         serviceDate: this.scheduling.today(s),
@@ -117,6 +123,69 @@ export class QueueService {
         appointmentId: a.id,
         priorityReason,
       });
+      return this.openVisit(db, tenantId, row, a, a.visitTypeId, reason ?? null);
+    };
+  }
+
+  /** Opens the visit for a new token and links it (Phase 09). */
+  private async openVisit(
+    db: Db,
+    tenantId: string,
+    row: QueueRow,
+    appointment: AppointmentRow | null,
+    visitTypeId: string | null,
+    reason: string | null,
+  ): Promise<QueueRow> {
+    const encounterId = await this.visits.open(db, tenantId, {
+      queue: row,
+      appointment,
+      visitTypeId,
+      reason,
+    });
+    if (!encounterId) return row;
+    const [linked] = await db
+      .update(queueEntries)
+      .set({ encounterId })
+      .where(eq(queueEntries.id, row.id))
+      .returning();
+    return linked!;
+  }
+
+  /**
+   * Queue state that follows the visit (Phase 09 scope 4): called when the consultation starts, completed when the
+   * visit finishes, left when it is cancelled, transferred when it moves to another doctor. System action: the
+   * visit's own permission check has already run.
+   */
+  async follow(
+    db: Db,
+    tenantId: string,
+    id: string,
+    to: 'called' | 'completed' | 'left' | 'transferred',
+  ): Promise<void> {
+    const [row] = await db.select().from(queueEntries).where(eq(queueEntries.id, id));
+    if (!row || row.status === to || row.status === 'transferred') return;
+    if (to === 'called' && row.status !== 'waiting') return;
+    if (to === 'left' && !['waiting', 'called'].includes(row.status)) return;
+    const now = new Date();
+    await db
+      .update(queueEntries)
+      .set({
+        status: to,
+        ...(to === 'called' ? { calledAt: now, callCount: sql`${queueEntries.callCount} + 1` } : {}),
+        ...(to === 'completed' ? { completedAt: now } : {}),
+        version: sql`${queueEntries.version} + 1`,
+        updatedAt: now,
+        updatedBy: actorId(),
+      })
+      .where(eq(queueEntries.id, id));
+    await this.audit.record(db, {
+      tenantId,
+      action: `queue.${to}`,
+      resourceType: 'queue_entry',
+      resourceId: id,
+      branchId: row.branchId,
+      changes: { token: row.tokenNumber, status: { from: row.status, to }, byVisit: true },
+    });
   }
 
   async walkIn(db: Db, tenantId: string, input: WalkInInput): Promise<QueueEntry> {
@@ -141,14 +210,17 @@ export class QueueService {
           eq(queueEntries.doctorMembershipId, input.doctorId),
           eq(queueEntries.serviceDate, serviceDate),
           eq(queueEntries.patientId, input.patientId),
-          inArray(queueEntries.status, ['waiting', 'called', 'left']),
+          or(
+            inArray(queueEntries.status, ['waiting', 'called']),
+            and(eq(queueEntries.status, 'left'), isNull(queueEntries.encounterId)),
+          ),
         ),
       );
     if (open)
       throw Errors.conflict(`This patient already has token ${open.token} with the doctor today.`, {
         code: 'already_in_queue',
       });
-    const row = await this.issue(db, tenantId, {
+    const issued = await this.issue(db, tenantId, {
       branchId: input.branchId,
       doctorId: input.doctorId,
       serviceDate,
@@ -156,6 +228,14 @@ export class QueueService {
       appointmentId: null,
       priorityReason: input.priority?.reason,
     });
+    const row = await this.openVisit(
+      db,
+      tenantId,
+      issued,
+      null,
+      input.visitTypeId ?? null,
+      input.reason ?? null,
+    );
     return (await this.describe(db, [row], s.queueOrder))[0]!;
   }
 
@@ -184,7 +264,7 @@ export class QueueService {
       groups.set(k, [...(groups.get(k) ?? []), e]);
     }
     for (const g of groups.values()) queueOrder(g, order).forEach((e, i) => positions.set(e.id, i + 1));
-    const statusRank = { called: 0, waiting: 1, completed: 2, left: 3 } as const;
+    const statusRank = { called: 0, waiting: 1, completed: 2, left: 3, transferred: 4 } as const;
     return enriched
       .sort(
         (a, b) =>
@@ -204,6 +284,7 @@ export class QueueService {
           appointmentId: r.appointmentId,
           appointmentStartsAt: iso(r.appointmentStartsAt),
           source: r.source,
+          encounterId: r.encounterId,
           priority: r.priority,
           priorityReason: r.priorityReason,
           status: r.status,
@@ -219,6 +300,11 @@ export class QueueService {
 
   async list(db: Db, tenantId: string, q: { branchId: string; date?: string; doctorId?: string }) {
     await this.assertBranch(db, q.branchId, 'appointment:view');
+    return this.entries(db, tenantId, q);
+  }
+
+  /** Today's queue without a permission check: the caller (display board, OP-12) has checked its own. */
+  async entries(db: Db, tenantId: string, q: { branchId: string; date?: string; doctorId?: string }) {
     const s = await this.scheduling.branchSettings(db, tenantId, q.branchId);
     const date = q.date ?? this.scheduling.today(s);
     const rows = await db
@@ -240,6 +326,10 @@ export class QueueService {
     await this.assertBranch(db, row.branchId, 'queue:manage');
     const rule = ACTIONS[action];
     if (!rule.from.includes(row.status)) throw Errors.invalidTransition(rule.message);
+    if (action === 'complete' && row.encounterId)
+      throw Errors.invalidTransition('Seen is recorded when the doctor completes the visit.');
+    if (action === 'return' && row.encounterId && !(await this.visits.isOpen(db, row.encounterId)))
+      throw Errors.invalidTransition('The visit was closed. Issue a new token instead.');
     const s = await this.scheduling.branchSettings(db, tenantId, row.branchId);
     if (row.serviceDate !== this.scheduling.today(s))
       throw Errors.invalidTransition('Only today’s queue can be changed.');

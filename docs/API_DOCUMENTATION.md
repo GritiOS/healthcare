@@ -315,3 +315,32 @@ change needs `If-Match`. Notes carry no clinical content.
 With a read-only subscription, new bookings (staff and online) are refused; cancellation, check-in, no-show and
 queue actions still work (AP-11).
 
+In Phase 09, check-in and walk-ins also open a visit (`encounterId` on the queue entry; `reason`, and `visitTypeId`
+for walk-ins). `POST /queue/{id}/complete` returns `409` for a token with a visit: the doctor completes the visit.
+
+### Phase 09
+
+Amounts are integers in paise. Every state change on a visit or bill needs `If-Match`, except `refer`, charge,
+bill-issue, payment and void, which create new records. With a read-only subscription, visits, billing and payments
+keep working (patient care is not blocked).
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/visits?branchId[&date][&doctorId][&status]` or `?patientId` | `encounter:view` | Day list (default today in the branch zone) with `billingStatus`; `isMine` marks the caller's visits |
+| GET | `/api/v1/visits/worklist?branchId[&date]` | `encounter:view` | The signed-in doctor's visits |
+| GET | `/api/v1/visits/open?branchId` | `encounter:view` | Visits still open from earlier days (R9-9) |
+| GET / PATCH | `/api/v1/visits/{id}` | `encounter:view` | Opening is audited; PATCH changes the reason for the visit while it is open |
+| POST | `/api/v1/visits/{id}/start` · `/hold` · `/resume` · `/complete` | `consultation:conduct`, assigned doctor only | Start: visit day only; `409 payment_required` when `opd.payBeforeConsult` is on and the fee is unpaid. Hold needs a reason. Complete takes `followUp` (`none`, or a date after the visit day with optional advice) and fulfils the appointment |
+| POST | `/api/v1/visits/{id}/refer` | `consultation:conduct`, assigned doctor | D-07: new linked visit and token with the other doctor, same day; `note` required (201) |
+| POST | `/api/v1/visits/{id}/cancel` · `/entered-in-error` | `encounter:manage` | Open visits; reason required; `409` while a bill is valid; unbilled charges are cancelled and the token leaves the queue |
+| POST | `/api/v1/visits/{id}/reassign` | `encounter:manage` | Waiting visits only; old token *transferred*, new token with the other doctor |
+| GET | `/api/v1/visits/{id}/billing` | `bill:view` | Charges, bills with payments, unbilled amount and balance |
+| POST | `/api/v1/visits/{id}/charges` | `charge:create` | `serviceId`, `quantity`; price from the tariff for the patient's category (`422 no_tariff`) (201) |
+| POST | `/api/v1/visits/{id}/bills` | `bill:create` | Bills every unbilled charge; `409` when there is none (201) |
+| POST | `/api/v1/charges/{id}/cancel` | `charge:create` | Unbilled charges only; reason required |
+| GET | `/api/v1/bills?branchId[&date]` · `/bills/{id}` | `bill:view` | Day list; one bill with lines, issuer snapshot and payments |
+| POST | `/api/v1/bills/{id}/cancel` | `bill:cancel` | Unpaid bills only; charges become unbilled again |
+| POST | `/api/v1/bills/{id}/payments` | `payment:collect` | `amountMinor`, `mode` (cash, card, upi, bank_transfer, other), `reference` unless cash; `422 over_balance`; issues a receipt number (201) |
+| POST | `/api/v1/payments/{id}/void` | `bill:cancel` | Same day only; reason required |
+| GET | `/api/v1/queue-display?branchId[&doctorId]` | `encounter:view`; feature `feature.queue_display` | Token numbers and doctor names only (OP-12) |
+

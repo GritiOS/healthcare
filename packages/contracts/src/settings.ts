@@ -190,6 +190,28 @@ export const SETTING_DEFINITIONS = [
     schema: z.number().int().min(1).max(20),
     defaultValue: 3,
   }),
+  define({
+    key: 'opd.payBeforeConsult',
+    description: 'The consultation cannot start while the visit has unbilled or unpaid charges (OP-10).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.boolean(),
+    defaultValue: false,
+  }),
+  define({
+    key: 'opd.freeFollowUpScope',
+    description:
+      'A free follow-up counts visits with the same doctor or with the same department (visit type follow-up days).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.enum(['doctor', 'department']),
+    defaultValue: 'doctor',
+  }),
+  define({
+    key: 'opd.closeUnseenVisits',
+    description: 'Visits never seen by a doctor are cancelled ("not seen") after their day ends.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.boolean(),
+    defaultValue: true,
+  }),
   ...NUMBERING_DEFAULTS.map(([type, label, template, reset, series]) =>
     define({
       key: `numbering.${type}` as const,

@@ -18,7 +18,7 @@ Real patient data never leaves production. Support reproduction uses synthetic d
 | Component | Where | Notes |
 |---|---|---|
 | Staff web app, admin console, public booking page | Static hosting (e.g. Cloudflare Pages) | `pnpm --filter @hms/web build` (and `@hms/admin`, `@hms/booking`), `VITE_API_URL=https://api.<domain>`; the booking page needs an SPA fallback to `index.html` and its URL in `BOOKING_APP_URL` |
-| API + worker | One always-free VM in Mumbai or Hyderabad, Docker Compose (`infra/deploy/compose.yaml`) | Same image, two services; the worker runs subscription, notification (every minute) and no-show (every 15 minutes) jobs |
+| API + worker | One always-free VM in Mumbai or Hyderabad, Docker Compose (`infra/deploy/compose.yaml`) | Same image, two services; the worker runs subscription, notification (every minute), no-show (every 15 minutes) and OPD day-end (every 15 minutes: closes unseen visits after the branch's day ends) jobs |
 | PostgreSQL 17 | Same VM (container, persistent volume) | Migrations and role passwords applied by the `migrate` service |
 | Redis 7 | Same VM (container, append-only file, password) | BullMQ queues, rate limits, caches |
 | TLS | Caddy on the VM (automatic certificates) | Only the API domain is exposed |

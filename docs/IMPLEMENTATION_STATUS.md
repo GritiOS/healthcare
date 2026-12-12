@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-12 · Current phase: **08 – Appointment management (in review, awaiting approval)**
+Last updated: 2026-12-12 · Current phase: **09 – OPD & consultation (in review, awaiting approval)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -16,8 +16,8 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 05 | Subscription management | Done | Approved 2026-12-11 |
 | 06 | Master data management | Done | Approved 2026-12-11 |
 | 07 | Patient management | Done | Approved 2026-12-12 |
-| 08 | Appointment management | In review | Awaiting approval |
-| 09 | OPD & consultation | Not started | — |
+| 08 | Appointment management | Done | Approved 2026-12-12 |
+| 09 | OPD & consultation | In review | Awaiting approval |
 | 10 | EMR & clinical assessment | Not started | — |
 | 11 | Diagnosis & prescription | Not started | — |
 | 12 | Laboratory & radiology | Not started | — |
@@ -35,7 +35,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Audit | Done (Phases 03–04) | Write, viewer, hash-chain sealing and verification; PHI read logging for patient records and documents (Phase 07) |
 | Outbox + relay, event handler registry | Done (Phase 03) | |
 | Numbering service | Done (Phases 03, 06) | `numbering.<type>` formats per document type (branch → hospital → organization), series per organization, hospital or branch |
-| Settings service and API | Done (Phases 03, 06, 08) | 28 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08) |
+| Settings service and API | Done (Phases 03, 06, 08, 09) | 31 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09) |
 | Entitlement and usage engine | Done (Phase 05) | Override → plan version + add-ons → default; usage gauges registered by owning modules |
 | Subscription lifecycle, SaaS invoices, manual payments | Done (Phase 05) | Hourly worker job; payment-gateway interface ready, online gateway not chosen |
 | A SaaS Administration – tenant directory, platform staff, support access, plans, subscriptions, billing | Done (Phases 03–05) | Prices to be entered (D-11) |
@@ -44,10 +44,12 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | AA Master data – specialties, services, tariffs, tax codes, patient categories, visit types, medicines, diagnosis terms, doctors, availability, clinical templates, terminology, imports | Done (Phase 06) | No clinical or terminology data shipped (D-08, MD-11) |
 | D Patient Management – registration, UHID, search, duplicates, merge/unmerge, demographics, identifiers, contacts, coverage, clinical summary, consent, timeline | Done (Phase 07) | Aadhaar not stored; email opt-out added in Phase 08; no patient login (online booking uses an email code, ADJ-07) |
 | Documents service and file storage | Done (Phase 07) | Encrypted local disk (default) or S3-compatible driver; storage entitlement |
-| E Appointments – slots, desk/phone/online booking, reschedule, cancel, check-in, no-show, doctor leave and blocks, waitlist | In review (Phase 08) | Scheduling in the branch time zone; overbooking with a reason |
-| F (part) Tokens and queue | In review (Phase 08) | Per doctor, branch and day; display boards: Phase 09 |
-| Notification service | In review (Phase 08) | Email channel; SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
-| Public booking page (`apps/booking`) | In review (Phase 08) | Email code, no patient account (ADJ-07) |
+| E Appointments – slots, desk/phone/online booking, reschedule, cancel, check-in, no-show, doctor leave and blocks, waitlist | Done (Phase 08) | Scheduling in the branch time zone; overbooking with a reason |
+| F (part) Tokens and queue | Done (Phase 08) | Per doctor, branch and day; display board in Phase 09 |
+| F OPD – visits from check-in, walk-in and referral, doctor worklist, consultation status, hold, follow-up, completion, reassignment, cancel/entered-in-error, day-end closing, display board | In review (Phase 09) | Encounter core shared with IPD later; clinical notes and vitals: Phase 10 |
+| Charge service, basic OPD bill, payment and receipt (ADJ-05) | In review (Phase 09) | Consultation fee from the visit type's tariff, manual charges, GST per line, bill cancel, same-day payment void; HTML print (PDF: Phase 11); discounts, refunds and reports: Phase 13 |
+| Notification service | Done (Phase 08) | Email channel; SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
+| Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |
 | Staff web app and admin console | Done (Phases 04–06) | Screens for Phases 03–06 features, self-service sign-up |
 | Hosting | Accepted (ADR-0017, 2026-12-11) | Free-tier single-VM deployment verified locally; D-18 accepted 2026-12-11: no real patient data on free tiers; production hosting plan still to choose |
 | All other modules | Not started | See roadmap |

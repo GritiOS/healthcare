@@ -4,6 +4,7 @@ import { Logger } from 'nestjs-pino';
 import { RoleTemplateSyncJob } from './modules/access';
 import { SubscriptionJobs } from './modules/subscriptions';
 import { AppointmentJobs } from './modules/appointments';
+import { OpdJobs } from './modules/opd';
 import { NotificationJobs } from './platform/notifications';
 import { OutboxRelay } from './platform/events';
 import { MaintenanceJobs } from './platform/jobs/maintenance';
@@ -20,6 +21,7 @@ async function main(): Promise<void> {
   await app.get(SubscriptionJobs).start();
   await app.get(NotificationJobs).start();
   await app.get(AppointmentJobs).start();
+  await app.get(OpdJobs).start();
   app.get(OutboxRelay).start();
 }
 

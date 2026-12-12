@@ -642,6 +642,16 @@ export class AppointmentsService {
     return this.one(db, after);
   }
 
+  /** The visit finished: the checked-in appointment is fulfilled (Phase 09). System action. */
+  async fulfil(db: Db, tenantId: string, id: string): Promise<void> {
+    const [after] = await db
+      .update(appointments)
+      .set({ status: 'fulfilled', version: sql`${appointments.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(appointments.id, id), eq(appointments.status, 'checked_in')))
+      .returning();
+    if (after) await this.record(db, tenantId, after, 'fulfilled');
+  }
+
   /**
    * AP-07 job: booked appointments whose session ended more than the grace period ago become no-shows.
    * Runs inside the tenant's transaction.
