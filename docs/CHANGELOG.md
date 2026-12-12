@@ -2,7 +2,7 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-12 – Phase 10: EMR & Clinical Assessment (in review)
+## 2026-12-12 – Phase 10: EMR & Clinical Assessment (approved)
 
 ### Added
 - Migration `0008_clinical_documents`: versioned clinical documents (vitals, consultation note, template note),

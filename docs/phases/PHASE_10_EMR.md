@@ -1,6 +1,6 @@
 # Phase 10 – EMR & Clinical Assessment
 
-Status: **In review** · Date: 2026-12-12 · Roadmap row 10 · Modules: G (Clinical Assessment), H (EMR, chart
+Status: **Done** · Date: 2026-12-12 · Roadmap row 10 · Modules: G (Clinical Assessment), H (EMR, chart
 view), Clinical document versioning (draft / final / amend) and e-sign (finalization)
 
 ## 1. Objective

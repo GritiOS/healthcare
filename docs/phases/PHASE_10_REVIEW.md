@@ -4,6 +4,9 @@ Date: 2026-12-12 · Reviewer: Claude · Scope: [PHASE_10_EMR.md](PHASE_10_EMR.md
 
 ## 1. Result
 
+Approved by the product owner on 2026-12-12, including the R10-14 deferral of sensitive record categories and
+break-glass access to Phase 16.
+
 **Ready for product-owner approval.** All acceptance criteria pass. R10-1 to R10-14 are implemented as written
 (R10-14 is a deferral). Signed clinical records are never changed: corrections are amendments (a new version with a
 reason, the earlier version kept), additions are addenda, and wrong records are marked entered in error by a second
