@@ -293,7 +293,7 @@ export class BillsService {
         quantity: billLines.quantity,
         returned: sql<string>`coalesce((SELECT sum(cl.quantity) FROM app.credit_note_lines cl
                     JOIN app.credit_notes cn ON cn.id = cl.credit_note_id
-                   WHERE cl.bill_line_id = ${billLines.id} AND cn.status = 'issued'), 0)`,
+                   WHERE cl.bill_line_id = app.bill_lines.id AND cn.status = 'issued'), 0)`,
       })
       .from(billLines)
       .where(
