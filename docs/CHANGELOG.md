@@ -2,7 +2,7 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-12 – Phase 12: Laboratory & Radiology (in review)
+## 2026-12-12 – Phase 12: Laboratory & Radiology (approved)
 
 ### Added
 - Migration `0010_laboratory_radiology`: investigation definitions (versioned, one draft and one published per
@@ -32,6 +32,8 @@ All notable changes to product behaviour, architecture or documentation. Newest 
   Radiology Technician.
 
 ### Decided
+- Phase 12 approved (2026-12-12). P12-1 (PCPNDT Form F) stays open as a legal item; the laboratory and radiology
+  modules stay enabled by default until plan limits are set (D-11).
 - Phase 11 approved (2026-12-12). Open: P12-1 (PCPNDT Form F for obstetric ultrasound, legal).
 
 ## 2026-12-12 – Phase 11: Diagnosis & Prescription (approved)

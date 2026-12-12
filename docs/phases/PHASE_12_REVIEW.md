@@ -4,7 +4,9 @@ Date: 2026-12-12 · Reviewer: Claude · Scope: [PHASE_12_LABORATORY_RADIOLOGY.md
 
 ## 1. Result
 
-**Ready for product-owner approval.** All acceptance criteria pass. R12-1 to R12-16 are implemented as written; four
+Approved by the product owner on 2026-12-12. P12-1 stays open as a legal item: PCPNDT Form F is not built.
+
+All acceptance criteria pass. R12-1 to R12-16 are implemented as written; four
 clarifications found during implementation are recorded in the phase document as R12-17 to R12-20 (read-only
 behaviour, critical notice after a correction, module entitlement defaults, organization-wide definitions). One
 decision stays open: **P12-1**, PCPNDT Form F for obstetric ultrasound (legal); it is not built.

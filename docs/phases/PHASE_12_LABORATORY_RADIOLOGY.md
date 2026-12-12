@@ -1,6 +1,6 @@
 # Phase 12 – Laboratory & Radiology
 
-Status: **In review** · Date: 2026-12-12 · Roadmap row 12 · Modules: K (Laboratory), L (Radiology); Order
+Status: **Done** (approved 2026-12-12) · Date: 2026-12-12 · Roadmap row 12 · Modules: K (Laboratory), L (Radiology); Order
 service extended with processing statuses (ADJ-09); result versioning; charge posting unchanged from Phase 11
 
 ## 1. Objective
