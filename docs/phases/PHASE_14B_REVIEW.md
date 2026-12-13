@@ -12,9 +12,9 @@ Part 14B is complete and ready for product-owner review. All acceptance criteria
 |---|---|
 | Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | **@@UNIT@@** |
+| Unit and integration tests | **451 passed (API 368, contracts 74, permissions 6, UI 3)** |
 | New Phase 14B tests | 8 dose-schedule rule unit tests, 19 integration tests (`nursing.e2e.test.ts`); isolation checks cover the three new insert-only tables; the 14A tests pin clearances to summary and billing |
-| Browser end-to-end tests (Playwright) | **@@E2E@@** |
+| Browser end-to-end tests (Playwright) | **22 passed (21 from Phases 04–14A, 1 new)** |
 | OpenAPI | Regenerated: 391 paths (18 new) |
 
 ## 2. Acceptance criteria
