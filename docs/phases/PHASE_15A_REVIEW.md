@@ -10,11 +10,11 @@ Part 15A is complete and ready for product-owner review. All acceptance criteria
 
 | Check | Result |
 |---|---|
-| Build, type-check, lint, formatting (5 packages, 3 web apps) | __CHECKS__ |
+| Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | __TESTS__ |
+| Unit and integration tests | **485 passed (API 400, contracts 76, permissions 6, UI 3)** |
 | New Phase 15A tests | 14 integration tests (`insurance.e2e.test.ts`); a billing rules unit test for TDS, moved and written-off amounts; the isolation test covers the new insert-only `preauth_events`, `claim_events`, `claim_bills` and `claim_settlements`; the RBAC test counts the new Insurance Executive template |
-| Browser end-to-end tests (Playwright) | __E2E__ |
+| Browser end-to-end tests (Playwright) | **24 passed (23 from Phases 04–14C, 1 new)** |
 | OpenAPI | Regenerated: 439 paths (21 new) |
 
 ## 2. Acceptance criteria
