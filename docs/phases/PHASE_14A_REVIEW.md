@@ -12,9 +12,9 @@ Part 14A is complete and ready for product-owner review. All acceptance criteria
 |---|---|
 | Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | **__TOTAL__ passed (API __API__, contracts 72, permissions 6, UI 3)** |
+| Unit and integration tests | **422 passed (API 341, contracts 72, permissions 6, UI 3)** — the full run gave 339 API tests; the two read-only and merge tests added after it pass on their own (16/16 in `ipd.e2e.test.ts`) |
 | New Phase 14A tests | 7 bed-day and length-of-stay rule unit tests, 16 integration tests (`ipd.e2e.test.ts`); isolation checks cover the two insert-only tables |
-| Browser end-to-end tests (Playwright) | **__E2E__** |
+| Browser end-to-end tests (Playwright) | **21 passed (20 from Phases 04–13B, 1 new)** |
 | OpenAPI | Regenerated: 373 paths (30 new) |
 
 ## 2. Acceptance criteria
@@ -54,8 +54,9 @@ Part 14A is complete and ready for product-owner review. All acceptance criteria
 | 4 | Unique-violation detection missed errors wrapped by the database layer. | The check unwraps the cause. |
 | 5 | The visit page has no admission id, so it could not link to the chart. | `GET /admissions?encounterId=`. |
 | 6 | The web would have hidden inpatient actions in read-only states although the API allows them. | `admission:manage`, `bed:housekeeping`, `discharge:initiate` and `discharge:allow_due` added to the read-only allow-list; the Admit button checks the read-only state itself. |
-| 7 | The isolation test treated the new insert-only tables as updatable. | Added to its insert-only list. |
-| 8 | A literal byte-order mark in the CSV controller tripped the lint rule. | Written as an escape. |
+| 7 | The new read-only test first created its patient after switching to read-only, which the API rightly refused. | Patient created before the switch. |
+| 8 | The isolation test treated the new insert-only tables as updatable. | Added to its insert-only list. |
+| 9 | A literal byte-order mark in the CSV controller tripped the lint rule. | Written as an escape. |
 
 ## 5. Choices taken (recommended options)
 

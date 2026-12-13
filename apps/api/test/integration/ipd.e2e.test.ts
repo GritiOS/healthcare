@@ -728,10 +728,10 @@ describe('AC-A8 permissions, scope and entitlement', () => {
 
   it('keeps treating admitted patients in read-only states but refuses admissions and set-up', async () => {
     const a = await admit();
+    const p = await patient();
     const redis = t.app.get<Redis>(REDIS);
     await redis.set(`subscription-status:${tenant.id}`, 'expired', 'EX', 60);
     try {
-      const p = await patient();
       const refused = await reception.post('/api/v1/admissions').send({
         branchId: tenant.branchId,
         patientId: p.id,
