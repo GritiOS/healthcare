@@ -120,9 +120,19 @@ function useInvalidateIpd() {
   const qc = useQueryClient();
   return () =>
     Promise.all(
-      ['bed-board', 'beds', 'wards', 'admissions', 'admission', 'admission-requests', 'visit', 'billing'].map(
-        (k) => qc.invalidateQueries({ queryKey: [k] }),
-      ),
+      [
+        'bed-board',
+        'beds',
+        'wards',
+        'admissions',
+        'admission',
+        'admission-requests',
+        'visit',
+        'billing',
+        // Discharge stops the medication orders.
+        'medication-orders',
+        'mar',
+      ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
     );
 }
 

@@ -295,7 +295,7 @@ test.describe.serial('Phase 14B: nursing and inpatient medication', () => {
     await page.getByRole('button', { name: 'Complete discharge' }).click();
     await expect(page.getByText('The patient is discharged and the bed is sent for cleaning.')).toBeVisible();
     // The order stopped with the stay.
-    await expect(card(page, 'Medication orders and MAR').getByText('Stopped')).toBeVisible();
+    await expect(card(page, 'Medication orders and MAR').getByText('Stopped', { exact: true })).toBeVisible();
     await capture(page, '6-discharged');
   });
 });
