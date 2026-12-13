@@ -422,3 +422,30 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - Hospital Owner and Hospital Admin hold all of them.
 - In read-only subscription states, ordering, giving and charting medicines, ward supply and returns, and handovers
   continue for admitted patients.
+
+## 24. Implementation status (Phase 14C)
+
+| Permission | Granted by default to |
+|---|---|
+| `emergency:view` (emergency board, cases and their history) | Branch Admin, Receptionist, Doctor, Nurse, Nursing Supervisor |
+| `emergency:register` (register known and unknown patients, assign bays and the doctor) | Branch Admin, Receptionist, Doctor, Nurse |
+| `triage:record` (triage, re-triage, move a case along the board) | Doctor, Nurse, Nursing Supervisor |
+| `emergency:dispose` (admit, refer, discharge, record death or LAMA; cancel a case registered in error) | Doctor |
+| `mlc:access` (see medico-legal details; each view is audited) | Branch Admin, Doctor, Medical Records Officer |
+| `mlc:record` (mark a case medico-legal; amend its details with a reason) | Doctor |
+| `triage:configure` (the organization's triage scale) | Hospital Owner and Hospital Admin only |
+| `mrd:view` (discharged files, deficiencies, request log) | Branch Admin, Medical Records Officer |
+| `mrd:manage` (checklist, file review, deficiencies, reopening, legal hold) | Medical Records Officer |
+| `record:release` (log record requests and release or refuse them) | Medical Records Officer |
+
+- New system role template **Medical Records Officer** (branch scope): read access to patients, visits, clinical
+  documents, orders, prescriptions, results and admissions, plus `mlc:access`, `mrd:view`, `mrd:manage` and
+  `record:release`.
+- The medico-legal permission is named `mlc:access`, not `mlc:view`, so that time-limited support access (which takes
+  every `:view` permission) does not reveal medico-legal details.
+- Any doctor with `clinical_document:write` may write notes on an emergency visit; a doctor sees and resolves the
+  deficiencies raised against them (`my-deficiencies`).
+- Hospital Owner and Hospital Admin hold all of them.
+- In read-only subscription states and over plan limits the emergency department is never stopped (ER-01):
+  registering, triage, bays, doctor, MLC, disposition and cancellation continue; so do file review, deficiencies,
+  request decisions and legal holds. Triage-scale and checklist set-up are refused.

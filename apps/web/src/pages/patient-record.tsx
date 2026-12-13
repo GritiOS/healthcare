@@ -138,6 +138,9 @@ export function PatientRecordPage({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>('overview');
   const [editing, setEditing] = useState(false);
   const [merging, setMerging] = useState(false);
+  const [hold, setHold] = useState<'place' | 'release' | null>(null);
+  const api = useApi();
+  const qc = useQueryClient();
   if (patient.isError) return <Alert>{errorMessage(patient.error)}</Alert>;
   if (!patient.data) return <Loading />;
   const p = patient.data;
@@ -160,6 +163,11 @@ export function PatientRecordPage({ id }: { id: string }) {
                   Merge duplicate
                 </Button>
               )}
+              {access.has('mrd:manage') && (
+                <Button variant="secondary" onClick={() => setHold(p.legalHold ? 'release' : 'place')}>
+                  {p.legalHold ? 'Release legal hold' : 'Place legal hold'}
+                </Button>
+              )}
             </>
           )
         }
@@ -169,6 +177,7 @@ export function PatientRecordPage({ id }: { id: string }) {
         {p.allergyStatus === 'has_allergies' && <Badge tone="danger">Allergies recorded</Badge>}
         {p.allergyStatus === 'none_known' && <Badge tone="success">No known allergies</Badge>}
         {p.allergyStatus === 'unknown' && <Badge>Allergy status not recorded</Badge>}
+        {p.legalHold && <Badge tone="danger">Legal hold: {p.legalHold.reason}</Badge>}
       </div>
       {readOnly && p.mergedInto && (
         <div className="mb-4">
@@ -218,6 +227,17 @@ export function PatientRecordPage({ id }: { id: string }) {
       <Dialog open={merging} wide title="Merge a duplicate record" onClose={() => setMerging(false)}>
         {merging && <MergeForm patient={p} onDone={() => setMerging(false)} />}
       </Dialog>
+      <ReasonDialog
+        title={hold === 'place' ? 'Place a legal hold' : hold === 'release' ? 'Release the legal hold' : null}
+        action={hold === 'place' ? 'Place hold' : 'Release hold'}
+        onClose={() => setHold(null)}
+        onSubmit={async (reason) => {
+          await api.post(`/api/v1/patients/${p.id}/legal-hold${hold === 'release' ? '/release' : ''}`, {
+            reason,
+          });
+          await qc.invalidateQueries({ queryKey: ['patient', p.id] });
+        }}
+      />
     </>
   );
 }

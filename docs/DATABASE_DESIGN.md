@@ -342,6 +342,26 @@ The new trigger function `app.allow_once(columns…)` refuses deletes and lets a
 named columns only (a patient merge may still move `patient_id`). Due doses are not stored: they are computed from the
 order's frequency, start and end in the hospital time zone. No table has a `DELETE` grant.
 
+### 6.15 Emergency department and medical records (Phase 14C — implemented in `migrations/0015_emergency_records.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.triage_categories` | Organization master (the hospital's own scale, none shipped): code (unique per tenant), name, colour `#RRGGBB`, board order 0–99, minutes within which the patient should be seen (0–1440), active flag |
+| `app.emergency_cases` | One per emergency visit (`encounter_id` unique): arrival mode (`walk_in`, `ambulance`, `police`, `referred`, `other`), brought by, complaint, arrival time; status `waiting`, `triaged`, `under_treatment`, `awaiting_disposition`, `disposed` or `cancelled`; triage category and time; bay (unique while held); medico-legal flag and details (MLC number, police station, time informed, officer, note, marked at/by); disposition `admitted`, `referred`, `discharged`, `death` or `lama` with its time, by, note, referral destination, time of death, LAMA acknowledgement and the admission created; cancellation reason. Check constraints tie each disposition to its own fields |
+| `app.emergency_events` | Insert-only history of a case: kind (registered, triaged, bay, doctor, status, mlc_marked, mlc_amended, disposed, cancelled), details, reason, `recorded_at`, `recorded_by` |
+| `app.record_checklist_items` | Per-branch list of what a complete discharged file holds: label, order, active flag |
+| `app.record_files` | One per discharged admission, created at the first review: status `incomplete` or `complete`, checked items (`{itemId: {at, by}}`), completed at/by |
+| `app.record_deficiencies` | A gap in a file raised against a doctor: description, raised at/by; resolution (at, by, note) set once (`app.allow_once`) |
+| `app.record_requests` | Request and release log: patient, requester and kind (`patient`, `relative`, `insurer`, `court`, `police`, `hospital`, `other`), purpose, records asked for; the decision (`released` with the records released, or `refused` with a note) is set once (`app.allow_once`) |
+| `app.encounters` (changed) | Type and source `emergency`; an emergency visit may have no doctor until one takes the case |
+| `app.wards` (changed) | `kind` `inpatient` (default) or `emergency`; beds of an emergency ward are the emergency bays and are never offered for admission |
+| `app.beds` (changed) | `current_case_id` (unique): a reserved or occupied bed holds an admission or an emergency case, never both |
+| `app.admissions` (changed) | Source `emergency` (needs the source encounter) |
+| `app.patients` (changed) | Legal hold: `legal_hold_reason`, `legal_hold_at`, `legal_hold_by`; a patient on hold cannot be merged |
+
+The emergency feature is `feature.module.emergency` (enabled by default); medical records is part of IPD. No table has a
+`DELETE` grant; `emergency_events` has no `UPDATE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -360,3 +380,4 @@ order's frequency, start and end in the hospital time zone. No table has a `DELE
 | 13B | §6.12 | **Implemented** (`0012_pharmacy_stock.sql`) |
 | 14A | §6.13 | **Implemented** (`0013_ipd.sql`) |
 | 14B | §6.14 | **Implemented** (`0014_nursing.sql`) |
+| 14C | §6.15 | **Implemented** (`0015_emergency_records.sql`) |

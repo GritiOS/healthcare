@@ -30,6 +30,13 @@ const ALLOWED_WHEN_READ_ONLY = [
   'mar:record',
   'nursing:chart',
   'ward_supply:issue',
+  // Phase 14C: the emergency department is never stopped (ER-01); medical-records work continues.
+  'emergency:register',
+  'triage:record',
+  'emergency:dispose',
+  'mlc:record',
+  'mrd:manage',
+  'record:release',
 ];
 
 /**

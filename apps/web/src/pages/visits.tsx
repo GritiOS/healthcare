@@ -63,6 +63,7 @@ const SOURCE: Record<Visit['source'], string> = {
   referral: 'Referral',
   direct: 'Direct (tests)',
   admission: 'Admission',
+  emergency: 'Emergency',
 };
 
 export function VisitStatus({ status, direct }: { status: Visit['status']; direct?: boolean }) {
@@ -470,6 +471,18 @@ export function VisitPage({ id }: { id: string }) {
     onError: (err) => setActionError(errorMessage(err)),
   });
   const inpatient = v?.type === 'ipd';
+  // An emergency visit is run from its emergency case (Phase 14C).
+  const emergency = v?.type === 'emergency';
+  const erCase = useQuery({
+    queryKey: ['emergency-cases', 'visit', id],
+    queryFn: () =>
+      api.get<{ data: { id: string; number: string }[] }>('/api/v1/emergency/cases', {
+        branchId: v!.branchId,
+        status: 'all',
+        encounterId: id,
+      }),
+    enabled: emergency && access.has('emergency:view'),
+  });
   const admission = useQuery({
     queryKey: ['admissions', 'visit', id],
     queryFn: () =>
@@ -479,12 +492,22 @@ export function VisitPage({ id }: { id: string }) {
   if (visit.isError) return <Alert>{errorMessage(visit.error)}</Alert>;
   if (!v) return <Loading />;
   // An inpatient visit is run from the inpatient chart: admission, transfers and discharge (Phase 14).
-  const conduct = !inpatient && v.isMine && access.has('consultation:conduct');
-  const manage = !inpatient && access.has('encounter:manage');
+  const conduct = !inpatient && !emergency && v.isMine && access.has('consultation:conduct');
+  const manage = !inpatient && !emergency && access.has('encounter:manage');
   const open = v.status === 'arrived' || v.status === 'in_progress' || v.status === 'on_hold';
   const admissionRow = admission.data?.data[0];
+  const caseRow = erCase.data?.data[0];
   const actions = (
     <span className="flex flex-wrap gap-2">
+      {caseRow && (
+        <Link
+          to="/emergency/$id"
+          params={{ id: caseRow.id }}
+          className="rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800"
+        >
+          Emergency case
+        </Link>
+      )}
       {admissionRow && (
         <Link
           to="/admissions/$id"
@@ -494,7 +517,7 @@ export function VisitPage({ id }: { id: string }) {
           Inpatient chart {admissionRow.number}
         </Link>
       )}
-      {!inpatient && open && v.status !== 'arrived' && access.has('admission:request') && (
+      {!inpatient && !emergency && open && v.status !== 'arrived' && access.has('admission:request') && (
         <Button variant="secondary" onClick={() => setDialog('admission')}>
           Advise admission
         </Button>

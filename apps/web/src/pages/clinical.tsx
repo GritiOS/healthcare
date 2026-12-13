@@ -146,9 +146,9 @@ export function VisitClinical({ visit: v }: { visit: Visit }) {
     visit: v,
     open,
     settings: settings.data,
-    // Any doctor may write on an inpatient visit (Phase 14); otherwise only the visit's own doctor.
+    // Any doctor may write on an inpatient or emergency visit (Phase 14); otherwise only the visit's own doctor.
     isVisitDoctor:
-      v.type === 'ipd'
+      v.type === 'ipd' || v.type === 'emergency'
         ? access.has('clinical_document:write')
         : !!v.doctor && v.doctor.id === me?.workplace?.membershipId,
   };

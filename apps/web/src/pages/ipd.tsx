@@ -90,7 +90,7 @@ function fieldErrors(err: unknown): Record<string, string> {
   return err instanceof ApiError ? err.fieldErrors() : {};
 }
 
-function useDoctors() {
+export function useDoctors() {
   const api = useApi();
   return useQuery({
     queryKey: ['doctors', '', ''],
@@ -107,7 +107,7 @@ function useBedCategories() {
   });
 }
 
-function useBoard(branchId: string) {
+export function useBoard(branchId: string) {
   const api = useApi();
   return useQuery({
     queryKey: ['bed-board', branchId],
@@ -1562,6 +1562,7 @@ export function WardSetupPage() {
             columns={[
               { header: 'Code', cell: (w) => <span className="font-mono">{w.code}</span> },
               { header: 'Name', cell: (w) => w.name },
+              { header: 'Kind', cell: (w) => (w.kind === 'emergency' ? 'Emergency bays' : 'Inpatient') },
               { header: 'Department', cell: (w) => w.department?.name ?? '—' },
               { header: 'Beds', cell: (w) => w.beds },
               { header: 'Status', cell: (w) => (w.isActive ? 'Active' : 'Closed') },
@@ -1752,6 +1753,7 @@ function WardDialog({
   const [code, setCode] = useState(row?.code ?? '');
   const [name, setName] = useState(row?.name ?? '');
   const [departmentId, setDepartmentId] = useState(row?.department?.id ?? '');
+  const [kind, setKind] = useState<Ward['kind']>(row?.kind ?? 'inpatient');
   const [active, setActive] = useState(row?.isActive ?? true);
   return (
     <DialogForm
@@ -1766,7 +1768,13 @@ function WardDialog({
             row.version,
           );
         else
-          await api.post('/api/v1/wards', { branchId, code, name, departmentId: departmentId || undefined });
+          await api.post('/api/v1/wards', {
+            branchId,
+            code,
+            name,
+            kind,
+            departmentId: departmentId || undefined,
+          });
         await onDone();
       }}
     >
@@ -1780,6 +1788,20 @@ function WardDialog({
           <Field label="Name" error={errors.name}>
             {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
+          {!row && (
+            <Field
+              label="Kind"
+              error={errors.kind}
+              hint="Emergency bays are used by the emergency department and are not offered for admission."
+            >
+              {(p) => (
+                <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as Ward['kind'])}>
+                  <option value="inpatient">Inpatient ward</option>
+                  <option value="emergency">Emergency bays</option>
+                </Select>
+              )}
+            </Field>
+          )}
           <Field
             label="Department (optional)"
             error={errors.departmentId}

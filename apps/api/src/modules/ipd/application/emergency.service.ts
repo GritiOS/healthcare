@@ -354,6 +354,7 @@ export class EmergencyService {
               ? undefined
               : eq(emergencyCases.status, q.status),
           q.patientId ? eq(emergencyCases.patientId, q.patientId) : undefined,
+          q.encounterId ? eq(emergencyCases.encounterId, q.encounterId) : undefined,
           q.from ? gte(emergencyCases.arrivedAt, sql`${q.from}::date`) : undefined,
           q.to ? lt(emergencyCases.arrivedAt, sql`${q.to}::date + 1`) : undefined,
         ),

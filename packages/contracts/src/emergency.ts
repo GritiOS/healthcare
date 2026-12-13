@@ -141,6 +141,8 @@ export const emergencyListQuerySchema = z.object({
   from: isoDate.optional(),
   to: isoDate.optional(),
   patientId: z.uuid().optional(),
+  /** The case of an emergency visit. */
+  encounterId: z.uuid().optional(),
 });
 export type EmergencyListQuery = z.infer<typeof emergencyListQuerySchema>;
 

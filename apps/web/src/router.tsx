@@ -34,6 +34,8 @@ import { DashboardPage } from './pages/dashboard';
 import { LabPage, RadiologyPage } from './pages/diagnostics';
 import { InvestigationsSetupPage } from './pages/investigations-setup';
 import { AdmissionPage, AdmissionsPage, BedBoardPage, IpdReportsPage, WardSetupPage } from './pages/ipd';
+import { EmergencyBoardPage, EmergencyCasePage, TriageSetupPage } from './pages/emergency';
+import { MedicalRecordsPage, MyDeficienciesPage, RecordFilePage } from './pages/records';
 import { StationPage, WardSupplyPage } from './pages/nursing';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
 import { DepartmentsPage } from './pages/departments';
@@ -100,6 +102,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Queue', to: '/queue', visible: access.has('appointment:view') },
     { label: 'Visits', to: '/visits', visible: access.has('encounter:view') },
     { label: 'My patients', to: '/worklist', visible: access.has('consultation:conduct') },
+    { label: 'Emergency', to: '/emergency', visible: access.has('emergency:view') },
     { label: 'Admissions', to: '/admissions', visible: access.has('ipd:view') },
     { label: 'Bed board', to: '/beds', visible: access.has('ipd:view') },
     {
@@ -138,6 +141,12 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       visible: access.has('nursing:chart') || access.has('mar:record'),
     },
     { label: 'IPD reports', to: '/ipd-reports', visible: access.has('ipd:view') },
+    { label: 'Medical records', to: '/medical-records', visible: access.has('mrd:view') },
+    {
+      label: 'My record deficiencies',
+      to: '/my-deficiencies',
+      visible: access.has('consultation:conduct') && access.has('clinical_document:write'),
+    },
     { label: 'Revenue share', to: '/revenue-share', visible: access.has('revenue_share:manage') },
     { label: 'My revenue share', to: '/my-share', visible: access.has('revenue_share:view_own') },
     { label: 'Waitlist', to: '/waitlist', visible: access.has('appointment:view') },
@@ -157,6 +166,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       to: '/ward-setup',
       visible: access.has('ward:manage') || (access.has('master:edit') && access.has('ipd:view')),
     },
+    { label: 'Triage scale', to: '/triage-setup', visible: access.has('emergency:view') },
     { label: 'Privacy notice', to: '/privacy-notice', visible: access.has('privacy_notice:edit') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
@@ -335,6 +345,26 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ward-setup', component: WardSetupPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/emergency', component: EmergencyBoardPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/emergency/$id',
+    component: function EmergencyCase() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <EmergencyCasePage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/triage-setup', component: TriageSetupPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/medical-records', component: MedicalRecordsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/medical-records/$admissionId',
+    component: function RecordFile() {
+      const { admissionId } = useParams({ strict: false }) as { admissionId: string };
+      return <RecordFilePage admissionId={admissionId} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/my-deficiencies', component: MyDeficienciesPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ipd-reports', component: IpdReportsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/station', component: StationPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ward-supply', component: WardSupplyPage }),
