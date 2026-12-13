@@ -26,6 +26,7 @@ import {
   BedCategoryRow,
   BedRow,
   beds,
+  emergencyCases,
   WardRow,
   wards,
 } from '../infrastructure/schema';
@@ -169,6 +170,7 @@ export class WardsService {
       hospitalId: r.hospitalId,
       branchId: r.branchId,
       department: r.departmentId ? { id: r.departmentId, name: depts.get(r.departmentId) ?? '' } : null,
+      kind: r.kind,
       code: r.code,
       name: r.name,
       isActive: r.isActive,
@@ -213,6 +215,7 @@ export class WardsService {
           hospitalId: branch.hospitalId,
           branchId: input.branchId,
           departmentId: input.departmentId ?? null,
+          kind: input.kind,
           code: input.code,
           name: input.name,
           createdBy: actorId(),
@@ -225,7 +228,12 @@ export class WardsService {
         resourceType: 'ward',
         resourceId: row!.id,
         branchId: input.branchId,
-        changes: { code: input.code, name: input.name, departmentId: input.departmentId ?? null },
+        changes: {
+          code: input.code,
+          name: input.name,
+          kind: input.kind,
+          departmentId: input.departmentId ?? null,
+        },
       });
       return (await this.describeWards(db, [row!]))[0]!;
     } catch (e) {
@@ -288,10 +296,18 @@ export class WardsService {
         return ids.length ? db.select().from(admissions).where(inArray(admissions.id, ids)) : [];
       })(),
     ]);
-    const encounters = await this.source.encounters(
-      db,
-      adms.map((a) => a.encounterId),
-    );
+    const caseIds = uniqIds(rows.map((r) => r.currentCaseId));
+    const cases = caseIds.length
+      ? await db
+          .select({ id: emergencyCases.id, encounterId: emergencyCases.encounterId })
+          .from(emergencyCases)
+          .where(inArray(emergencyCases.id, caseIds))
+      : [];
+    const encounters = await this.source.encounters(db, [
+      ...adms.map((a) => a.encounterId),
+      ...cases.map((c) => c.encounterId),
+    ]);
+    const caseOf = new Map(cases.map((c) => [c.id, c]));
     const [patients, doctors] = await Promise.all([
       this.source.patients(
         db,
@@ -329,6 +345,10 @@ export class WardsService {
               admittedAt: a.admittedAt.toISOString(),
             }
           : null,
+        emergencyCase: (() => {
+          const c = r.currentCaseId ? caseOf.get(r.currentCaseId) : undefined;
+          return c ? { id: c.id, number: encounters.get(c.encounterId)?.number ?? '' } : null;
+        })(),
         version: r.version,
       };
     });
@@ -385,7 +405,8 @@ export class WardsService {
     const wardRows = await db
       .select()
       .from(wards)
-      .where(and(eq(wards.branchId, branchId), eq(wards.isActive, true)))
+      // The emergency department's bays have their own board (R14-42).
+      .where(and(eq(wards.branchId, branchId), eq(wards.isActive, true), eq(wards.kind, 'inpatient')))
       .orderBy(asc(wards.code));
     const visible: WardRow[] = [];
     for (const w of wardRows) if (await this.canWard(db, w, 'ipd:view')) visible.push(w);
@@ -554,6 +575,23 @@ export class WardsService {
       .set({
         status,
         currentAdmissionId: status === 'cleaning' ? null : admissionId,
+        statusChangedAt: new Date(),
+        version: sql`${beds.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(eq(beds.id, bed.id))
+      .returning();
+    return after!;
+  }
+
+  /** R14-42: an emergency case takes a bay (occupied); a bay left goes to cleaning. Locked by the caller. */
+  async setBay(db: Db, bed: BedRow, caseId: string | null) {
+    const [after] = await db
+      .update(beds)
+      .set({
+        status: caseId ? 'occupied' : 'cleaning',
+        currentCaseId: caseId,
         statusChangedAt: new Date(),
         version: sql`${beds.version} + 1`,
         updatedAt: new Date(),

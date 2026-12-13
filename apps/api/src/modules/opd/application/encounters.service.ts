@@ -32,9 +32,12 @@ import { OpdSource } from './opd-source';
 const actorId = () => RequestContextStore.get()?.actor?.id ?? null;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const OPEN = ['arrived', 'in_progress', 'on_hold'] as const;
-const INPATIENT = 'This is an admission. Use the inpatient chart.';
+const INPATIENT =
+  'This is an admission or an emergency visit. Use the inpatient chart or the emergency board.';
+/** Admissions and emergency visits are run from their own screens, not the OPD lists and actions. */
+const CARE_TYPES: string[] = ['ipd', 'emergency'];
 /** OPD lists leave admissions out (they are on the IPD screens, R14-13). */
-const notInpatient = sql`${encounters.type} <> 'ipd'`;
+const notInpatient = sql`${encounters.type} NOT IN ('ipd', 'emergency')`;
 
 interface NewVisit {
   branchId: string;
@@ -497,7 +500,7 @@ export class EncountersService {
   /** OP-02: only the assigned doctor, holding `consultation:conduct` at the branch. */
   private async loadForDoctor(db: Db, id: string): Promise<EncounterRow> {
     const row = await this.load(db, id, 'consultation:conduct');
-    if (row.type === 'ipd') throw Errors.invalidTransition(INPATIENT);
+    if (CARE_TYPES.includes(row.type)) throw Errors.invalidTransition(INPATIENT);
     if (row.doctorMembershipId !== actorId())
       throw Errors.invalidTransition(
         'Only the visit’s doctor can do this. Ask the front desk to reassign the visit.',
@@ -612,7 +615,7 @@ export class EncountersService {
     reason: string,
   ): Promise<Visit> {
     const row = await this.load(db, id, 'encounter:manage');
-    if (row.type === 'ipd') throw Errors.invalidTransition(INPATIENT);
+    if (CARE_TYPES.includes(row.type)) throw Errors.invalidTransition(INPATIENT);
     if (await this.bills.hasValidBills(db, row.id))
       throw Errors.invalidTransition('This visit has a bill. Cancel the bill first.');
     const after = await this.transition(db, row, version, action, {
@@ -714,7 +717,7 @@ export class EncountersService {
   async reassign(db: Db, tenantId: string, id: string, version: number, doctorId: string): Promise<Visit> {
     const row = await this.load(db, id, 'encounter:manage');
     if (row.type === 'direct') throw Errors.invalidTransition('Direct visits have no doctor to reassign.');
-    if (row.type === 'ipd') throw Errors.invalidTransition(INPATIENT);
+    if (CARE_TYPES.includes(row.type)) throw Errors.invalidTransition(INPATIENT);
     if (row.status !== 'arrived')
       throw Errors.invalidTransition('Only visits not yet started can be reassigned.');
     if (row.version !== version) throw Errors.versionMismatch();
@@ -927,6 +930,121 @@ export class EncountersService {
     return after;
   }
 
+  // ------------------------------------------------------------------------------------------- emergency (R14-40)
+  /**
+   * Opens the `emergency` encounter of an emergency case, in progress from arrival. Never refused for limits or
+   * subscription state (ER-01): the emergency module has checked `emergency:register` at the branch.
+   */
+  async openEmergency(
+    db: Db,
+    tenantId: string,
+    v: { branchId: string; patientId: string; arrivedAt: Date; serviceDate: string; reason: string },
+  ): Promise<EncounterRow> {
+    const branch = await this.source.branch(db, v.branchId);
+    if (!branch?.isActive)
+      throw Errors.validation([{ field: 'branchId', code: 'inactive', message: 'The branch is inactive.' }]);
+    const { number } = await this.numbers.issue(db, tenantId, 'visit', v.branchId);
+    const actor = actorId();
+    const [row] = await db
+      .insert(encounters)
+      .values({
+        id: newId(),
+        tenantId,
+        number,
+        type: 'emergency',
+        hospitalId: branch.hospitalId,
+        branchId: v.branchId,
+        branchType: branch.type,
+        departmentId: null,
+        doctorMembershipId: null,
+        patientId: v.patientId,
+        appointmentId: null,
+        queueEntryId: null,
+        visitTypeId: null,
+        serviceDate: v.serviceDate,
+        source: 'emergency',
+        category: 'new',
+        reason: v.reason.slice(0, 500),
+        status: 'in_progress',
+        arrivedAt: v.arrivedAt,
+        startedAt: v.arrivedAt,
+        createdBy: actor,
+        updatedBy: actor,
+      })
+      .returning();
+    await this.record(db, tenantId, row!, 'created', { number, type: 'emergency' });
+    return row!;
+  }
+
+  /** R14-42: the doctor taking an emergency visit (any doctor; ER doctors rotate). */
+  async assignEmergencyDoctor(db: Db, tenantId: string, id: string, doctorId: string): Promise<EncounterRow> {
+    const [row] = await db.select().from(encounters).where(eq(encounters.id, id)).for('update');
+    if (!row || row.type !== 'emergency') throw Errors.notFound('Visit');
+    if (row.status !== 'in_progress') throw Errors.invalidTransition('The emergency visit is closed.');
+    await this.assertDoctor(db, doctorId);
+    const [after] = await db
+      .update(encounters)
+      .set({
+        doctorMembershipId: doctorId,
+        version: sql`${encounters.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(eq(encounters.id, id))
+      .returning();
+    await this.record(db, tenantId, after!, 'updated', {
+      doctorId: { from: row.doctorMembershipId, to: doctorId },
+    });
+    return after!;
+  }
+
+  /** R14-43: the disposition finishes the emergency visit; charges stay on it and are billed as usual. */
+  async finishEmergency(db: Db, tenantId: string, id: string, at: Date): Promise<EncounterRow> {
+    const [after] = await db
+      .update(encounters)
+      .set({
+        status: 'finished',
+        finishedAt: at,
+        finishedBy: actorId(),
+        followUp: 'none',
+        version: sql`${encounters.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(
+        and(eq(encounters.id, id), eq(encounters.type, 'emergency'), eq(encounters.status, 'in_progress')),
+      )
+      .returning();
+    if (!after) throw Errors.invalidTransition('The emergency visit is already closed.');
+    await this.record(db, tenantId, after, 'finished', { emergency: true });
+    return after;
+  }
+
+  /** An emergency case registered in error: the visit is marked entered in error with its drafts and orders. */
+  async cancelEmergency(db: Db, tenantId: string, id: string, reason: string): Promise<EncounterRow> {
+    const [after] = await db
+      .update(encounters)
+      .set({
+        status: 'entered_in_error',
+        endReason: reason,
+        endedAt: new Date(),
+        endedBy: actorId(),
+        version: sql`${encounters.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(
+        and(eq(encounters.id, id), eq(encounters.type, 'emergency'), eq(encounters.status, 'in_progress')),
+      )
+      .returning();
+    if (!after) throw Errors.invalidTransition('The emergency visit is already closed.');
+    await this.charges.cancelUnbilled(db, tenantId, id, 'Emergency visit entered in error');
+    await this.clinical.onVisitEnded(db, tenantId, id, 'entered_in_error', reason);
+    await this.orders.onVisitEnded(db, tenantId, id, `Emergency visit entered in error: ${reason}`);
+    await this.record(db, tenantId, after, 'entered_in_error', { emergency: true }, reason);
+    return after;
+  }
+
   /**
    * R9-9 job: visits never seen on an earlier day are cancelled ("not seen") where the branch setting allows it.
    * Visits with bills stay on the open list. Runs inside the tenant's transaction.
@@ -935,7 +1053,7 @@ export class EncountersService {
     const candidates = await db
       .select()
       .from(encounters)
-      .where(eq(encounters.status, 'arrived'))
+      .where(and(eq(encounters.status, 'arrived'), notInpatient))
       .orderBy(asc(encounters.serviceDate))
       .limit(500);
     const todayOf = new Map<string, string>();

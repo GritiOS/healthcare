@@ -28,6 +28,7 @@ export const wards = app.table('wards', {
   hospitalId: uuid('hospital_id').notNull(),
   branchId: uuid('branch_id').notNull(),
   departmentId: uuid('department_id'),
+  kind: text('kind').$type<'inpatient' | 'emergency'>().notNull().default('inpatient'),
   code: text('code').notNull(),
   name: text('name').notNull(),
   isActive: boolean('is_active').notNull().default(true),
@@ -45,6 +46,7 @@ export const beds = app.table('beds', {
   categoryId: uuid('category_id').notNull(),
   status: text('status').$type<BedStatus>().notNull().default('available'),
   currentAdmissionId: uuid('current_admission_id'),
+  currentCaseId: uuid('current_case_id'),
   blockReason: text('block_reason'),
   isActive: boolean('is_active').notNull().default(true),
   statusChangedAt: ts('status_changed_at').notNull().defaultNow(),
@@ -82,7 +84,7 @@ export const admissions = app.table('admissions', {
   encounterId: uuid('encounter_id').notNull(),
   patientId: uuid('patient_id').notNull(),
   requestId: uuid('request_id'),
-  source: text('source').$type<'request' | 'direct'>().notNull(),
+  source: text('source').$type<'request' | 'direct' | 'emergency'>().notNull(),
   sourceEncounterId: uuid('source_encounter_id'),
   admittingDoctorId: uuid('admitting_doctor_id').notNull(),
   admittedAt: ts('admitted_at').notNull().defaultNow(),
@@ -301,3 +303,135 @@ export const wardHandovers = app.table('ward_handovers', {
   writtenBy: uuid('written_by').notNull(),
 });
 export type WardHandoverRow = typeof wardHandovers.$inferSelect;
+
+// ------------------------------------------------------------------------------------------------ Phase 14C (migration 0015)
+export const triageCategories = app.table('triage_categories', {
+  ...base(),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  colour: text('colour').notNull(),
+  sortOrder: integer('sort_order').notNull(),
+  targetMinutes: integer('target_minutes').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  ...standardColumns(),
+});
+export type TriageCategoryRow = typeof triageCategories.$inferSelect;
+
+export type EmergencyStatus =
+  'waiting' | 'triaged' | 'under_treatment' | 'awaiting_disposition' | 'disposed' | 'cancelled';
+export type DispositionKind = 'admitted' | 'referred' | 'discharged' | 'death' | 'lama';
+export const emergencyCases = app.table('emergency_cases', {
+  ...base(),
+  hospitalId: uuid('hospital_id').notNull(),
+  branchId: uuid('branch_id').notNull(),
+  encounterId: uuid('encounter_id').notNull(),
+  patientId: uuid('patient_id').notNull(),
+  arrivalMode: text('arrival_mode')
+    .$type<'walk_in' | 'ambulance' | 'police' | 'referred' | 'other'>()
+    .notNull(),
+  broughtBy: text('brought_by'),
+  complaint: text('complaint').notNull(),
+  arrivedAt: ts('arrived_at').notNull(),
+  status: text('status').$type<EmergencyStatus>().notNull().default('waiting'),
+  triageCategoryId: uuid('triage_category_id'),
+  triagedAt: ts('triaged_at'),
+  bayId: uuid('bay_id'),
+  isMlc: boolean('is_mlc').notNull().default(false),
+  mlcNumber: text('mlc_number'),
+  policeStation: text('police_station'),
+  policeIntimatedAt: ts('police_intimated_at'),
+  policeOfficer: text('police_officer'),
+  mlcNote: text('mlc_note'),
+  mlcMarkedAt: ts('mlc_marked_at'),
+  mlcMarkedBy: uuid('mlc_marked_by'),
+  disposition: text('disposition').$type<DispositionKind>(),
+  disposedAt: ts('disposed_at'),
+  disposedBy: uuid('disposed_by'),
+  dispositionNote: text('disposition_note'),
+  referredTo: text('referred_to'),
+  deathAt: ts('death_at'),
+  lamaAcknowledged: boolean('lama_acknowledged'),
+  admissionId: uuid('admission_id'),
+  cancelReason: text('cancel_reason'),
+  ...standardColumns(),
+});
+export type EmergencyCaseRow = typeof emergencyCases.$inferSelect;
+
+export type EmergencyEventKind =
+  | 'registered'
+  | 'triaged'
+  | 'bay'
+  | 'doctor'
+  | 'status'
+  | 'mlc_marked'
+  | 'mlc_amended'
+  | 'disposed'
+  | 'cancelled';
+export const emergencyEvents = app.table('emergency_events', {
+  ...base(),
+  caseId: uuid('case_id').notNull(),
+  kind: text('kind').$type<EmergencyEventKind>().notNull(),
+  details: jsonb('details').$type<Record<string, unknown>>().notNull().default({}),
+  reason: text('reason'),
+  recordedAt: ts('recorded_at').notNull().defaultNow(),
+  recordedBy: uuid('recorded_by'),
+});
+export type EmergencyEventRow = typeof emergencyEvents.$inferSelect;
+
+export const recordChecklistItems = app.table('record_checklist_items', {
+  ...base(),
+  branchId: uuid('branch_id').notNull(),
+  label: text('label').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  isActive: boolean('is_active').notNull().default(true),
+  ...standardColumns(),
+});
+export type RecordChecklistItemRow = typeof recordChecklistItems.$inferSelect;
+
+export const recordFiles = app.table('record_files', {
+  ...base(),
+  branchId: uuid('branch_id').notNull(),
+  admissionId: uuid('admission_id').notNull(),
+  patientId: uuid('patient_id').notNull(),
+  status: text('status').$type<'incomplete' | 'complete'>().notNull().default('incomplete'),
+  checked: jsonb('checked').$type<Record<string, { at: string; by: string | null }>>().notNull().default({}),
+  completedAt: ts('completed_at'),
+  completedBy: uuid('completed_by'),
+  ...standardColumns(),
+});
+export type RecordFileRow = typeof recordFiles.$inferSelect;
+
+export const recordDeficiencies = app.table('record_deficiencies', {
+  ...base(),
+  fileId: uuid('file_id').notNull(),
+  admissionId: uuid('admission_id').notNull(),
+  patientId: uuid('patient_id').notNull(),
+  doctorId: uuid('doctor_id').notNull(),
+  description: text('description').notNull(),
+  raisedAt: ts('raised_at').notNull().defaultNow(),
+  raisedBy: uuid('raised_by').notNull(),
+  resolvedAt: ts('resolved_at'),
+  resolvedBy: uuid('resolved_by'),
+  resolutionNote: text('resolution_note'),
+});
+export type RecordDeficiencyRow = typeof recordDeficiencies.$inferSelect;
+
+export const recordRequests = app.table('record_requests', {
+  ...base(),
+  branchId: uuid('branch_id').notNull(),
+  patientId: uuid('patient_id').notNull(),
+  requesterName: text('requester_name').notNull(),
+  requesterKind: text('requester_kind')
+    .$type<'patient' | 'relative' | 'insurer' | 'court' | 'police' | 'hospital' | 'other'>()
+    .notNull(),
+  purpose: text('purpose').notNull(),
+  itemsRequested: text('items_requested').notNull(),
+  requestedAt: ts('requested_at').notNull().defaultNow(),
+  requestedBy: uuid('requested_by').notNull(),
+  decidedAt: ts('decided_at'),
+  decidedBy: uuid('decided_by'),
+  decision: text('decision').$type<'released' | 'refused'>(),
+  itemsReleased: text('items_released'),
+  decisionNote: text('decision_note'),
+});
+export type RecordRequestRow = typeof recordRequests.$inferSelect;

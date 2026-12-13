@@ -123,8 +123,16 @@ export class PatientsService {
   }
 
   // ------------------------------------------------------------------------------------------------- registration
-  async register(db: Db, tenantId: string, input: RegisterPatientInput): Promise<Patient> {
-    await this.branchChain(db, input.branchId, 'patient:create');
+  /**
+   * `permission`: the emergency department registers (unknown) patients under `emergency:register` (ER-01).
+   */
+  async register(
+    db: Db,
+    tenantId: string,
+    input: RegisterPatientInput,
+    permission = 'patient:create',
+  ): Promise<Patient> {
+    await this.branchChain(db, input.branchId, permission);
     await this.assertCategory(db, input.categoryId);
     const birth = this.birthFields(input);
     const identifiers = input.identifiers.map((i) => ({ ...i, value: normalizeIdentifier(i.type, i.value) }));
@@ -325,6 +333,10 @@ export class PatientsService {
       })),
       mergedInto: mergedInto[0] ?? null,
       mergedFrom,
+      legalHold:
+        row.legalHoldReason && row.legalHoldAt
+          ? { reason: row.legalHoldReason, at: iso(row.legalHoldAt) }
+          : null,
       updatedAt: iso(row.updatedAt),
       version: row.version,
     };
@@ -364,6 +376,37 @@ export class PatientsService {
       changes,
     });
     return this.describe(db, after);
+  }
+
+  /** R14-45: a legal hold keeps the record from being merged away until medical records releases it. */
+  async setLegalHold(db: Db, tenantId: string, id: string, hold: boolean, reason: string) {
+    const before = await this.loadActive(db, id);
+    await this.branchChain(db, before.registrationBranchId, 'mrd:manage', 'patientId');
+    if (hold === !!before.legalHoldAt)
+      throw Errors.invalidTransition(
+        hold ? 'This patient is already on legal hold.' : 'There is no legal hold.',
+      );
+    const [after] = await db
+      .update(patients)
+      .set({
+        legalHoldReason: hold ? reason : null,
+        legalHoldAt: hold ? new Date() : null,
+        legalHoldBy: hold ? actorId() : null,
+        version: sql`${patients.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(eq(patients.id, id))
+      .returning();
+    await this.audit.record(db, {
+      tenantId,
+      action: hold ? 'patient.legal_hold_placed' : 'patient.legal_hold_released',
+      resourceType: 'patient',
+      resourceId: id,
+      branchId: before.registrationBranchId,
+      reason,
+    });
+    return this.describe(db, after!);
   }
 
   /** Bumps the patient's version so that child changes are visible to optimistic locking on the record. */

@@ -19,6 +19,7 @@ export interface IpdPatient {
   sex: string;
   birthDate: string | null;
   birthDateEstimated: boolean;
+  isUnknown: boolean;
   status: string;
 }
 export interface IpdEncounter {
@@ -92,8 +93,9 @@ export class IpdSource {
       sex: string;
       birth_date: string | null;
       birth_date_estimated: boolean;
+      is_unknown: boolean;
       status: string;
-    }>(sql`SELECT id, name, uhid, sex, birth_date::text, birth_date_estimated, status
+    }>(sql`SELECT id, name, uhid, sex, birth_date::text, birth_date_estimated, is_unknown, status
              FROM app.patients WHERE id IN (${uuidList(list)})`);
     return new Map(
       r.rows.map((p) => [
@@ -105,6 +107,7 @@ export class IpdSource {
           sex: p.sex,
           birthDate: p.birth_date,
           birthDateEstimated: p.birth_date_estimated,
+          isUnknown: p.is_unknown,
           status: p.status,
         },
       ]),

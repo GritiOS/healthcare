@@ -106,7 +106,8 @@ export const TENANT_PERMISSIONS = {
   'mlc:record': 'Mark an emergency case medico-legal and amend its details with a reason',
   'triage:configure': 'Triage categories of the hospital',
   'mrd:view': 'Medical-records review of discharged files, deficiencies and the release log',
-  'mrd:manage': 'Review discharged files, raise deficiencies, configure the file checklist, place legal holds',
+  'mrd:manage':
+    'Review discharged files, raise deficiencies, configure the file checklist, place legal holds',
   'record:release': 'Log record requests and release or refuse them',
 } as const;
 
@@ -230,7 +231,7 @@ export const ROLE_TEMPLATES = {
       'bed:housekeeping',
       'discharge:allow_due',
       'emergency:view',
-      'triage:configure',
+      'emergency:register',
       'mlc:access',
       'mrd:view',
     ],

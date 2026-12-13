@@ -58,6 +58,7 @@ import {
   updatePrivacyNoticeSchema,
   UploadDocumentInput,
   uploadDocumentSchema,
+  legalHoldSchema,
 } from '@hms/contracts';
 import { sql } from 'drizzle-orm';
 import type { Response } from 'express';
@@ -66,6 +67,7 @@ import { AuditQueryService } from '../../../platform/audit';
 import { TenantApi } from '../../../platform/auth';
 import { RequirePermission } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
+import { AllowWhenReadOnly } from '../../../platform/tenancy';
 import { DatabaseService } from '../../../platform/database';
 import {
   ApiContract,
@@ -454,6 +456,32 @@ export class PatientsController {
   })
   recordConsent(@Param('id', uuid) id: string, @ZBody(recordConsentSchema) body: RecordConsentInput) {
     return this.tx((db, t) => this.privacy.recordConsent(db, t, id, body));
+  }
+
+  @Post(':id/legal-hold')
+  @HttpCode(200)
+  @RequirePermission('mrd:manage')
+  @AllowWhenReadOnly()
+  @ApiContract({
+    summary: 'Place a legal hold: the record cannot be merged until released (R14-45)',
+    body: legalHoldSchema,
+    response: patientSchema,
+  })
+  placeLegalHold(@Param('id', uuid) id: string, @ZBody(legalHoldSchema) body: { reason: string }) {
+    return this.tx((db, t) => this.patients.setLegalHold(db, t, id, true, body.reason));
+  }
+
+  @Post(':id/legal-hold/release')
+  @HttpCode(200)
+  @RequirePermission('mrd:manage')
+  @AllowWhenReadOnly()
+  @ApiContract({
+    summary: 'Release a legal hold, with a reason',
+    body: legalHoldSchema,
+    response: patientSchema,
+  })
+  releaseLegalHold(@Param('id', uuid) id: string, @ZBody(legalHoldSchema) body: { reason: string }) {
+    return this.tx((db, t) => this.patients.setLegalHold(db, t, id, false, body.reason));
   }
 
   @Get(':id/merges')

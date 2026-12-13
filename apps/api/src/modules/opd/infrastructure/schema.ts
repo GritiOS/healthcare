@@ -10,7 +10,7 @@ export const encounters = app.table('encounters', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),
   number: text('number').notNull(),
-  type: text('type').$type<'opd' | 'direct' | 'ipd'>().notNull().default('opd'),
+  type: text('type').$type<'opd' | 'direct' | 'ipd' | 'emergency'>().notNull().default('opd'),
   hospitalId: uuid('hospital_id').notNull(),
   branchId: uuid('branch_id').notNull(),
   branchType: text('branch_type').notNull(),
@@ -23,7 +23,9 @@ export const encounters = app.table('encounters', {
   queueEntryId: uuid('queue_entry_id'),
   visitTypeId: uuid('visit_type_id'),
   serviceDate: date('service_date', { mode: 'string' }).notNull(),
-  source: text('source').$type<'appointment' | 'walk_in' | 'referral' | 'direct' | 'admission'>().notNull(),
+  source: text('source')
+    .$type<'appointment' | 'walk_in' | 'referral' | 'direct' | 'admission' | 'emergency'>()
+    .notNull(),
   category: text('category').$type<'new' | 'follow_up'>().notNull(),
   freeFollowUpOfId: uuid('free_follow_up_of_id'),
   referredFromId: uuid('referred_from_id'),

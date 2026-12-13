@@ -81,6 +81,10 @@ export class MergeService {
         'The surviving patient has itself been merged. Choose the active record.',
       );
     if (merged.status === 'merged') throw Errors.invalidTransition('This patient has already been merged.');
+    if (survivor.legalHoldAt || merged.legalHoldAt)
+      throw Errors.invalidTransition(
+        'A patient on legal hold cannot be merged. Ask medical records to release it.',
+      );
     // Lock both rows in a stable order so concurrent merges cannot interleave.
     await db.execute(
       sql`SELECT id FROM app.patients WHERE id IN (${survivor.id}, ${merged.id}) ORDER BY id FOR UPDATE`,

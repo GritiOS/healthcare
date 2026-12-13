@@ -583,8 +583,8 @@ export class ClinicalDocumentsService {
   async create(db: Db, tenantId: string, encounterId: string, input: CreateClinicalDocumentInput) {
     const v = await this.visit(db, encounterId, 'clinical_document:write');
     this.assertOpen(v);
-    // R14-8: on an admission any doctor with `clinical_document:write` at the department writes notes.
-    if (v.type !== 'ipd' && v.doctorId !== actorId())
+    // R14-8: on an admission or an emergency visit any doctor with `clinical_document:write` writes notes.
+    if (v.type !== 'ipd' && v.type !== 'emergency' && v.doctorId !== actorId())
       throw Errors.invalidTransition('Only the visit’s doctor writes its notes.');
     if (INPATIENT_ONLY.includes(input.kind) && v.type !== 'ipd')
       throw Errors.invalidTransition(`A ${TITLES[input.kind]!.toLowerCase()} is written on an admission.`);

@@ -38,7 +38,7 @@ export class OpdModule implements OnModuleInit {
       isOpen: (db, id) => this.encounters.isOpen(db, id),
     });
     // Monthly patient visits (D-12): visits opened this calendar month (UTC, like the other monthly counters);
-    // visits marked entered in error do not count. Soft limit: counted and shown, never blocks a visit.
+    // visits marked entered in error and emergency visits do not count. Soft limit: counted and shown, never blocks a visit.
     this.usage.registerGauge('monthly_visits', async (db) =>
       Number(
         (
@@ -52,6 +52,8 @@ export class OpdModule implements OnModuleInit {
                   sql`date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
                 ),
                 ne(encounters.status, 'entered_in_error'),
+                // Emergency visits are exempt (SUBSCRIPTION_MATRIX, ER-01).
+                ne(encounters.type, 'emergency'),
               ),
             )
         )[0]?.n ?? 0,

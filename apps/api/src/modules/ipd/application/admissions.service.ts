@@ -637,10 +637,19 @@ export class AdmissionsService {
   }
 
   // ------------------------------------------------------------------------------------------------ admit (R14-5)
-  async admit(db: Db, tenantId: string, input: AdmitInput): Promise<Admission> {
+  /**
+   * `fromEmergency`: the emergency department admits its patient (R14-43); the emergency service has checked
+   * `emergency:dispose`, and the emergency visit becomes the source.
+   */
+  async admit(
+    db: Db,
+    tenantId: string,
+    input: AdmitInput,
+    fromEmergency?: { encounterId: string },
+  ): Promise<Admission> {
     const bc = await this.access.chain(db, 'branch', input.branchId);
     if (!bc) throw Errors.notFound('Branch');
-    this.access.assert('admission:manage', bc, 'Branch');
+    if (!fromEmergency) this.access.assert('admission:manage', bc, 'Branch');
     const branch = await this.source.branch(db, input.branchId);
     if (!branch?.isActive)
       throw Errors.validation([{ field: 'branchId', code: 'inactive', message: 'The branch is inactive.' }]);
@@ -703,8 +712,8 @@ export class AdmissionsService {
           encounterId: encounter.id,
           patientId: input.patientId,
           requestId: request?.id ?? null,
-          source: request ? 'request' : 'direct',
-          sourceEncounterId: request?.encounterId ?? null,
+          source: fromEmergency ? 'emergency' : request ? 'request' : 'direct',
+          sourceEncounterId: fromEmergency?.encounterId ?? request?.encounterId ?? null,
           admittingDoctorId: input.doctorId,
           admittedAt,
           expectedDischargeDate: input.expectedDischargeDate ?? null,
@@ -733,7 +742,7 @@ export class AdmissionsService {
         })
         .where(eq(admissionRequests.id, request.id));
     await this.event(db, tenantId, row, 'admitted', {
-      summary: `Admitted (${request ? 'from request' : 'direct'})`,
+      summary: `Admitted (${fromEmergency ? 'from emergency' : request ? 'from request' : 'direct'})`,
       encounter: encounter.number,
     });
     if (input.bedId) row = await this.placeInBed(db, tenantId, row, input.bedId, admittedAt);
@@ -754,6 +763,14 @@ export class AdmissionsService {
       );
     const [ward] = await db.select().from(wards).where(eq(wards.id, bed.wardId));
     if (!ward?.isActive) throw Errors.conflict('This ward is closed.', { code: 'bed_not_available' });
+    if (ward.kind !== 'inpatient')
+      throw Errors.validation([
+        {
+          field: 'bedId',
+          code: 'emergency_bay',
+          message: 'Emergency bays do not take admissions. Choose a ward bed.',
+        },
+      ]);
     return bed;
   }
 
