@@ -2,7 +2,38 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-13 – Phase 15A: Insurance and TPA
+## 2026-12-13 – Phase 15B: Operation theatre
+
+### Added
+- Migration `0017_ot`: theatres, anaesthesia types, pre-operative checklist items, package rules, surgeries with
+  insert-only events and checklist entries, surgery charges, OT supplies and their lines; clinical document kinds
+  `operation_note` and `anaesthesia_record`; stock movements `ot_issue` and `ot_return`; entitlement
+  `feature.module.ot` enabled by default.
+- OT set-up (R15-20, R15-23): theatres per branch with their charge, anaesthesia types with their charge, the
+  hospital's checklist items (mandatory or optional; none shipped), surgery packages with included services.
+- Surgery requests on an open visit (R15-21); booking to a theatre and time with theatre, surgeon and anaesthetist
+  clash checks and approved leave (R15-22, OT-02); moving with a reason; cancellation.
+- Consent and checklist gate before start (OT-01); times in order and not in the future; operation note and
+  anaesthesia record as signed, versioned clinical documents (R15-24, OT-03).
+- Consumables and implants issued from a store to the surgery (FEFO or a chosen batch, implant serial numbers),
+  charged on issue; returns (R15-25).
+- Completion posts the confirmed OT charges: theatre, procedure (to the surgeon), anaesthesia (to the
+  anaesthetist), package once with included services at zero up to the included quantity (R15-26).
+- OT list by date and theatre, waiting list, OT register with CSV (R15-27).
+- Web: OT set-up, Operation theatre (list, waiting, register), surgery page (booking, checklist and consent, times,
+  notes, consumables, charges, history), Surgeries card on the visit and the inpatient chart.
+- Permissions `ot:view`, `ot:configure`, `surgery:request`, `ot:schedule`, `ot:record`, `ot_supply:issue`; role
+  template OT Coordinator (ROLE_PERMISSION_MATRIX §26).
+
+### Changed
+- Charges have a new origin `ot` (theatre, procedure, anaesthesia and package charges); a charge inside a package
+  is posted at zero.
+
+### Not built
+- Consent wording (P15-4: the hospital's own signed form is recorded); a general (non-pharmacy) item master for
+  consumables (15C); instrument sterilisation (CSSD, out of scope); anaesthesia monitor integration.
+
+## 2026-12-13 – Phase 15A: Insurance and TPA (approved)
 
 ### Added
 - Migration `0016_insurance`: payers, pre-authorizations with insert-only events, claims with insert-only events,

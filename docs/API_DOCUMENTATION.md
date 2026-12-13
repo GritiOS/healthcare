@@ -643,3 +643,29 @@ Changed: patient coverages take `payerId` (the name is taken from the payer) and
 issuing a bill with a payer share above the approved pre-authorization needs `overrideReason` and `claim:manage`
 (`422 over_approval` without it); bills carry payer `tdsMinor`, `movedMinor`, `writtenOffMinor`; API responses carry
 `Cache-Control: no-store`.
+
+### Phase 15B
+
+Operation theatre. Endpoints need `feature.module.ot`. Writes marked *read-only OK* are allowed in read-only
+subscription states.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · POST · PATCH | `/api/v1/theatres?branchId` · `/theatres[/{id}]` | `ot:view` · `ot:configure` | `{branchId, code, name, serviceId?}`; PATCH `If-Match` `{name?, serviceId?, isActive?}`; duplicate code `409` |
+| GET · POST · PATCH | `/api/v1/anaesthesia-types[/{id}]` | `ot:view` · `ot:configure` (organization) | `{code, name, serviceId?}`; PATCH `If-Match`, also `isActive` |
+| GET · POST · PATCH | `/api/v1/ot-checklist-items[/{id}]` | `ot:view` · `ot:configure` (organization) | `{label, sortOrder?, isMandatory?}`; PATCH `If-Match`, also `isActive` |
+| GET · PUT | `/api/v1/packages/{serviceId}` | `ot:view` · `master:edit` | `{items: [{serviceId, quantity \| null}]}` replaces the included services (others deactivated); a service of kind `package` only; no package inside a package (`422`) |
+| GET | `/api/v1/surgeries?branchId[&date,theatreId,status,encounterId,patientId]` | `ot:view` | With `date`, the OT list of that local day (booked start), ordered by start |
+| POST | `/api/v1/surgeries` | `surgery:request` | `{encounterId, procedureServiceId? \| procedureName, side, urgency, plannedMinutes, surgeonId, assistantId?, anaesthetistId?, anaesthesiaTypeId?, packageServiceId?, notes?}`: open visit; returns the detail; read-only OK |
+| GET · PATCH | `/api/v1/surgeries/{id}` | `ot:view` · `surgery:request` | `{surgery, checklist, documents, supplies, charges, events}`; PATCH `If-Match` while requested or booked (a booking keeps its slot only if it still fits); read-only OK |
+| POST | `/api/v1/surgeries/{id}/schedule` · `/cancel` | `ot:schedule` | `If-Match`; schedule `{theatreId, start, reason?}` (reason needed to move a booking), overlap of theatre, surgeon or anaesthetist `409 slot_taken`, doctor on leave `409 on_leave` · cancel `{reason}` while requested or booked, not while consumables are kept; read-only OK |
+| POST | `/api/v1/surgeries/{id}/checklist` · `/consent` | `ot:record` | checklist `{itemId, note?}` once per item (`409`) · consent `{documentId?, note?}` once, document of the same patient; while requested or booked; read-only OK |
+| POST | `/api/v1/surgeries/{id}/start` · `/times` · `/complete` | `ot:record` | `If-Match`; start needs consent and every active mandatory item (`409`, OT-01) · times `{inTheatreAt?, anaesthesiaStartAt?, incisionAt?, closureAt?, outOfTheatreAt?}` in order and not in the future, while running · complete `{charges: [{serviceId, role, quantity?, doctorId?}]}` needs the out-of-theatre time and a signed operation note; posts the package charge and the charges (included services at zero); read-only OK |
+| GET · POST | `/api/v1/surgeries/{id}/supplies` | `ot:view` · `ot_supply:issue` | POST `{storeId, lines: [{medicineId, quantity, batchId?, isImplant?, serialNumber?}]}`: store of the surgery's branch, FEFO unless a batch is chosen, implant one at a time with serial; each line charged at MRP; booked, running or completed surgery; read-only OK |
+| POST | `/api/v1/ot-supply-lines/{id}/return` | `ot_supply:issue` | `{quantity, reason}` while the line's charge is unbilled; the charge is replaced by one for the units kept; read-only OK |
+| GET | `/api/v1/surgeries/register?branchId,from,to[,format=csv]` | `ot:view` | OT register by local date of the in-theatre time (else booked start), at most one year |
+
+Changed: clinical documents take kinds `operation_note` and `anaesthesia_record` with `content.surgeryId` (one current
+document of each kind per surgery, `409 operation_note_exists`/`anaesthesia_record_exists`; any doctor with
+`clinical_document:write` writes them); charges carry origin `ot`; stock movements `ot_issue` and `ot_return`;
+numbering document types `surgery` and `ot_supply`.

@@ -969,7 +969,7 @@ function RequestDialog({ visitId, onClose }: { visitId: string; onClose: () => v
     side: 'not_applicable',
     urgency: 'elective',
     plannedMinutes: '60',
-    surgeonId: active.some((d) => d.membershipId === mine) ? mine : '',
+    surgeonId: '',
     anaesthetistId: '',
     anaesthesiaTypeId: '',
     packageServiceId: '',
@@ -977,6 +977,8 @@ function RequestDialog({ visitId, onClose }: { visitId: string; onClose: () => v
   });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
     setV({ ...v, [k]: e.target.value });
+  // The signed-in doctor is the default surgeon once the doctors list has loaded.
+  const surgeonId = v.surgeonId || (active.some((d) => d.membershipId === mine) ? mine : '');
   const doctorOptions = active.map((d) => (
     <option key={d.membershipId} value={d.membershipId}>
       {d.name}
@@ -987,7 +989,7 @@ function RequestDialog({ visitId, onClose }: { visitId: string; onClose: () => v
       title="Request surgery"
       action="Request"
       onClose={onClose}
-      disabled={!v.surgeonId || (!v.procedureServiceId && !v.procedureName.trim())}
+      disabled={!surgeonId || (!v.procedureServiceId && !v.procedureName.trim())}
       onSubmit={async () => {
         await api.post('/api/v1/surgeries', {
           encounterId: visitId,
@@ -996,7 +998,7 @@ function RequestDialog({ visitId, onClose }: { visitId: string; onClose: () => v
           side: v.side,
           urgency: v.urgency,
           plannedMinutes: Number(v.plannedMinutes),
-          surgeonId: v.surgeonId,
+          surgeonId,
           anaesthetistId: v.anaesthetistId || null,
           anaesthesiaTypeId: v.anaesthesiaTypeId || null,
           packageServiceId: v.packageServiceId || null,
@@ -1058,7 +1060,7 @@ function RequestDialog({ visitId, onClose }: { visitId: string; onClose: () => v
           </div>
           <Field label="Surgeon" error={errors.surgeonId}>
             {(f) => (
-              <Select {...f} value={v.surgeonId} onChange={set('surgeonId')}>
+              <Select {...f} value={surgeonId} onChange={set('surgeonId')}>
                 <option value="">Choose…</option>
                 {doctorOptions}
               </Select>
@@ -1202,7 +1204,7 @@ export function SurgeryPage({ id }: { id: string }) {
         <TimesCard detail={d} />
         <NotesCard detail={d} />
         <SuppliesCard detail={d} onIssue={() => setDialog('issue')} />
-        <Card title="OT charges">
+        <Card title="OT charges" className="lg:col-span-2">
           <Table
             rows={d.charges}
             rowKey={(c) => c.chargeId}
@@ -1218,7 +1220,7 @@ export function SurgeryPage({ id }: { id: string }) {
             ]}
           />
         </Card>
-        <Card title="History">
+        <Card title="History" className="lg:col-span-2">
           <ol className="grid gap-2 text-sm">
             {d.events.map((e) => (
               <li key={e.id}>
@@ -1708,6 +1710,7 @@ function SuppliesCard({ detail: d, onIssue }: { detail: SurgeryDetail; onIssue: 
   return (
     <Card
       title="Consumables and implants"
+      className="lg:col-span-2"
       actions={
         ['scheduled', 'in_progress', 'completed'].includes(s.status) &&
         access.has('ot_supply:issue') && (

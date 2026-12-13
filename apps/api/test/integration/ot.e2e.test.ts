@@ -672,7 +672,7 @@ describe('AC-B5 consumables and implants', () => {
       status: 'unbilled',
     });
     // A chosen batch from the coordinator.
-    const late = sutures.find((b: Json) => b.batchNo === 'S-LATE');
+    const late = sutures.find((b: Json) => b.batchNo === 'S-LATE')!;
     const chosen = await create(coordinator, path, {
       storeId: m.store.id,
       lines: [{ medicineId: m.suture.id, quantity: 2, batchId: late.id }],
@@ -698,7 +698,7 @@ describe('AC-B5 consumables and implants', () => {
     const l = back.lines[0];
     expect(l).toMatchObject({ returnedQuantity: 1, chargeStatus: 'unbilled' });
     expect(l.chargeId).not.toBe(m.supply.lines[0].chargeId);
-    const early = (await stockOf(m.suture.id)).find((b: Json) => b.batchNo === 'S-EARLY');
+    const early = (await stockOf(m.suture.id)).find((b: Json) => b.batchNo === 'S-EARLY')!;
     expect(early.quantity).toBe(1);
   });
 

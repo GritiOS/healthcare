@@ -382,6 +382,28 @@ Bill balances: owed = total − credited − written off; payer owed = payer −
 owed = owed − payer owed; TDS counts as settled. The feature is `feature.module.insurance` (enabled by default). No
 table has a `DELETE` grant; the events, claim bills and settlements have no `UPDATE` grant.
 
+### 6.17 Operation theatre (Phase 15B — implemented in `migrations/0017_ot.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.theatres` | Per branch: code (unique per branch, case-insensitive), name, optional `service_id` (theatre charge posted at completion), active flag. Never deleted |
+| `app.anaesthesia_types` | Organization master: code, name, optional `service_id` (anaesthesia charge proposed at completion), active flag |
+| `app.ot_checklist_items` | Organization master of the pre-operative checklist: label, order, mandatory or optional, active flag. None shipped |
+| `app.package_items` | Services a package (service of kind `package`) includes, with the included quantity (null = any); deactivated, never deleted |
+| `app.surgeries` | Numbered `numbering.surgery`; visit, patient, branch; procedure service or free text, side, urgency, planned minutes, surgeon, assistant, anaesthetist, anaesthesia type, package; status `requested`, `scheduled`, `in_progress`, `completed`, `cancelled`; theatre and booked start/end; consent time, user and optional patient document; in-theatre, anaesthesia start, incision, closure and out-of-theatre times; started and completed time and user; cancel reason. Checks keep booking, start, consent and completion consistent. Final once completed or cancelled (a patient merge still moves it) |
+| `app.surgery_events` | Insert-only history: requested, updated, scheduled, rescheduled, checklist, consent, started, times, completed, cancelled |
+| `app.surgery_checklist` | Insert-only: items done for a surgery, once each, with a snapshot of the label and mandatory flag, note, time and user |
+| `app.surgery_charges` | Insert-only: charges posted at completion with their role (`package`, `theatre`, `procedure`, `anaesthesia`, `other`) and whether the package covered them |
+| `app.ot_supplies` | Numbered `numbering.ot_supply`; consumables issued to a surgery from a store; insert-only except a patient merge |
+| `app.ot_supply_lines` | Insert-only: one line per batch, MRP and tax rate, implant flag and serial number (an implant has a serial and quantity 1), the charge |
+| `app.ot_supply_returns` | Insert-only: units returned with a reason and the replacement charge for the units kept |
+| `app.stock_movements` (changed) | Kinds `ot_issue` (out) and `ot_return` (in); references `ot_supply`, `ot_return` |
+| `app.charges` (changed) | Origin `ot` (theatre, procedure, anaesthesia and package charges); a charge inside a package has unit price 0 |
+| `app.clinical_documents` (changed) | Kinds `operation_note` and `anaesthesia_record` whose content names `surgeryId`; one current (draft or final) document of each kind per surgery (unique index) |
+
+Overlapping bookings (OT-02) are refused in the service under advisory locks; the feature is `feature.module.ot`
+(enabled by default). No table has a `DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |

@@ -467,3 +467,21 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - In read-only subscription states pre-authorizations, claims and settlements continue (they collect money); payer
   set-up is refused.
 
+## 26. Implementation status (Phase 15B)
+
+| Permission | Granted by default to |
+|---|---|
+| `ot:view` (OT list, surgeries, theatres, checklist, register) | Branch Admin, Doctor, Nurse, Nursing Supervisor, Pharmacist, OT Coordinator |
+| `ot:configure` (theatres, anaesthesia types, checklist items) | Hospital Owner and Hospital Admin only (anaesthesia types and the checklist at organization scope) |
+| `surgery:request` (request and change a surgery) | Doctor |
+| `ot:schedule` (book, move and cancel) | Branch Admin, OT Coordinator |
+| `ot:record` (checklist, consent, start, times, completion with OT charges) | Doctor, Nurse, Nursing Supervisor, OT Coordinator |
+| `ot_supply:issue` (consumables and implants, returns) | Pharmacist, OT Coordinator |
+
+- New system role template **OT Coordinator** (branch scope): base views, `patient:view`, `patient_document:create`,
+  `encounter:view`, `clinical_document:view`, `ipd:view`, `stock:view`, `ot:view`, `ot:schedule`, `ot:record`,
+  `ot_supply:issue`.
+- Package rules need `master:edit`. Operation notes and anaesthesia records need `clinical_document:write` (doctors).
+- Surgeries are checked at the visit's department when it has one, otherwise its branch.
+- In read-only subscription states surgeries continue (request, booking, checklist, consent, times, completion,
+  consumables); OT set-up is refused.

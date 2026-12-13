@@ -1,6 +1,6 @@
 # Phase 15 – Hospital Operations
 
-Status: **15A built, awaiting approval** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
+Status: **15A approved; 15B built, awaiting approval** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
 theatre), T (Inventory & purchase), BE (Housekeeping & biomedical maintenance, ADJ-14), BD (Ambulance), U (HR &
 payroll); BA (Blood bank) see P15-2
 
@@ -125,6 +125,35 @@ AC-B1 theatres and checklist set-up · AC-B2 request, booking, conflicts, resche
 consent gate · AC-B4 times, notes and anaesthesia record with versioning · AC-B5 consumables and implants with stock and
 charges · AC-B6 OT and package charges · AC-B7 permissions, isolation, entitlement · AC-B8 browser test: request →
 booking → checklist → surgery → notes → consumables → charges.
+
+### Part B – implementation notes (routine choices taken while building)
+
+- Surgeries are requested on any open visit (inpatient, OPD or direct day-care visit) with `surgery:request`, checked
+  at the visit's department when it has one, otherwise its branch. The surgeon and anaesthetist must be active
+  prescribers; the assistant any active staff member.
+- Booking end = start + planned minutes. Overlaps are checked against booked and running surgeries for the theatre,
+  the surgeon and the anaesthetist (either role), under advisory locks taken in a fixed order; a doctor on approved
+  leave (Phase 08 leave) is refused (`409 on_leave`). OPD appointments are not checked against OT bookings.
+- A change to a booked surgery (team or planned minutes) keeps the slot only if it still fits; moving a booking needs
+  a reason. A surgery holding unreturned consumables cannot be cancelled.
+- Checklist items and consent are recorded while requested or booked; each item once, with a snapshot of its label
+  and mandatory flag. Starting sets the in-theatre time to now if not recorded.
+- Times are recorded while the surgery runs: in order (in theatre ≤ anaesthesia start ≤ incision ≤ closure ≤ out of
+  theatre) and not in the future.
+- Completion needs the out-of-theatre time and a signed operation note. It posts the charges the user confirms; the
+  screen proposes the theatre's charge, the procedure service (credited to the surgeon) and the anaesthesia type's
+  charge (credited to the anaesthetist). A completed or cancelled surgery is final.
+- Packages: the package service is charged once at its tariff (credited to the surgeon); a completion charge whose
+  service the package includes is posted at zero up to the included quantity ("in package"), the excess at tariff.
+  Consumables are charged on issue, outside the package. Package rules are set with `master:edit`.
+- Operation notes and anaesthesia records are clinical documents whose content names the surgery: one current
+  document of each kind per surgery (draft or signed), written by any doctor with `clinical_document:write` for a
+  booked, running or completed surgery, amended by new version (OT-03).
+- Consumables and implants are items of the pharmacy item master (`medicines`) until the general item master of 15C;
+  issued from any active store of the branch (FEFO or a chosen batch), charged at MRP with tax included; an implant is
+  issued one at a time with its serial number. Stock movements `ot_issue` and `ot_return`.
+- The OT register lists booked, running, completed and cancelled surgeries by the local date of the in-theatre time
+  (else the booked start); CSV with the formula-injection guard.
 
 ## 10. Part C – routine choices (recommended options taken)
 
