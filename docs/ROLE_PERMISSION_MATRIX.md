@@ -374,6 +374,8 @@ Platform roles are never members of a tenant. Support access creates a temporary
 | `purchase:approve` (approve purchase orders) | Inventory Manager |
 | `store:manage` (stores, reorder levels, vendors) | Branch Admin, Inventory Manager |
 
+- New role templates: **Store Keeper** (stock view and receipts) and **Purchase Officer** (stock view and purchase
+  orders). The system has 18 role templates.
 - Hospital Owner and Hospital Admin hold all of them.
 - The Pharmacist also gained `bill:discount` (within the limit) and `refund:pay`, so the counter can give
   discounts and refund returns; it already had `payment:collect` and `billing:close_day`.

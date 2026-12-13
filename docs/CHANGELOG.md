@@ -23,8 +23,8 @@ All notable changes to product behaviour, architecture or documentation. Newest 
 - Web: Pharmacy, Stock, Purchasing, Stock reports and Pharmacy setup pages; bills and bill prints show walk-in
   customers and the prescriber.
 - Permissions `stock:view`, `pharmacy:dispense`, `stock:receive`, `stock:adjust`, `purchase:order`,
-  `purchase:approve`, `store:manage`; role templates Inventory Manager, Store Keeper and Purchase Officer get them;
-  the Pharmacist also gets `bill:discount` and `refund:pay`.
+  `purchase:approve`, `store:manage`, held by the Pharmacist and Inventory Manager and by the new role templates
+  Store Keeper and Purchase Officer (18 templates); the Pharmacist also gets `bill:discount` and `refund:pay`.
 
 ### Fixed
 - A dialog opened straight after another closed (for example payment after dispensing) was closed again by the

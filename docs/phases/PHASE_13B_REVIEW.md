@@ -12,9 +12,9 @@ already approved, this completes Phase 13.
 |---|---|
 | Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | **@@UNIT@@** |
+| Unit and integration tests | **397 passed (API 318, contracts 70, permissions 6, UI 3)** |
 | New Phase 13B tests | 2 inventory rule unit tests (tax on purchase lines, prescribed units), 13 integration tests (`pharmacy.e2e.test.ts`), schema drift and isolation checks cover the new tables |
-| Browser end-to-end tests (Playwright) | **@@E2E@@** |
+| Browser end-to-end tests (Playwright) | **20 passed (19 from Phases 04–13A, 1 new)** |
 | OpenAPI | Regenerated: 343 paths (27 new) |
 
 ## 2. Acceptance criteria
@@ -53,6 +53,7 @@ already approved, this completes Phase 13.
 | 5 | The web would have hidden the Pharmacy page, returns and batch blocking in read-only states although the API allows them. | `pharmacy:dispense` and `stock:adjust` added to the read-only allow-list; the pages hide new sales, dispensing and adjustments themselves. |
 | 6 | Revenue-share accrual assumed every bill line comes from a charge. | Lines without a charge (pharmacy) are skipped. |
 | 7 | The refunds report joined patients with an inner join and lost walk-in refunds. | Left join with the customer name. |
+| 8 | The role test still expected 16 system roles; Phase 13B adds Store Keeper and Purchase Officer. | Test updated to 18. |
 
 ## 5. Choices taken (recommended options)
 
