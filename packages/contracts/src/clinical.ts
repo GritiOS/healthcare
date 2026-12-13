@@ -147,6 +147,29 @@ export const MEDICINE_TIMINGS = [
   'empty_stomach',
   'bedtime',
 ] as const;
+/** R14-8: a dated note during an inpatient stay; many per admission. */
+export const progressNoteContentSchema = z.object({ note: z.string().trim().min(1).max(10000) }).strict();
+export type ProgressNoteContent = z.infer<typeof progressNoteContentSchema>;
+/** R14-10: free-text sections the hospital fills; nothing is suggested by the product. */
+export const DISCHARGE_SUMMARY_SECTIONS = [
+  'diagnosis',
+  'presentingComplaints',
+  'course',
+  'procedures',
+  'investigations',
+  'conditionAtDischarge',
+  'medicinesAndAdvice',
+  'followUp',
+] as const;
+export const dischargeSummaryContentSchema = z
+  .object(
+    Object.fromEntries(DISCHARGE_SUMMARY_SECTIONS.map((k) => [k, longText.optional()])) as Record<
+      (typeof DISCHARGE_SUMMARY_SECTIONS)[number],
+      z.ZodOptional<typeof longText>
+    >,
+  )
+  .strict();
+export type DischargeSummaryContent = z.infer<typeof dischargeSummaryContentSchema>;
 export const DURATION_UNITS = ['days', 'weeks', 'months'] as const;
 /** R11-3. Nothing is suggested by the product: every value is typed or chosen by the doctor. */
 export const prescriptionItemInputSchema = z
@@ -206,6 +229,8 @@ export const CLINICAL_DOCUMENT_KINDS = [
   'template_note',
   'diagnosis',
   'prescription',
+  'progress_note',
+  'discharge_summary',
 ] as const;
 export type ClinicalDocumentKind = (typeof CLINICAL_DOCUMENT_KINDS)[number];
 export const CLINICAL_DOCUMENT_STATUSES = [
@@ -220,6 +245,8 @@ export const createClinicalDocumentSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('consultation_note'), content: consultationNoteContentSchema }),
   z.object({ kind: z.literal('diagnosis'), content: diagnosisContentSchema }),
   z.object({ kind: z.literal('prescription'), content: prescriptionContentSchema }),
+  z.object({ kind: z.literal('progress_note'), content: progressNoteContentSchema }),
+  z.object({ kind: z.literal('discharge_summary'), content: dischargeSummaryContentSchema }),
   z.object({
     kind: z.literal('template_note'),
     templateVersionId: z.uuid(),

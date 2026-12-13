@@ -83,7 +83,7 @@ Owner and Hospital Admin hold all keys.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `numbering.admission` | `{HOSPITAL}/IP/{FY}/{SEQ:6}` (financial year, hospital) | IP numbers |
+| `numbering.admission` | `{HOSPITAL}/IP/{FY}/{SEQ:5}` (financial year, hospital; defined in Phase 06) | IP numbers |
 | `ipd.checkoutTime` | `12:00` | The discharge day is charged when discharge is after this time |
 | `ipd.dischargeClearances` | `["summary","billing"]` | Clearances needed before discharge |
 

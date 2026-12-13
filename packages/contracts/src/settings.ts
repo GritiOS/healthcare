@@ -314,6 +314,20 @@ export const SETTING_DEFINITIONS = [
     defaultValue: true,
   }),
   define({
+    key: 'ipd.checkoutTime',
+    description: 'The discharge day is charged for the bed when the patient leaves after this time (HH:MM).',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'Use HH:MM.'),
+    defaultValue: '12:00',
+  }),
+  define({
+    key: 'ipd.dischargeClearances',
+    description: 'What must be complete before a patient is discharged.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.array(z.enum(['summary', 'billing'])).max(2),
+    defaultValue: ['summary', 'billing'] as ('summary' | 'billing')[],
+  }),
+  define({
     key: 'report.footerNote',
     description: 'Text printed at the foot of lab and radiology reports.',
     scopes: ['organization', 'hospital', 'branch'],

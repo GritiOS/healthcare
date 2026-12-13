@@ -86,6 +86,13 @@ export const TENANT_PERMISSIONS = {
   'purchase:order': 'Raise, submit and cancel purchase orders',
   'purchase:approve': 'Approve purchase orders',
   'store:manage': 'Stores, reorder levels and vendors',
+  'ward:manage': 'Bed categories, wards and beds; block and unblock beds',
+  'ipd:view': 'Bed board, inpatient census and chart, IPD reports',
+  'admission:request': 'Advise admission from a visit',
+  'admission:manage': 'Admit, assign and transfer beds, change the treating doctor or department, cancel and complete discharges',
+  'bed:housekeeping': 'Mark beds cleaned after a patient leaves',
+  'discharge:initiate': 'Initiate and revoke a discharge',
+  'discharge:allow_due': 'Discharge a patient with an amount left due',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -202,6 +209,11 @@ export const ROLE_TEMPLATES = {
       'radiology:schedule',
       'stock:view',
       'store:manage',
+      'ward:manage',
+      'ipd:view',
+      'admission:manage',
+      'bed:housekeeping',
+      'discharge:allow_due',
     ],
   },
   department_head: {
@@ -251,6 +263,9 @@ export const ROLE_TEMPLATES = {
       'order:create',
       'radiology:schedule',
       'result:view',
+      'ipd:view',
+      'admission:manage',
+      'bed:housekeeping',
     ],
   },
   doctor: {
@@ -277,6 +292,9 @@ export const ROLE_TEMPLATES = {
       'order:create',
       'result:view',
       'revenue_share:view_own',
+      'ipd:view',
+      'admission:request',
+      'discharge:initiate',
     ],
   },
   nurse: {
@@ -298,6 +316,8 @@ export const ROLE_TEMPLATES = {
       'prescription:view',
       'specimen:collect',
       'result:view',
+      'ipd:view',
+      'bed:housekeeping',
     ],
   },
   lab_technician: {
@@ -405,6 +425,7 @@ export const ROLE_TEMPLATES = {
       'deposit:receive',
       'billing:close_day',
       'order:view',
+      'ipd:view',
     ],
   },
   accountant: {
@@ -420,6 +441,7 @@ export const ROLE_TEMPLATES = {
       'refund:pay',
       'finance_report:view',
       'revenue_share:manage',
+      'discharge:allow_due',
     ],
   },
   inventory_manager: {

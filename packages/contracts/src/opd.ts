@@ -42,7 +42,7 @@ export const visitSchema = z.object({
   id: z.string(),
   number: z.string(),
   /** `direct`: walk-in visit for tests or procedures, without a staff doctor or token (R13-8). */
-  type: z.enum(['opd', 'direct']),
+  type: z.enum(['opd', 'direct', 'ipd']),
   branchId: z.string(),
   branchName: z.string(),
   department: ref.nullable(),
@@ -64,7 +64,7 @@ export const visitSchema = z.object({
   queueStatus: z.string().nullable(),
   visitType: ref.nullable(),
   serviceDate: z.string(),
-  source: z.enum(['appointment', 'walk_in', 'referral', 'direct']),
+  source: z.enum(['appointment', 'walk_in', 'referral', 'direct', 'admission']),
   category: z.enum(['new', 'follow_up']),
   freeFollowUpOf: z.object({ id: z.string(), number: z.string() }).nullable(),
   referredFrom: z.object({ id: z.string(), number: z.string(), doctor: ref }).nullable(),
@@ -136,7 +136,7 @@ export const chargeSchema = z.object({
   amountMinor: z.number().int(),
   taxRateBp: z.number().int(),
   taxMinor: z.number().int(),
-  origin: z.enum(['consultation', 'manual', 'order']),
+  origin: z.enum(['consultation', 'manual', 'order', 'bed']),
   /** Doctor the charge is attributed to for revenue share (R13-11). */
   doctor: ref.nullable(),
   status: z.enum(['unbilled', 'billed', 'cancelled']),
