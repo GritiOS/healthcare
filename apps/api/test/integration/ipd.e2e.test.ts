@@ -1,4 +1,7 @@
+import type Redis from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PatientLinkRegistry } from '../../src/modules/patients';
+import { REDIS } from '../../src/platform/redis/redis.module';
 import {
   addUser,
   Agent,
@@ -721,5 +724,53 @@ describe('AC-A8 permissions, scope and entitlement', () => {
       ),
     );
     expect((await reception.get('/api/v1/beds/board').query({ branchId: tenant.branchId })).status).toBe(200);
+  });
+
+  it('keeps treating admitted patients in read-only states but refuses admissions and set-up', async () => {
+    const a = await admit();
+    const redis = t.app.get<Redis>(REDIS);
+    await redis.set(`subscription-status:${tenant.id}`, 'expired', 'EX', 60);
+    try {
+      const p = await patient();
+      const refused = await reception.post('/api/v1/admissions').send({
+        branchId: tenant.branchId,
+        patientId: p.id,
+        doctorId: doctor.membershipId,
+        departmentId: m.medicine.id,
+        consentObtained: true,
+      });
+      expect(refused.status).toBe(403);
+      expect(
+        (
+          await branchAdmin
+            .post('/api/v1/wards')
+            .send({ branchId: tenant.branchId, code: 'RO', name: 'Read only' })
+        ).status,
+      ).toBe(403);
+      const updated = await reception
+        .patch(`/api/v1/admissions/${a.id}`)
+        .set(ifMatch(a.version))
+        .send({ expectedDischargeDate: localDay(3) });
+      expect(updated.status).toBe(200);
+    } finally {
+      await redis.del(`subscription-status:${tenant.id}`);
+    }
+  });
+
+  it('registers admissions for patient merge and the timeline', async () => {
+    expect(t.app.get(PatientLinkRegistry).list()).toEqual(
+      expect.arrayContaining(['admission_requests', 'admissions']),
+    );
+    const v = await visit();
+    await create(doctor.agent, '/api/v1/admission-requests', {
+      encounterId: v.encounterId,
+      expectedDate: localDay(0),
+      reason: 'Observation',
+    });
+    await admit({ patientId: v.patientId });
+    const timeline = await api().get(`/api/v1/patients/${v.patientId}/timeline`);
+    expect(timeline.body.data.map((e: { action: string }) => e.action)).toEqual(
+      expect.arrayContaining(['admission_request.created', 'admission.admitted']),
+    );
   });
 });

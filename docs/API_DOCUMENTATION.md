@@ -515,3 +515,38 @@ returns. Endpoints marked *read-only OK* still work in read-only subscription st
 Changed: bills carry `kind`, nullable `encounterNumber` and `patient`, `customer`, `storeId`, `prescriptionId`,
 `prescriber`; lines carry `medicineId`, `batch`, `schedule`, `prescriptionItem`, `substituteReason`,
 `returnedQuantity`. Visit billing (`forEncounter`, revenue share) ignores pharmacy bills.
+
+### Phase 14A
+
+Wards, beds and IPD. Every endpoint needs `feature.module.ipd` (`403 entitlement_required`). An admission opens an
+encounter of type `ipd` (the inpatient visit): notes, orders, results, charges, bills and payments use the visit
+endpoints of Phases 09–13 on that encounter (`/api/v1/visits/{encounterId}/…`). OPD lists, the worklist and the
+OPD actions (start, end, reassign) exclude inpatient visits. Endpoints marked *read-only OK* still work in
+read-only subscription states.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · POST · PATCH | `/api/v1/bed-categories[/{id}]` | `ipd:view` · `master:edit` | `{code, name, serviceId}`: an active service of kind `bed` (its tariff is the daily price); PATCH `If-Match`, `{name?, serviceId?, isActive?}`; duplicate code `409` |
+| GET · POST · PATCH | `/api/v1/wards[?branchId]` · `/{id}` | `ipd:view` · `ward:manage` | `{branchId, departmentId?, code, name}`; the department must be in the branch; closing refused while a bed is reserved or occupied |
+| GET | `/api/v1/beds?branchId[&wardId,status,categoryId]` | `ipd:view` | Beds with the admission holding them |
+| GET | `/api/v1/beds/board?branchId` | `ipd:view` | Counts by status and every visible ward with its beds |
+| POST · PATCH | `/api/v1/beds[/{id}]` | `ward:manage` | `{wardId, code, room?, categoryId}`; activation checks `limit.beds` (`409 limit_exceeded`); deactivation only of a free or blocked bed |
+| POST | `/api/v1/beds/{id}/block` · `/unblock` · `/clean` | `bed:housekeeping` | `If-Match`; block (reason) from available or cleaning; clean: cleaning → available; read-only OK |
+| GET · POST | `/api/v1/admission-requests?branchId[&status]` | `ipd:view` · `admission:request` | POST `{encounterId, doctorId?, departmentId?, bedCategoryId?, expectedDate, reason, estimateNote?}` on an OPD or direct visit; one open request per visit (`409 request_exists`) |
+| POST | `/api/v1/admission-requests/{id}/cancel` | `admission:manage`, or the requesting doctor | `If-Match`, reason; read-only OK |
+| GET | `/api/v1/admissions[?branchId,patientId,encounterId,status,from,to]` | `ipd:view` | `status=open`: admitted or discharge initiated |
+| POST | `/api/v1/admissions` | `admission:manage` | `{branchId, patientId, requestId?, doctorId, departmentId, bedId?, admittedAt?, expectedDischargeDate?, attendant?, consentObtained, reason?}`; one open admission per patient per hospital (`409 admission_open`); numbered `numbering.admission`; a bed given here is reserved |
+| GET · PATCH | `/api/v1/admissions/{id}` | `ipd:view` · `admission:manage` | Detail: admission, bed stays, events, billing summary, clearances (audited `admission.viewed`); PATCH `If-Match`, `{expectedDischargeDate?, attendant?}`; read-only OK |
+| POST | `/api/v1/admissions/{id}/bed` · `/receive` | `admission:manage` · `bed:housekeeping` | `If-Match`; assign an available bed (reserved); the ward receives the patient (reserved → occupied); read-only OK |
+| POST | `/api/v1/admissions/{id}/transfer-bed` · `/transfer-doctor` · `/transfer-department` | `admission:manage` | `If-Match`, `{bedId \| doctorId \| departmentId, reason}`; the old bed goes to cleaning; read-only OK |
+| POST | `/api/v1/admissions/{id}/discharge/initiate` · `/revoke` | `discharge:initiate` | `If-Match`; `{type: normal\|on_request\|dama\|referred\|absconded\|death, expectedAt?, referredTo?, damaAcknowledged?, deathAt?, note?}`; revoke with a reason; read-only OK |
+| POST | `/api/v1/admissions/{id}/discharge/allow-due` | `discharge:allow_due` | `If-Match`, `{amountMinor, reason}`; read-only OK |
+| POST | `/api/v1/admissions/{id}/discharge/complete` | `admission:manage` | `If-Match`; posts the final bed days, then needs the clearances in `ipd.dischargeClearances` (`409 clearances_pending`); closes the stay, bed to cleaning, ends the visit; read-only OK |
+| POST | `/api/v1/admissions/{id}/cancel` | `admission:manage` | `If-Match`, reason; refused once a note is signed, an order placed or a bill issued; read-only OK |
+| POST | `/api/v1/admissions/{id}/bed-charges` | `charge:create` | Posts the complete bed days to date (all days once discharge is initiated); `{posted}`; read-only OK |
+| POST | `/api/v1/admissions/{id}/bills` | `bill:create` | As `POST /visits/{id}/bills`, after posting the bed days (`409 bed_tariff_missing` without a price); read-only OK |
+| GET | `/api/v1/admissions/{id}/admission-form` · `/wristband` · `/discharge-summary` | `ipd:view` | PDFs (A4, 50×25 mm label with Code 128 IP number, A4 with a draft banner until signed); audited |
+| GET | `/api/v1/admissions/reports/{kind}?branchId[&from,to,format=csv]` | `ipd:view` | `census`, `movement`, `occupancy`, `length_of_stay`; default period the last 30 days; CSV as finance reports |
+
+Changed: visits carry type `ipd` and source `admission`; clinical documents accept `progress_note` (`{note}`) and
+`discharge_summary` (eight optional text sections; signing needs at least one); charges carry origin `bed`.

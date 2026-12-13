@@ -383,3 +383,24 @@ Platform roles are never members of a tenant. Support access creates a temporary
   branch scope.
 - In read-only subscription states customer returns, refunds and blocking batches stay possible; sales, receipts,
   orders and adjustments do not.
+
+## 22. Implementation status (Phase 14A)
+
+| Permission | Granted by default to |
+|---|---|
+| `ward:manage` (wards and beds) | Branch Admin |
+| `ipd:view` (bed board, admissions, inpatient chart, IPD reports, prints) | Branch Admin, Receptionist, Doctor, Nurse, Billing Executive |
+| `admission:request` (advise admission on a visit) | Doctor |
+| `admission:manage` (admit, assign and transfer beds, doctors and departments, complete discharge, cancel) | Branch Admin, Receptionist |
+| `bed:housekeeping` (receive in ward, block, unblock, mark clean) | Branch Admin, Receptionist, Nurse |
+| `discharge:initiate` (initiate and revoke discharge) | Doctor |
+| `discharge:allow_due` (allow discharge with a balance due) | Branch Admin, Accountant |
+
+- Bed categories are an organization master edited with `master:edit` (they set the bed price through a service).
+- Hospital Owner and Hospital Admin hold all of them.
+- Access to an admission follows its encounter's department: department-scoped staff (the Nurse template) see the
+  admissions and wards of their department.
+- Any doctor with `clinical_document:write` may write progress notes and the discharge summary on an inpatient visit
+  (not only the treating doctor).
+- In read-only subscription states, care of admitted patients continues (bed moves, housekeeping, discharge, bed
+  charges and bills); admitting and ward set-up are refused.

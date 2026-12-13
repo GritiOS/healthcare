@@ -366,7 +366,11 @@ export function AdmissionsPage() {
         danger
         onClose={() => setCancelling(null)}
         onSubmit={async (reason) => {
-          await api.post(`/api/v1/admission-requests/${cancelling!.id}/cancel`, { reason });
+          await api.post(
+            `/api/v1/admission-requests/${cancelling!.id}/cancel`,
+            { reason },
+            { version: cancelling!.version },
+          );
           setCancelling(null);
           await refresh();
         }}

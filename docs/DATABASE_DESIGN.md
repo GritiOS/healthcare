@@ -303,6 +303,24 @@ Credit notes, deposits, refunds and discount approvals are registered with the m
 
 Entitlement default `feature.module.pharmacy` is inserted enabled. No table has a `DELETE` grant.
 
+### 6.13 Wards, beds and IPD (Phase 14A — implemented in `migrations/0013_ipd.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.bed_categories` | Organization master: code, name, bed service (kind `bed`, priced by its tariff), active flag |
+| `app.wards` | Ward of a branch: code unique per branch, name, optional department (department-scoped staff see it), active flag; closing refused while a bed is reserved or occupied |
+| `app.beds` | Bed in a ward: code unique per ward, room, category, status `available`, `reserved`, `occupied`, `cleaning`, `blocked`; reserved and occupied ⇔ `current_admission_id`; blocked ⇔ `block_reason`; an inactive bed is available or blocked |
+| `app.admission_requests` | A doctor's advice to admit from an OPD or direct visit: doctor, department, optional bed category, expected date, reason, estimate note; status requested → admitted or cancelled (final); one open request per visit |
+| `app.admissions` | Numbered (`numbering.admission`) admission linked to its `ipd` encounter: admitting and treating doctor (on the encounter), source (request or direct), source visit, admitted at, expected discharge date, attendant, consent obtained, status `admitted` → `discharge_initiated` → `discharged`, or `cancelled`; discharge type, time, referral, DAMA acknowledgement, time of death, note; amount allowed as due with reason; one open admission per patient per hospital (`ux_admissions_open`); discharged and cancelled rows are final |
+| `app.bed_stays` | One row per bed held: from, to; one open stay per admission and per bed; only closing an open stay is allowed, once |
+| `app.admission_events` | Insert-only history: admitted, bed assigned, bed/doctor/department transfer, discharge initiated or revoked, due allowed, discharged, cancelled; details and reason |
+| `app.bed_day_charges` | Insert-only: one per admission and calendar day, with the stay, category and charge; unique (admission, day) makes posting idempotent |
+| `app.encounters` (changed) | Type `ipd`, source `admission`; an `ipd` encounter needs a department |
+| `app.clinical_documents` (changed) | Kinds `progress_note` and `discharge_summary` (one current discharge summary per visit) |
+| `app.charges` (changed) | Origin `bed` |
+
+Entitlement default `feature.module.ipd` is inserted enabled. No table has a `DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -319,3 +337,4 @@ Entitlement default `feature.module.pharmacy` is inserted enabled. No table has 
 | 12 | §6.10 | **Implemented** (`0010_laboratory_radiology.sql`) |
 | 13A | §6.11 | **Implemented** (`0011_billing_completion.sql`) |
 | 13B | §6.12 | **Implemented** (`0012_pharmacy_stock.sql`) |
+| 14A | §6.13 | **Implemented** (`0013_ipd.sql`) |

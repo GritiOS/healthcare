@@ -101,6 +101,15 @@ Owner and Hospital Admin hold all keys.
 | AC-A8 | Permissions, isolation, entitlement, read-only behaviour, merge and timeline. |
 | AC-A9 | Browser test: ward set-up → admission request → admission with deposit and bed → transfer → progress note → interim bill → discharge summary → final bill → discharge → bed cleaned. |
 
+### Part A – implementation notes (2026-12-13)
+
+Built as designed, with these routine choices (recommended options): a bed given at admission or by transfer stays
+*reserved* until the ward receives the patient; bed categories are edited with `master:edit` like other
+organization masters; the wristband uses the 50 × 25 mm label size of specimen labels; inpatient bills are ordinary
+bills of the inpatient visit; the bed-day job runs hourly (posting only complete days, so it is idempotent); the
+billing clearance also counts bed days that the discharge would still charge; `numbering.admission` keeps its
+Phase 06 format `{HOSPITAL}/IP/{FY}/{SEQ:5}`. Review: [PHASE_14A_REVIEW.md](PHASE_14A_REVIEW.md).
+
 ## 8. Part B – routine choices (recommended options taken)
 
 | # | Choice |

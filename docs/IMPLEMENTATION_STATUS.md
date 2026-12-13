@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-13 · Current phase: **14 – IPD, nursing & emergency (14A in progress)**
+Last updated: 2026-12-13 · Current phase: **14 – IPD, nursing & emergency (14A in review)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -22,7 +22,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 11 | Diagnosis & prescription | Done | Approved 2026-12-12 |
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
-| 14 | IPD, nursing & emergency | 14A in progress | [design](phases/PHASE_14_IPD_NURSING.md) |
+| 14 | IPD, nursing & emergency | 14A in review | [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) |
 | 15 | Hospital operations | Not started | — |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
 
@@ -35,11 +35,11 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Audit | Done (Phases 03–04) | Write, viewer, hash-chain sealing and verification; PHI read logging for patient records and documents (Phase 07) |
 | Outbox + relay, event handler registry | Done (Phase 03) | |
 | Numbering service | Done (Phases 03, 06) | `numbering.<type>` formats per document type (branch → hospital → organization), series per organization, hospital or branch |
-| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11, 12, 13A, 13B) | 54 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11; 1 numbering format and 3 laboratory and report keys in Phase 12; 3 numbering formats and the discount limit in Phase 13A; 5 numbering formats and 3 pharmacy and purchase keys in Phase 13B) |
+| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11, 12, 13A, 13B, 14A) | 56 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11; 1 numbering format and 3 laboratory and report keys in Phase 12; 3 numbering formats and the discount limit in Phase 13A; 5 numbering formats and 3 pharmacy and purchase keys in Phase 13B; check-out time and discharge clearances in Phase 14A) |
 | Entitlement and usage engine | Done (Phase 05) | Override → plan version + add-ons → default; usage gauges registered by owning modules |
 | Subscription lifecycle, SaaS invoices, manual payments | Done (Phase 05) | Hourly worker job; payment-gateway interface ready, online gateway not chosen |
 | A SaaS Administration – tenant directory, platform staff, support access, plans, subscriptions, billing | Done (Phases 03–05) | Prices to be entered (D-11) |
-| B Organization Management – organization, hospitals, branches, departments | Done (Phases 03–06) | Department kind and specialty, branch hours and holidays (Phase 06); wards and beds: Phase 14 |
+| B Organization Management – organization, hospitals, branches, departments | Done (Phases 03–06) | Department kind and specialty, branch hours and holidays (Phase 06); wards and beds in Phase 14A |
 | C User & Access Management – authentication, MFA, sessions, users, roles, scoped access | Done (Phase 04) | SSO: Phase 16; patient login: not scheduled (patient portal, roadmap §6) |
 | AA Master data – specialties, services, tariffs, tax codes, patient categories, visit types, medicines, diagnosis terms, doctors, availability, clinical templates, terminology, imports | Done (Phase 06) | No clinical or terminology data shipped (D-08, MD-11) |
 | D Patient Management – registration, UHID, search, duplicates, merge/unmerge, demographics, identifiers, contacts, coverage, clinical summary, consent, timeline | Done (Phase 07) | Aadhaar not stored; email opt-out added in Phase 08; no patient login (online booking uses an email code, ADJ-07) |
@@ -57,6 +57,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | L Radiology – modalities, booking with overlap check and patient email, exam start, report from the organization's sections, finalize, correction, image link, attachments | Done (Phase 12) | PCPNDT Form F not built (P12-1); DICOM/PACS in Phase 16 |
 | Billing completion – discounts with approval, credit notes, refunds, deposits, payer share, direct visits, cashier day-end, finance reports with CSV, doctor revenue share | Done (Phase 13A) | GST invoice format, HSN/SAC and e-invoicing pending (P13-1); insurance claims in Phase 15 (ADJ-11) |
 | M Pharmacy – stores, vendors, batches with expiry, FEFO, ledger, alerts, adjustments, purchase orders with approval, goods receipts, purchase returns, dispensing with substitutes, counter sales and walk-in customers, returns, stock reports with CSV and Schedule H1 register | Done (Phase 13B) | Statutory drug registers beyond H1 pending (P13-2); Schedule X and narcotics refused (P11-1); general stores, transfers and rate contracts in Phase 15 (ADJ-10); barcode scanning in Phase 16 |
+| P IPD – bed categories, wards, beds and bed board, admission requests, admissions with IP number, bed/doctor/department transfers, daily bed charges, interim and final bills, progress notes, discharge summary, discharge with clearances and allowed due, admission form, wristband and discharge-summary PDFs, census, movement, occupancy and length-of-stay reports with CSV | Done (Phase 14A) | Nursing (Q) in 14B; emergency and MRD in 14C; trial bed limit pending (P14-4); death and DAMA forms pending (P14-1, P14-3) |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |

@@ -2,6 +2,35 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-13 – Phase 14A: Wards, beds and IPD (in review)
+
+### Added
+- Migration `0013_ipd`: bed categories, wards, beds, admission requests, admissions, bed stays, insert-only
+  admission events and bed-day charges; encounter type `ipd` and source `admission`; clinical document kinds
+  `progress_note` and `discharge_summary`; charge origin `bed`; entitlement `feature.module.ipd` enabled by default.
+- Wards and beds (R14-1 to R14-3): bed categories priced by a bed service, wards per branch with an optional
+  department, beds with states (available, reserved, occupied, cleaning, blocked) and `limit.beds` checked at
+  activation; bed board.
+- Admissions (R14-4 to R14-6): a doctor advises admission on an OPD visit; the desk admits from the request or
+  directly, numbered `numbering.admission`, one open admission per patient per hospital; the bed stays reserved until
+  the ward receives the patient; bed, doctor and department transfers with history.
+- Bed-day charges (R14-7): one per calendar day at the category held at the end of the day; the admission day always,
+  the discharge day only after `ipd.checkoutTime` (default 12:00); hourly worker job, idempotent; posted before every
+  inpatient bill.
+- Progress notes by any doctor and a versioned discharge summary on the inpatient visit.
+- Discharge (R14-9 to R14-12): types, clearances per `ipd.dischargeClearances` (discharge summary, billing), allowed
+  due, completion with the final bed day, bed to cleaning; cancellation of an admission made in error.
+- PDFs: admission form, 50 × 25 mm wristband with a Code 128 IP number, discharge summary.
+- IPD reports with CSV: census, admissions and discharges, occupancy, length of stay.
+- Web: Bed board, Admissions, inpatient chart, Ward set-up and IPD reports pages; progress notes, discharge summary
+  and "Advise admission" on the visit page.
+- Permissions `ward:manage`, `ipd:view`, `admission:request`, `admission:manage`, `bed:housekeeping`,
+  `discharge:initiate`, `discharge:allow_due` (ROLE_PERMISSION_MATRIX §22).
+
+### Changed
+- OPD lists, the doctor worklist and the OPD actions exclude inpatient visits.
+- Charges without a tariff: consultation and order charges are skipped as before; bed charges are refused.
+
 ## 2026-12-13 – Phase 14: design
 
 ### Added
