@@ -509,7 +509,7 @@ describe('AC-B3 ward supply, charges and returns', () => {
       200,
     );
     expect(all.lines[1]).toMatchObject({ returnedQuantity: 2, chargeId: null, chargeStatus: null });
-    expect((await stockOf(m.para.id)).find((b: Json) => b.batchNo === 'LATE').quantity).toBe(50);
+    expect((await stockOf(m.para.id)).find((b: Json) => b.batchNo === 'LATE')?.quantity).toBe(50);
     const enc = (await admission(m.a.id)).admission.encounter.id;
     const bill = await ok(await billing.get(`/api/v1/visits/${enc}/billing`), 200, 'billing');
     expect(bill.charges.filter((c: Json) => c.origin === 'medicine' && c.status === 'unbilled')).toHaveLength(
