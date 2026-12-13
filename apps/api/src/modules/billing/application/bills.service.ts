@@ -893,6 +893,11 @@ export class BillsService {
       .map((row) => ({ row, payerBalance: billBalances(row).payerBalance }));
   }
 
+  /** Cap on the payer share of the visit's next bill for the coverage (R15-6). */
+  payerCap(db: Db, encounterId: string, coverageId: string) {
+    return this.source.payerCap(db, encounterId, coverageId);
+  }
+
   async rows(db: Db, ids: string[]): Promise<BillRow[]> {
     if (!ids.length) return [];
     return db.select().from(bills).where(inArray(bills.id, ids)).orderBy(asc(bills.issuedAt));
