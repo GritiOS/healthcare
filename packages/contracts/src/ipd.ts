@@ -38,11 +38,15 @@ export const updateBedCategorySchema = z
 export type UpdateBedCategoryInput = z.infer<typeof updateBedCategorySchema>;
 
 // ------------------------------------------------------------------------------------------------ wards (R14-2)
+export const WARD_KINDS = ['inpatient', 'emergency'] as const;
+export type WardKind = (typeof WARD_KINDS)[number];
 export const wardSchema = z.object({
   id: z.string(),
   hospitalId: z.string(),
   branchId: z.string(),
   department: ref.nullable(),
+  /** `emergency`: the bays of the emergency department (R14-42); they never hold admissions. */
+  kind: z.enum(WARD_KINDS),
   code: z.string(),
   name: z.string(),
   isActive: z.boolean(),
@@ -56,6 +60,7 @@ export const wardListSchema = z.object({ data: z.array(wardSchema) });
 export const createWardSchema = z.object({
   branchId: z.uuid(),
   departmentId: z.uuid().optional(),
+  kind: z.enum(WARD_KINDS).default('inpatient'),
   code,
   name: text(120),
 });
@@ -89,6 +94,8 @@ export const bedSchema = z.object({
       admittedAt: z.string(),
     })
     .nullable(),
+  /** The emergency case in the bay (emergency wards). */
+  emergencyCase: z.object({ id: z.string(), number: z.string() }).nullable(),
   version: z.number().int(),
 });
 export type Bed = z.infer<typeof bedSchema>;
@@ -258,7 +265,7 @@ export const admissionSchema = z.object({
   doctor: ref,
   department: ref,
   admittingDoctor: ref,
-  source: z.enum(['request', 'direct']),
+  source: z.enum(['request', 'direct', 'emergency']),
   requestId: z.string().nullable(),
   sourceEncounter: z.object({ id: z.string(), number: z.string() }).nullable(),
   admittedAt: z.string(),

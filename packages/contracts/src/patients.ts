@@ -267,6 +267,8 @@ export const patientSchema = patientSummarySchema
     coverages: z.array(patientCoverageSchema),
     mergedInto: patientRef.nullable(),
     mergedFrom: z.array(patientRef.extend({ mergeId: z.string() })),
+    /** R14-45: records under legal hold may not be merged away. */
+    legalHold: z.object({ reason: z.string(), at: z.string() }).nullable(),
   })
   .extend(timestampsSchema.shape);
 export type Patient = z.infer<typeof patientSchema>;

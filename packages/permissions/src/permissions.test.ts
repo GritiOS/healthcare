@@ -49,6 +49,7 @@ describe('role templates', () => {
         'hr_manager',
         'inventory_manager',
         'lab_technician',
+        'medical_records_officer',
         'nurse',
         'nursing_supervisor',
         'pathologist',

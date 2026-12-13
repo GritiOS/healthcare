@@ -42,11 +42,11 @@ export const visitSchema = z.object({
   id: z.string(),
   number: z.string(),
   /** `direct`: walk-in visit for tests or procedures, without a staff doctor or token (R13-8). */
-  type: z.enum(['opd', 'direct', 'ipd']),
+  type: z.enum(['opd', 'direct', 'ipd', 'emergency']),
   branchId: z.string(),
   branchName: z.string(),
   department: ref.nullable(),
-  /** Null on direct visits. */
+  /** Null on direct visits, and on emergency visits until a doctor takes them. */
   doctor: ref.nullable(),
   referringDoctor: z.string().nullable(),
   patient: z.object({
@@ -64,7 +64,7 @@ export const visitSchema = z.object({
   queueStatus: z.string().nullable(),
   visitType: ref.nullable(),
   serviceDate: z.string(),
-  source: z.enum(['appointment', 'walk_in', 'referral', 'direct', 'admission']),
+  source: z.enum(['appointment', 'walk_in', 'referral', 'direct', 'admission', 'emergency']),
   category: z.enum(['new', 'follow_up']),
   freeFollowUpOf: z.object({ id: z.string(), number: z.string() }).nullable(),
   referredFrom: z.object({ id: z.string(), number: z.string(), doctor: ref }).nullable(),

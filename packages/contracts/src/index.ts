@@ -26,3 +26,5 @@ export * from './inventory';
 export * from './pharmacy';
 export * from './ipd';
 export * from './nursing';
+export * from './emergency';
+export * from './records';
