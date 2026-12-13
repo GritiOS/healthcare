@@ -115,6 +115,9 @@ describe('AC-04 isolation in the database (app_user role)', () => {
             'app.prescription_closures',
             'app.admission_events',
             'app.bed_day_charges',
+            'app.ward_supply_lines',
+            'app.ward_supply_returns',
+            'app.ward_handovers',
           ].includes(table)
             ? { rowCount: 0 }
             : await c.query(`UPDATE ${table} SET tenant_id = tenant_id WHERE tenant_id = $1`, [a.id]);
