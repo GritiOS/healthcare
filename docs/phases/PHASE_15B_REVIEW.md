@@ -10,11 +10,11 @@ Part 15B is complete and ready for product-owner review. All acceptance criteria
 
 | Check | Result |
 |---|---|
-| Build, type-check, lint, formatting (5 packages, 3 web apps) | RESULT_BUILD |
-| Module boundaries | RESULT_DEPS |
-| Unit and integration tests | RESULT_TESTS |
+| Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
+| Module boundaries | Pass, 0 violations (365 modules) |
+| Unit and integration tests | **511 passed (API 424, contracts 78, permissions 6, UI 3)** |
 | New Phase 15B tests | 24 integration tests (`ot.e2e.test.ts`); the isolation test covers the new insert-only `surgery_events`, `surgery_checklist`, `surgery_charges`, `ot_supply_lines` and `ot_supply_returns`; the RBAC test counts the new OT Coordinator template |
-| Browser end-to-end tests (Playwright) | RESULT_E2E |
+| Browser end-to-end tests (Playwright) | **25 passed (24 from Phases 04–15A, 1 new)** |
 | OpenAPI | Regenerated: 458 paths (19 new) |
 
 ## 2. Acceptance criteria
@@ -53,6 +53,7 @@ Part 15B is complete and ready for product-owner review. All acceptance criteria
 | 4 | The OT register CSV carried a literal byte-order mark, flagged by lint. | Written as the `﻿` escape. |
 | 5 | The first draft of the tests expected `403` for a nurse of another department. | Hidden surgeries answer `404`, as every other chained resource; the test was corrected. |
 | 6 | The isolation test tried to update the new insert-only tables. | They are listed with the other append-only tables. |
+| 7 | Two batch lookups in the OT test were possibly undefined for the type-checker. | Asserted as present. |
 
 ## 5. Choices taken (recommended options)
 
