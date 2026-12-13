@@ -321,6 +321,27 @@ Entitlement default `feature.module.pharmacy` is inserted enabled. No table has 
 
 Entitlement default `feature.module.ipd` is inserted enabled. No table has a `DELETE` grant.
 
+### 6.14 Nursing and inpatient medication (Phase 14B — implemented in `migrations/0014_nursing.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.medication_frequencies` | Organization master: code (unique per tenant), name, administration times of day (`HH:MM`, 1–24, sorted), active flag |
+| `app.medication_orders` | Doctor's inpatient medication order on an admission: medicine (from the master, or free text), dose, route, frequency or PRN with indication, start, optional end, instructions; never edited: a change stops the order and writes a replacement (`replaces_id`); stopping (at, by, reason) is allowed once |
+| `app.medication_administrations` | MAR entry: order, scheduled time (null for PRN), outcome `given`, `held`, `refused` or `omitted`, dose given, batch, reason when not given, actual time, minutes late past `nursing.lateEntryMinutes`; one current entry per scheduled dose; marking in error (at, by, reason) is allowed once and frees the dose for a corrected entry |
+| `app.ward_supplies` | Numbered (`numbering.ward_supply`) issue of medicines from a store to an admission; the patient may change only through a merge |
+| `app.ward_supply_lines` | Insert-only: medicine, batch, quantity, MRP and tax rate, and the medicine charge posted for it |
+| `app.ward_supply_returns` | Insert-only: units returned from a line to the store, reason, by/at; allowed while the line's charge is not billed |
+| `app.intake_output_entries` | Intake (oral, IV, tube, blood, other) or output (urine, drain, vomit, stool, tube, other) in ml, actual time, minutes late; marking in error is allowed once |
+| `app.nursing_notes` | Nursing assessment, care plan or note; actual time, minutes late; marking in error is allowed once |
+| `app.ward_handovers` | Insert-only shift handover of a ward: date, shift `morning`, `evening` or `night`, note |
+| `app.stock_movements` (changed) | Kinds `ward_issue` (negative) and `ward_return` (positive); reference types `ward_supply` and `ward_return` |
+| `app.charges` (changed) | Origin `medicine`; `service_id` nullable with new `medicine_id` (exactly one of them); a medicine charge's amount plus tax equals unit price × quantity |
+| `app.admissions` (changed) | `pharmacy_cleared_at`, `pharmacy_cleared_by`; event kind `pharmacy_cleared` |
+
+The new trigger function `app.allow_once(columns…)` refuses deletes and lets a row change once, from empty to set, in the
+named columns only (a patient merge may still move `patient_id`). Due doses are not stored: they are computed from the
+order's frequency, start and end in the hospital time zone. No table has a `DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -338,3 +359,4 @@ Entitlement default `feature.module.ipd` is inserted enabled. No table has a `DE
 | 13A | §6.11 | **Implemented** (`0011_billing_completion.sql`) |
 | 13B | §6.12 | **Implemented** (`0012_pharmacy_stock.sql`) |
 | 14A | §6.13 | **Implemented** (`0013_ipd.sql`) |
+| 14B | §6.14 | **Implemented** (`0014_nursing.sql`) |

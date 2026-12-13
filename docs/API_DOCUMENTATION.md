@@ -550,3 +550,36 @@ read-only subscription states.
 
 Changed: visits carry type `ipd` and source `admission`; clinical documents accept `progress_note` (`{note}`) and
 `discharge_summary` (eight optional text sections; signing needs at least one); charges carry origin `bed`.
+
+### Phase 14B
+
+Nursing and inpatient medication. Every endpoint needs `feature.module.ipd`; ward supply also needs
+`feature.module.pharmacy`. Writes on an admission need it open (admitted or discharge initiated). Actual times
+(`actualAt`, default now) may not be in the future or before admission; an entry later than `nursing.lateEntryMinutes`
+is kept and flagged with its minutes late. Every write below is *read-only OK*.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · POST · PATCH | `/api/v1/medication-frequencies[/{id}]` | signed in · `master:edit` | `{code, name, times: ["HH:MM", …]}` (1–24, sorted, de-duplicated); PATCH `If-Match`, `{name?, times?, isActive?}`; duplicate code `409` |
+| GET | `/api/v1/admissions/{id}/medication-orders` | `ipd:view` | Orders with status `active`, `stopped` or `completed` and units supplied |
+| POST | `/api/v1/admissions/{id}/medication-orders` | `medication_order:write` | `{orders: [{medicineId? \| medicineName?, dose, route, frequencyId? \| prn+prnIndication, startAt?, endAt? \| durationDays?, instructions?}]}` (1–30); start not before admission |
+| POST | `/api/v1/medication-orders/{id}/change` | `medication_order:write` | `If-Match`; the order's fields and a `reason`: stops the order and writes a replacement |
+| POST | `/api/v1/medication-orders/{id}/stop` | `medication_order:write` | `If-Match`, `{reason}` |
+| GET | `/api/v1/admissions/{id}/mar?date&days` | `ipd:view` | Medication administration record for 1–7 local days: each order's due doses with state `due`, `overdue`, `given`, `held`, `refused`, `omitted`, and as-needed doses |
+| POST | `/api/v1/admissions/{id}/administrations` | `mar:record` | `{orderId, scheduledAt?, outcome: given\|held\|refused\|omitted, actualAt?, dose? (given), batchId?, reason? (not given)}`; one entry per scheduled dose (`409`); a batch must have been supplied for the order |
+| POST | `/api/v1/administrations/{id}/error` | `mar:record` | `{reason}`: marks the entry entered in error once; the dose can then be recorded again |
+| GET · POST | `/api/v1/admissions/{id}/intake-output` | `ipd:view` · `nursing:chart` | List with daily intake, output and balance; POST `{kind, route, volumeMl, note?, actualAt?}` |
+| POST | `/api/v1/intake-output/{id}/error` | `nursing:chart` | `{reason}` |
+| GET · POST | `/api/v1/admissions/{id}/nursing-notes` | `ipd:view` · `nursing:chart` | POST `{kind: assessment\|care_plan\|note, text, actualAt?}`; the audit log keeps the kind, never the text |
+| POST | `/api/v1/nursing-notes/{id}/error` | `nursing:chart` | `{reason}` |
+| GET · POST | `/api/v1/wards/{id}/handovers[?from,to]` | `ipd:view` · `nursing:chart` | POST `{shiftDate, shift: morning\|evening\|night, note}` |
+| GET | `/api/v1/wards/{id}/station?hoursAhead` | `ipd:view` | Nursing station: patients of the ward with doses overdue and due in the next 0–24 hours (default 2) and samples to collect |
+| GET | `/api/v1/ward-supply/queue?branchId` | `ward_supply:issue` | Open admissions with active orders and units still to supply |
+| GET · POST | `/api/v1/admissions/{id}/ward-supplies` | `ipd:view` · `ward_supply:issue` | POST `{storeId, lines: [{orderId, quantity}]}`; batches picked first-expiry-first, stock `ward_issue`, one medicine charge per line at MRP (tax inclusive); numbered `numbering.ward_supply`; resets pharmacy clearance |
+| POST | `/api/v1/ward-supply-lines/{id}/return` | `ward_supply:issue` | `{quantity, reason}`; only while the line's charge is unbilled (`409`): cancels it and charges the units kept; stock `ward_return` |
+| POST | `/api/v1/admissions/{id}/pharmacy-clearance` | `ward_supply:issue` | `If-Match`; the pharmacist reconciles the admission's supplies (event `pharmacy_cleared`) |
+
+Changed: discharge clearances add `nursing` (no due dose left unrecorded and a handover for the ward since
+admission) and `pharmacy` (nothing supplied, or cleared since the last issue); completing a discharge stops the active
+orders; cancelling an admission is refused once a medicine was ordered; charges carry origin `medicine` with
+`service: null` and `medicineId`; stock movements carry kinds `ward_issue` and `ward_return`.

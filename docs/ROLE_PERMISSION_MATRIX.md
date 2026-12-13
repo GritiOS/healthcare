@@ -404,3 +404,21 @@ Platform roles are never members of a tenant. Support access creates a temporary
   (not only the treating doctor).
 - In read-only subscription states, care of admitted patients continues (bed moves, housekeeping, discharge, bed
   charges and bills); admitting and ward set-up are refused.
+
+## 23. Implementation status (Phase 14B)
+
+| Permission | Granted by default to |
+|---|---|
+| `medication_order:write` (order, change and stop inpatient medicines) | Doctor |
+| `mar:record` (record doses given, held, refused or omitted; mark a dose entry in error) | Nurse, Nursing Supervisor |
+| `nursing:chart` (nursing notes, intake and output, shift handovers, nursing station) | Nurse, Nursing Supervisor |
+| `ward_supply:issue` (issue medicines to inpatients, take returns, give pharmacy clearance) | Pharmacist |
+| `ipd:view` (added) | Pharmacist, Nursing Supervisor |
+
+- New system role template **Nursing Supervisor** (department scope): the Nurse's permissions plus nothing that
+  admits, moves or discharges patients (`admission:manage` stays with Branch Admin and Receptionist).
+- The medication frequency master is an organization master edited with `master:edit`.
+- Ward supply also needs the pharmacy feature (`feature.module.pharmacy`) as well as IPD.
+- Hospital Owner and Hospital Admin hold all of them.
+- In read-only subscription states, ordering, giving and charting medicines, ward supply and returns, and handovers
+  continue for admitted patients.

@@ -97,6 +97,20 @@ export class MedicationService {
     const [row] = await db.select().from(medicationFrequencies).where(eq(medicationFrequencies.id, id));
     if (!row) throw Errors.notFound('Frequency');
     if (row.version !== version) throw Errors.versionMismatch();
+    // Due doses are computed from the frequency's times, so changing the times of a frequency in use would rewrite
+    // the schedule of existing orders, recorded doses included. Such a frequency is retired and a new one made.
+    const changesTimes = input.times && input.times.join(',') !== row.times.join(',');
+    if (changesTimes) {
+      const [used] = await db
+        .select({ id: medicationOrders.id })
+        .from(medicationOrders)
+        .where(eq(medicationOrders.frequencyId, id))
+        .limit(1);
+      if (used)
+        throw Errors.conflict(
+          'This frequency is used by medication orders: its times cannot change. Deactivate it and add a new one.',
+        );
+    }
     const [after] = await db
       .update(medicationFrequencies)
       .set({ ...input, version: version + 1, updatedAt: new Date(), updatedBy: actorId() })

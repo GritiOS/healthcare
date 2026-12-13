@@ -1,6 +1,6 @@
 # Phase 14 – IPD, Nursing & Emergency
 
-Status: **14A in progress** · Date: 2026-12-13 · Roadmap row 14 · Modules: P (IPD), R (Ward & bed management),
+Status: **14A approved, 14B in review** · Date: 2026-12-13 · Roadmap row 14 · Modules: P (IPD), R (Ward & bed management),
 Q (Nursing), AC (Emergency, ADJ-12), AF (Medical records, ADJ-15)
 
 ## 1. Objective
@@ -136,6 +136,28 @@ AC-B1 medication orders and schedule · AC-B2 MAR outcomes, PRN, late flag · AC
 AC-B4 nursing notes, I/O balance, charting, handover · AC-B5 station board and tasks · AC-B6 nursing and pharmacy
 clearances · AC-B7 permissions, isolation, entitlement, read-only · AC-B8 browser test: order → supply → MAR →
 I/O → handover → discharge with all clearances.
+
+### Part B – implementation notes (2026-12-13)
+
+Built as designed, with these routine choices (recommended options) and deviations:
+
+- The frequency master is an organization master (`master:edit`); due doses are computed from it in the hospital
+  time zone, not stored. So that a schedule never moves, the times of a frequency used by an order cannot change
+  (`409`): it is deactivated and a new one added.
+- An order set is several orders posted together; there is no separate signing step (the doctor's write is the
+  signature, as for prescriptions).
+- Ward supply is charged at MRP, tax inclusive, one charge per supply line; a return is allowed only while that
+  charge is unbilled (after billing, a credit note is the route, and it does not return stock).
+- **Deviation (R14-25)**: pharmacy clearance is given by the pharmacist after reconciling returns (or is met when
+  nothing was supplied); a new issue resets it. The system cannot know which unused medicines are "awaiting return".
+- **Deviation (R14-23)**: nursing assessment and care plan are nursing notes of those kinds (free text), not Phase 10
+  templates; vitals charting uses the Phase 10 vitals as they are, without a separate inpatient chart view.
+- **Deviation (R14-26)**: the Nursing Supervisor template gets nursing and bed housekeeping, not transfers:
+  `admission:manage` also admits, discharges and cancels, so it stays with the desk; a hospital can grant it.
+- The station board is computed (no task table): doses overdue or due in the next hours and samples to collect.
+- Discharge completion stops active orders; an admission with medicines ordered can no longer be cancelled.
+
+Review: [PHASE_14B_REVIEW.md](PHASE_14B_REVIEW.md).
 
 ## 11. Part C – routine choices (recommended options taken)
 

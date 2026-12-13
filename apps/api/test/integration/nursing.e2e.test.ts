@@ -303,6 +303,19 @@ describe('AC-B1 frequencies and medication orders', () => {
       .send({ reason: 'Again' });
     expect(again.status).toBe(409);
     m.night2 = changed.order;
+
+    // A frequency in use keeps its times: the schedule of existing orders never moves.
+    const od = m.od;
+    const retime = await api()
+      .patch(`/api/v1/medication-frequencies/${od.id}`)
+      .set(ifMatch(od.version))
+      .send({ times: ['09:00'] });
+    expect(retime.status).toBe(409);
+    const rename = await api()
+      .patch(`/api/v1/medication-frequencies/${od.id}`)
+      .set(ifMatch(od.version))
+      .send({ name: 'Once a day', times: od.times });
+    expect(rename.status).toBe(200);
     const list = await ok(await nurse.get(path), 200, 'orders');
     expect(list.data).toHaveLength(4);
   });

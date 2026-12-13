@@ -360,6 +360,7 @@ function OrderDialog({
   const [frequencyId, setFrequencyId] = useState(change?.frequency?.id ?? '');
   const [indication, setIndication] = useState(change?.prnIndication ?? '');
   const [days, setDays] = useState('');
+  const [start, setStart] = useState('');
   const [instructions, setInstructions] = useState(change?.instructions ?? '');
   const [reason, setReason] = useState('');
   const body = {
@@ -369,6 +370,7 @@ function OrderDialog({
     prn,
     ...(prn ? { prnIndication: indication } : { frequencyId }),
     ...(days ? { durationDays: Number(days) } : {}),
+    ...(start ? { startAt: instant(start) } : {}),
     ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
   };
   return (
@@ -436,6 +438,20 @@ function OrderDialog({
             </Field>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label="Starts"
+              hint="Leave empty to start now."
+              error={errors['orders.0.startAt'] ?? errors.startAt}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  type="datetime-local"
+                  value={start}
+                  onChange={(e) => setStart(e.target.value)}
+                />
+              )}
+            </Field>
             <Field label="Duration (days)" hint="Leave empty to continue until stopped.">
               {(p) => (
                 <Input {...p} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />

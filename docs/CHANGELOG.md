@@ -2,6 +2,35 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-13 – Phase 14B: Nursing and inpatient medication (in review)
+
+### Added
+- Migration `0014_nursing`: medication frequencies, medication orders, medication administrations, ward supplies
+  with insert-only lines and returns, intake and output, nursing notes, insert-only ward handovers; stock movement
+  kinds `ward_issue` and `ward_return`; charge origin `medicine` (charge for a medicine instead of a service);
+  pharmacy clearance on admissions; trigger function `app.allow_once` for rows that may change once.
+- Medication frequency master (code, name, times of day), edited by `master:edit`.
+- Inpatient medication orders (R14-20): medicine from the master or free text, dose, route, frequency or
+  as-needed with indication, start, end or duration, instructions; several in one go; change = stop + replacement;
+  stop with a reason; active orders stop when the patient is discharged.
+- Medication administration record (R14-21): due doses computed from the frequency in the hospital time
+  zone; given (dose, batch), held, refused or omitted (reason); as-needed doses; late entries flagged after
+  `nursing.lateEntryMinutes` (default 60); entries marked in error, never edited or deleted.
+- Ward supply (R14-22): pharmacist queue, issue from a store first-expiry-first, numbered
+  `numbering.ward_supply`, one medicine charge per line at MRP (tax inclusive) on the inpatient visit; returns while
+  the charge is unbilled; pharmacy clearance.
+- Nursing charting (R14-23, R14-24): intake and output with daily balance, nursing assessment, care plan and
+  notes, ward shift handovers, nursing station board of doses due and samples to collect.
+- Discharge clearances `nursing` and `pharmacy` (R14-25); `ipd.dischargeClearances` defaults to all four.
+- Web: Medication orders and MAR, Ward medicines, Intake and output and Nursing notes cards on the inpatient chart;
+  Nursing station and Ward supply pages; frequencies on Ward set-up.
+- Permissions `medication_order:write`, `mar:record`, `nursing:chart`, `ward_supply:issue`; role template Nursing
+  Supervisor (ROLE_PERMISSION_MATRIX §23).
+
+### Changed
+- Charges may name a medicine instead of a service; revenue share skips them.
+- An admission with medicines ordered can no longer be cancelled.
+
 ## 2026-12-13 – Phase 14A: Wards, beds and IPD (in review)
 
 ### Added

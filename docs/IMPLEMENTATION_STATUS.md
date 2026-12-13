@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-13 · Current phase: **14 – IPD, nursing & emergency (14A in review)**
+Last updated: 2026-12-13 · Current phase: **14 – IPD, nursing & emergency (14A approved, 14B in review)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -22,7 +22,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 11 | Diagnosis & prescription | Done | Approved 2026-12-12 |
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
-| 14 | IPD, nursing & emergency | 14A in review | [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) |
+| 14 | IPD, nursing & emergency | 14A approved, 14B in review | [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) |
 | 15 | Hospital operations | Not started | — |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
 
@@ -35,7 +35,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Audit | Done (Phases 03–04) | Write, viewer, hash-chain sealing and verification; PHI read logging for patient records and documents (Phase 07) |
 | Outbox + relay, event handler registry | Done (Phase 03) | |
 | Numbering service | Done (Phases 03, 06) | `numbering.<type>` formats per document type (branch → hospital → organization), series per organization, hospital or branch |
-| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11, 12, 13A, 13B, 14A) | 56 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11; 1 numbering format and 3 laboratory and report keys in Phase 12; 3 numbering formats and the discount limit in Phase 13A; 5 numbering formats and 3 pharmacy and purchase keys in Phase 13B; check-out time and discharge clearances in Phase 14A) |
+| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11, 12, 13A, 13B, 14A, 14B) | 58 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11; 1 numbering format and 3 laboratory and report keys in Phase 12; 3 numbering formats and the discount limit in Phase 13A; 5 numbering formats and 3 pharmacy and purchase keys in Phase 13B; check-out time and discharge clearances in Phase 14A; 1 numbering format and the late-entry window in Phase 14B) |
 | Entitlement and usage engine | Done (Phase 05) | Override → plan version + add-ons → default; usage gauges registered by owning modules |
 | Subscription lifecycle, SaaS invoices, manual payments | Done (Phase 05) | Hourly worker job; payment-gateway interface ready, online gateway not chosen |
 | A SaaS Administration – tenant directory, platform staff, support access, plans, subscriptions, billing | Done (Phases 03–05) | Prices to be entered (D-11) |
@@ -58,6 +58,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Billing completion – discounts with approval, credit notes, refunds, deposits, payer share, direct visits, cashier day-end, finance reports with CSV, doctor revenue share | Done (Phase 13A) | GST invoice format, HSN/SAC and e-invoicing pending (P13-1); insurance claims in Phase 15 (ADJ-11) |
 | M Pharmacy – stores, vendors, batches with expiry, FEFO, ledger, alerts, adjustments, purchase orders with approval, goods receipts, purchase returns, dispensing with substitutes, counter sales and walk-in customers, returns, stock reports with CSV and Schedule H1 register | Done (Phase 13B) | Statutory drug registers beyond H1 pending (P13-2); Schedule X and narcotics refused (P11-1); general stores, transfers and rate contracts in Phase 15 (ADJ-10); barcode scanning in Phase 16 |
 | P IPD – bed categories, wards, beds and bed board, admission requests, admissions with IP number, bed/doctor/department transfers, daily bed charges, interim and final bills, progress notes, discharge summary, discharge with clearances and allowed due, admission form, wristband and discharge-summary PDFs, census, movement, occupancy and length-of-stay reports with CSV | Done (Phase 14A) | Nursing (Q) in 14B; emergency and MRD in 14C; trial bed limit pending (P14-4); death and DAMA forms pending (P14-1, P14-3) |
+| Q Nursing – medication frequencies, inpatient medication orders, medication administration record with late flags, ward medicine supply with returns and medicine charges, pharmacy and nursing clearances, intake and output with balance, nursing assessment, care plan and notes, ward handovers, nursing station | Done (Phase 14B, in review) | Vitals charting reuses Phase 10 vitals (no separate inpatient vitals chart yet); assessment and care plan are free-text nursing notes, not templates |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |
