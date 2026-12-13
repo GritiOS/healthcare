@@ -10,11 +10,11 @@ Part 14C is complete and ready for product-owner review. All acceptance criteria
 
 | Check | Result |
 |---|---|
-| Build, type-check, lint, formatting (5 packages, 3 web apps) | RESULT_BUILD |
+| Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
 | Module boundaries | Pass, 0 violations |
-| Unit and integration tests | RESULT_TESTS |
+| Unit and integration tests | **468 passed (API 385, contracts 74, permissions 6, UI 3)** |
 | New Phase 14C tests | 17 integration tests (`emergency.e2e.test.ts`); the isolation test covers the new insert-only `emergency_events`; the RBAC test counts the new Medical Records Officer template |
-| Browser end-to-end tests (Playwright) | RESULT_E2E |
+| Browser end-to-end tests (Playwright) | **23 passed (22 from Phases 04–14B, 1 new)** |
 | OpenAPI | Regenerated: 418 paths (27 new) |
 
 ## 2. Acceptance criteria
