@@ -106,6 +106,8 @@ Error messages never contain PHI beyond what the caller submitted.
 ## 8. Concurrency and idempotency
 
 - Updates and actions on editable resources require `If-Match: "<version>"`; mismatch → 412.
+- Every API response carries `Cache-Control: no-store` (Phase 15A): the `ETag` is the version used for `If-Match`,
+  not a cache validator — a composite view can change without its parent version changing.
 - All `POST` creates and payment/financial actions accept `Idempotency-Key` (UUID); required for payments,
   invoice finalization, dispensing and any call from the booking page. Keys retained 24 hours per tenant.
 - Inbound webhooks de-duplicated by provider event ID.
@@ -615,3 +617,29 @@ emergency registration is never refused for plan limits or billing (ER-01).
 Changed: visits carry type and source `emergency`; wards carry `kind` (`inpatient` default, `emergency`); beds carry
 `emergencyCase`; the bed board and admission bed choices exclude emergency bays (`422 emergency_bay`); admissions carry
 source `emergency`; patients carry `legalHold`; any doctor may write notes on an emergency visit.
+
+### Phase 15A
+
+Insurance and TPA. Endpoints need `feature.module.insurance`. Writes marked *read-only OK* are allowed in read-only
+subscription states.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/payers[?kind,active]` · `/payers/{id}` | `master:view` | Payer with its TPA and price list |
+| POST · PATCH | `/api/v1/payers[/{id}]` | `payer:manage` (organization) | `{code, name, kind, tpaId?, contactPerson?, email?, phone?, address?, claimNote?, creditDays?, priceCategoryId?}`; PATCH `If-Match`, also `isActive`; duplicate code `409`; a TPA only for an insurer or scheme (`422`); a TPA named by other payers keeps its kind |
+| GET | `/api/v1/visits/{id}/insurance` | `insurance:view` | `{encounterId, encounterStatus, payer, coverages, cap, preauthorizations, claims, version}`; `cap` = approved, billed to the payer and available, once a pre-authorization is past draft |
+| PUT | `/api/v1/visits/{id}/payer` | `preauth:manage` | `If-Match`, `{coverageId \| null, reason}` while the visit is open; audited `encounter.payer_changed`; read-only OK |
+| GET · POST | `/api/v1/preauthorizations?branchId[&status,payerId,encounterId]` | `insurance:view` · `preauth:manage` | POST `{encounterId, coverageId, requestedMinor, diagnosis, treatment, expectedDays?}`: open visit, coverage linked to an active payer; read-only OK |
+| GET · PATCH | `/api/v1/preauthorizations/{id}` | `insurance:view` · `preauth:manage` | `{preauthorization, events, documents}`; PATCH `If-Match` while draft |
+| POST | `/api/v1/preauthorizations/{id}/submit` · `/query` · `/decision` · `/enhancements` · `/cancel` | `preauth:manage` | `If-Match`; submit `{note?, payerReference?}` (draft, or answers a query) · query `{note}` · decision `{approvedMinor (0 rejects, ≤ requested − approved), payerReference?, note?}` · enhancement `{amountMinor, note}` (approved or partly approved, open visit) · cancel `{reason}` (nothing approved); read-only OK |
+| POST | `/api/v1/preauthorizations/{id}/documents` · `/claims/{id}/documents` | `preauth:manage` · `claim:manage` | `{documentId}`: a document of the same patient; read-only OK |
+| GET · POST | `/api/v1/claims?branchId[&status,payerId,encounterId]` | `insurance:view` · `claim:manage` | POST `{encounterId, coverageId}`: claims the open payer share of the visit's issued bills not in another live claim; second live claim `409`; nothing to claim `409`; read-only OK |
+| GET | `/api/v1/claims/{id}` | `insurance:view` | `{claim (with bills, outstandingMinor, daysOutstanding), settlements, events, documents}` |
+| POST | `/api/v1/claims/{id}/refresh` · `/submit` · `/query` · `/cancel` | `claim:manage` | `If-Match`; refresh while draft · submit `{note?, payerReference?}` · query `{note}` · cancel `{reason}` while draft; read-only OK |
+| POST | `/api/v1/claims/{id}/settlements` | `claim:settle` | `If-Match`; `{receivedMinor, tdsMinor, disallowedMinor, disallowedAction?, reason?, payerReference?, settledOn}`; total ≤ outstanding; received money is recorded as payer payments on the claim's bills, oldest first (cash day open); disallowed moved to the patient or written off (audited); closes the claim when nothing is outstanding; read-only OK |
+| GET | `/api/v1/insurance-reports/{kind}?branchId,from,to[,format=csv]` | `insurance:view` | `preauthorizations`, `claims`, `receivables` (ageing by payer as of `to`), `settlements` |
+
+Changed: patient coverages take `payerId` (the name is taken from the payer) and carry `payer`; visits carry `payer`;
+issuing a bill with a payer share above the approved pre-authorization needs `overrideReason` and `claim:manage`
+(`422 over_approval` without it); bills carry payer `tdsMinor`, `movedMinor`, `writtenOffMinor`; API responses carry
+`Cache-Control: no-store`.

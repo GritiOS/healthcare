@@ -2,6 +2,36 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-13 – Phase 15A: Insurance and TPA
+
+### Added
+- Migration `0016_insurance`: payers, pre-authorizations with insert-only events, claims with insert-only events,
+  claim bills and settlements, insurance documents; coverage `payer_id`; visit `payer_coverage_id`; bill payer TDS,
+  moved and written-off amounts; entitlement `feature.module.insurance` enabled by default.
+- Payer master (R15-1, R15-2): insurers, TPAs, corporates and government schemes; TPA link; a patient category as the
+  payer's price list; credit days.
+- Coverage linked to a payer (R15-3); payer on the visit with a reason, pricing new charges by the payer's price
+  list (R15-4).
+- Pre-authorizations (R15-5): draft, submit, query and answer, partial or full approval, rejection, enhancements,
+  cancellation, documents, history.
+- Approved cap on the bill's payer share (R15-6), exceeded only with `claim:manage` and an audited reason.
+- Claims (R15-7) from the visit's issued bills; submission, query, refresh, cancellation, documents.
+- Settlements (R15-8): received money as payer payments oldest bill first, TDS, disallowed amounts moved to the
+  patient or written off with a reason; claim closes when nothing is outstanding.
+- Reports (R15-9): pre-authorizations, claims, payer receivables ageing, settlements and deductions; CSV.
+- Web: Payers, Insurance desk (pre-authorizations, claims, reports), pre-authorization and claim pages, settlement
+  entry, Insurance card on the visit and the inpatient chart, payer on the coverage form, cap and override on the
+  bill form; the inpatient "Issue bill" now opens the bill form (payer share, discount).
+- Permissions `payer:manage`, `insurance:view`, `preauth:manage`, `claim:manage`, `claim:settle`; role template
+  Insurance Executive (ROLE_PERMISSION_MATRIX §25).
+
+### Changed
+- Bill balances count payer TDS as settled and take moved and written-off amounts off the payer share.
+- API responses carry `Cache-Control: no-store` (a composite view was served stale by browser revalidation).
+
+### Not built
+- Electronic claim exchange (NHCX, PM-JAY TMS, TPA portals) — Phase 16 (P15-3); accounting entries for TDS — Phase 16.
+
 ## 2026-12-13 – Phase 15 design
 
 ### Added

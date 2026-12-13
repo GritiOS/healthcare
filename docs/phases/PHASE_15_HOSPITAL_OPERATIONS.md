@@ -1,6 +1,6 @@
 # Phase 15 – Hospital Operations
 
-Status: **Designing; 15A in progress** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
+Status: **15A built, awaiting approval** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
 theatre), T (Inventory & purchase), BE (Housekeeping & biomedical maintenance, ADJ-14), BD (Ambulance), U (HR &
 payroll); BA (Blood bank) see P15-2
 
@@ -84,6 +84,19 @@ New role template **Insurance Executive** (branch scope). Settings: `numbering.p
 | AC-5 | Reports: pre-authorizations, claims, receivables ageing, settlements; CSV. |
 | AC-6 | Permissions, isolation, entitlement, read-only behaviour, patient merge. |
 | AC-7 | Browser test: payer set-up → inpatient with coverage → pre-authorization approved and enhanced → final bill with payer share → claim submitted → partial settlement with a deduction moved to the patient → patient pays → receivables clear. |
+
+### Part A – implementation notes (routine choices taken while building)
+
+- The payer of a visit is stored on the encounter (`payer_coverage_id`); a bill of the visit proposes it.
+- Pre-authorizations and claims need a coverage linked to an active payer master; free-text coverages can still carry
+  a payer share on a bill but cannot be claimed.
+- The approved cap applies once any pre-authorization of the visit is past draft (approved total of the
+  non-cancelled ones minus the payer share already billed); with none, the payer share is not capped.
+- A claim is closed when nothing is outstanding: `rejected` when nothing was received or deducted as TDS, `settled`
+  when nothing was disallowed, otherwise `partially_settled`. TDS counts as settled on the bill.
+- Billing Executive holds `preauth:manage` as in §6, so it may set the payer of a visit.
+- The inpatient chart's "Issue bill" opens the bill form so the payer share can be entered (it issued directly
+  before).
 
 ## 7. Part B – routine choices (recommended options taken)
 

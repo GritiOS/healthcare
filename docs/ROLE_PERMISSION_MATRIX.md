@@ -449,3 +449,21 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - In read-only subscription states and over plan limits the emergency department is never stopped (ER-01):
   registering, triage, bays, doctor, MLC, disposition and cancellation continue; so do file review, deficiencies,
   request decisions and legal holds. Triage-scale and checklist set-up are refused.
+
+## 25. Implementation status (Phase 15A)
+
+| Permission | Granted by default to |
+|---|---|
+| `payer:manage` (payer master and its price list; organization scope) | Hospital Owner and Hospital Admin only |
+| `insurance:view` (insurance desk, visit insurance, pre-authorizations, claims, reports) | Branch Admin, Billing Executive, Accountant, Insurance Executive |
+| `preauth:manage` (payer on the visit; create, submit, record queries, decisions and enhancements; cancel) | Billing Executive, Insurance Executive |
+| `claim:manage` (create, refresh, submit and cancel claims, record queries; bill a payer share above the approved pre-authorization with a reason) | Accountant, Insurance Executive |
+| `claim:settle` (settlement entries; move a disallowed amount to the patient or write it off) | Accountant |
+
+- New system role template **Insurance Executive** (branch scope): base views, `patient:view`, `patient:edit`,
+  `patient_document:create`, `encounter:view`, `bill:view`, `ipd:view`, `insurance:view`, `preauth:manage`,
+  `claim:manage`.
+- Payers are listed with `master:view`, like other masters.
+- In read-only subscription states pre-authorizations, claims and settlements continue (they collect money); payer
+  set-up is refused.
+

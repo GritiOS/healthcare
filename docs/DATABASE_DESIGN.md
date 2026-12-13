@@ -362,6 +362,26 @@ order's frequency, start and end in the hospital time zone. No table has a `DELE
 The emergency feature is `feature.module.emergency` (enabled by default); medical records is part of IPD. No table has a
 `DELETE` grant; `emergency_events` has no `UPDATE` grant.
 
+### 6.16 Insurance and TPA (Phase 15A — implemented in `migrations/0016_insurance.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.payers` | Organization master: code (unique per tenant, case-insensitive), name, kind `insurer`, `tpa`, `corporate` or `government_scheme`; `tpa_id` (another payer of kind `tpa`, only for an insurer or scheme); contact person, email, phone, address, claim submission note, credit days (default 30), `price_category_id` (a patient category whose tariffs price the payer's visits), active flag. Never deleted |
+| `app.preauthorizations` | Numbered `numbering.preauth`; visit, patient, coverage, payer; requested and approved amounts, number of enhancements, diagnosis and treatment text, expected days, payer reference, submitted and decided times, cancel reason; status `draft`, `submitted`, `query`, `approved`, `partially_approved`, `rejected`, `cancelled`. Final once rejected or cancelled (`app.prevent_finalized_mutation`) |
+| `app.preauth_events` | Insert-only history: created, updated, submitted, query, query_answered, decided, enhancement, cancelled; amount, payer reference, note, time and user |
+| `app.claims` | Numbered `numbering.claim`; visit, patient, coverage, payer; claimed, received, TDS and disallowed amounts; payer reference, submitted and settled times, cancel reason; status `draft`, `submitted`, `query`, `partially_settled`, `settled`, `rejected`, `cancelled`. One live claim per visit and coverage (partial unique index excluding cancelled). Final once settled, rejected or cancelled |
+| `app.claim_bills` | Insert-only: the bills a claim covers and the payer share claimed on each |
+| `app.claim_events` | Insert-only history: created, refreshed, submitted, query, query_answered, settlement, cancelled |
+| `app.claim_settlements` | Insert-only: received, TDS, disallowed amount with action `moved_to_patient` or `written_off` and reason, payer reference (UTR), settlement date, user |
+| `app.insurance_documents` | Links a patient document (Phase 07, encrypted storage) to a pre-authorization or a claim |
+| `app.patient_coverages` (changed) | `payer_id`: optional link to a payer; the free-text payer name stays for coverages without one |
+| `app.encounters` (changed) | `payer_coverage_id`: the coverage a visit is billed to; new charges use the payer's price list |
+| `app.bills` (changed) | `payer_tds_minor`, `payer_moved_minor`, `payer_written_off_minor`; check `credited_payer + tds + moved + written_off ≤ payer`; allowed to change on an issued bill |
+
+Bill balances: owed = total − credited − written off; payer owed = payer − credited payer − moved − written off; patient
+owed = owed − payer owed; TDS counts as settled. The feature is `feature.module.insurance` (enabled by default). No
+table has a `DELETE` grant; the events, claim bills and settlements have no `UPDATE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
