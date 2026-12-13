@@ -1,6 +1,6 @@
 # Phase 14 – IPD, Nursing & Emergency
 
-Status: **14A approved, 14B in review** · Date: 2026-12-13 · Roadmap row 14 · Modules: P (IPD), R (Ward & bed management),
+Status: **14A and 14B approved, 14C in review** · Date: 2026-12-13 · Roadmap row 14 · Modules: P (IPD), R (Ward & bed management),
 Q (Nursing), AC (Emergency, ADJ-12), AF (Medical records, ADJ-15)
 
 ## 1. Objective
@@ -167,7 +167,7 @@ Review: [PHASE_14B_REVIEW.md](PHASE_14B_REVIEW.md).
 | R14-41 | **Triage**: hospital-defined triage categories (name, colour, order, target time) — no scale shipped (CLN-10); category, time and user recorded; re-triage keeps history. |
 | R14-42 | **ER board**: bays as beds of an emergency ward (reusing R14-2); waiting, triaged, under treatment, awaiting disposition; time since arrival against the triage target. |
 | R14-43 | **Disposition**: admit (creates the IPD admission linked to the emergency encounter), refer out (destination, letter), discharge (summary and prescription), death (P14-1), LAMA (P14-3). Billing deferred: charges accrue and are billed at disposition. |
-| R14-44 | **MLC** flag with police details (P14-2); access to MLC records needs `mlc:view` and is audited; amendments need a reason and are listed. |
+| R14-44 | **MLC** flag with police details (P14-2); access to MLC records needs `mlc:access` and is audited; amendments need a reason and are listed. |
 | R14-45 | **Medical records (AF)**: discharge file completeness checklist per branch (configured items such as signed summary, signed consent scan, all results reviewed); deficiencies per doctor with ageing; record requests and release-of-information log (who, what, purpose, released at); legal hold flag on a patient. |
 
 ## 12. Part C – rules
@@ -184,6 +184,34 @@ AC-C1 emergency registration (known, unknown, during read-only and over the visi
 board · AC-C3 dispositions including admission into IPD · AC-C4 MLC restrictions and audit · AC-C5 file
 completeness, deficiencies, release log · AC-C6 permissions, isolation, entitlement · AC-C7 browser test: unknown
 patient → triage → treatment and order → admission → merge with the real patient.
+
+### Part C – implementation notes (2026-12-13)
+
+Built as designed, with these routine choices (recommended options) and deviations:
+
+- Emergency and medical records live in the IPD module: they share wards, beds and admissions directly.
+- Emergency bays are beds of a ward of kind `emergency`; they count toward `limit.beds`, are left out of the bed board
+  and of admission, and go to cleaning when the patient leaves.
+- An emergency visit starts `in_progress` without a doctor until one takes the case; it is excluded from the monthly
+  visit gauge. Its charges stay on the emergency visit and are billed there; disposition is not blocked by payment.
+- An admit disposition creates the admission directly (source `emergency`, linked to the emergency visit) under
+  `emergency:dispose`; no separate admission request.
+- **Deviation (R14-44)**: the permission is `mlc:access`, not `mlc:view`, so time-limited support access (every
+  `:view` permission) does not reveal medico-legal details. Other users see that a case is medico-legal, not its
+  details or amendment reasons.
+- **Deviation (R14-43)**: no referral letter PDF; the destination and a note are recorded. Death and LAMA record the
+  time and the acknowledgement of the hospital's own form; no statutory forms (P14-1, P14-2, P14-3 stay open).
+- The triage scale is an organization master (`triage:configure`); none is shipped.
+- Medical records is part of the IPD feature. A file is complete when every active checklist item is checked, no
+  deficiency is open and the discharge summary is signed; it can be reopened with a reason. Deficiencies are resolved
+  by the doctor they were raised against (or medical records).
+- A legal hold blocks merging only; records are never deleted in any case.
+- Request decisions are set once in the database (`app.allow_once`).
+- ER-02: an unknown patient merged into the real record keeps its temporary identity on the merged record; the
+  emergency case moves to the survivor.
+- A case can be cancelled as registered in error only before a note is signed or an order placed.
+
+Review: [PHASE_14C_REVIEW.md](PHASE_14C_REVIEW.md).
 
 ## 14. Out of scope
 

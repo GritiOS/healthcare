@@ -583,3 +583,35 @@ Changed: discharge clearances add `nursing` (no due dose left unrecorded and a h
 admission) and `pharmacy` (nothing supplied, or cleared since the last issue); completing a discharge stops the active
 orders; cancelling an admission is refused once a medicine was ordered; charges carry origin `medicine` with
 `service: null` and `medicineId`; stock movements carry kinds `ward_issue` and `ward_return`.
+
+### Phase 14C
+
+Emergency department and medical records. Emergency endpoints need `feature.module.emergency`; medical-records
+endpoints need `feature.module.ipd`. Every write marked *read-only OK* is allowed in read-only subscription states;
+emergency registration is never refused for plan limits or billing (ER-01).
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · POST · PATCH | `/api/v1/triage-categories[/{id}]` | `emergency:view` · `triage:configure` (organization) | `{code, name, colour: "#RRGGBB", sortOrder 0–99, targetMinutes 0–1440}`; PATCH `If-Match`, also `isActive`; duplicate code `409` |
+| GET | `/api/v1/emergency/board?branchId` | `emergency:view` | `{counts, cases, bays}`: open cases, untriaged first, then by triage order and arrival; `overTarget` when still without a doctor past the target |
+| GET | `/api/v1/emergency/cases?branchId[&status=open\|all\|<status>,from,to,patientId,encounterId]` | `emergency:view` | Default `open` |
+| POST | `/api/v1/emergency/cases` | `emergency:register` | `{branchId, patientId \| unknown: {sex, approximateAge?, description?}, arrivalMode, broughtBy?, complaint, arrivedAt?, triageCategoryId?}`; opens an `emergency` visit (`in_progress`, no doctor, outside the monthly visit gauge); an unknown patient is registered as "Unknown male ~40 y (description)"; `409 emergency_open` when the patient already has an open case in the hospital; read-only OK |
+| GET | `/api/v1/emergency/cases/{id}` | `emergency:view` | `{case, events}`; MLC details and amendment reasons only with `mlc:access`, each such view audited (`emergency.mlc_viewed`) |
+| POST | `/api/v1/emergency/cases/{id}/triage` · `/status` | `triage:record` | `If-Match`; `{categoryId, note?}` (history kept) · `{status: under_treatment\|awaiting_disposition}`; read-only OK |
+| POST | `/api/v1/emergency/cases/{id}/bay` · `/doctor` | `emergency:register` | `If-Match`; `{bayId \| null}` (a bed of an emergency ward of the branch; the bay left goes to cleaning) · `{doctorId}` (moves a waiting or triaged case to under treatment); read-only OK |
+| POST · PATCH | `/api/v1/emergency/cases/{id}/mlc` | `mlc:record` | `If-Match`; mark `{mlcNumber?, policeStation?, policeIntimatedAt?, policeOfficer?, note?}` once; amend the same fields (null clears) with a `reason`; read-only OK |
+| POST | `/api/v1/emergency/cases/{id}/dispose` | `emergency:dispose` | `If-Match`; `{disposition: admitted, doctorId, departmentId, bedId?, consentObtained, attendant?}` creates the admission (source `emergency`) · `referred {referredTo}` · `discharged` · `death {deathAt}` (after arrival, not in the future) · `lama {lamaAcknowledged: true}`; `note?`; frees the bay, finishes the visit; read-only OK |
+| POST | `/api/v1/emergency/cases/{id}/cancel` | `emergency:dispose` | `If-Match`, `{reason}`; refused once a note is signed or an order placed; the visit becomes entered in error; read-only OK |
+| GET · POST · PATCH | `/api/v1/medical-records/checklist[/{id}]?branchId` | `mrd:view` · `mrd:manage` | `{branchId, label, sortOrder}`; PATCH `If-Match`, also `isActive` |
+| GET | `/api/v1/medical-records/files?branchId[&status,from,to]` · `/files/{admissionId}` | `mrd:view` | Discharged admissions (default the last 30 days) with status `pending`, `incomplete` or `complete`, checklist, facts (discharge summary signed, draft documents), deficiencies |
+| POST | `/api/v1/medical-records/files/{admissionId}/check` · `/complete` | `mrd:manage` | `If-Match` once the file exists; `{itemId, checked}`; completing needs every active item checked, no open deficiency and a signed discharge summary (`409 file_incomplete`); read-only OK |
+| POST | `/api/v1/medical-records/files/{admissionId}/reopen` · `/deficiencies` | `mrd:manage` | `If-Match`, `{reason}` · `{doctorId, description}` (not on a complete file); read-only OK |
+| GET | `/api/v1/medical-records/deficiencies?branchId[&doctorId,state]` · `/my-deficiencies?branchId[&state]` | `mrd:view` · `clinical_document:write` | With age in days; default `open` |
+| POST | `/api/v1/medical-records/deficiencies/{id}/resolve` | `clinical_document:write` | `{note}`; by the doctor it was raised against, or a holder of `mrd:manage`; once; read-only OK |
+| GET · POST | `/api/v1/medical-records/requests` | `mrd:view` · `record:release` | `{branchId, patientId, requesterName, requesterKind, purpose, itemsRequested}`; read-only OK |
+| POST | `/api/v1/medical-records/requests/{id}/decide` | `record:release` | `{decision: released, itemsReleased, note?}` or `{decision: refused, note}`; once (`409`); read-only OK |
+| POST | `/api/v1/patients/{id}/legal-hold` · `/legal-hold/release` | `mrd:manage` | `{reason}`; a patient on legal hold cannot be merged (`409`); read-only OK |
+
+Changed: visits carry type and source `emergency`; wards carry `kind` (`inpatient` default, `emergency`); beds carry
+`emergencyCase`; the bed board and admission bed choices exclude emergency bays (`422 emergency_bay`); admissions carry
+source `emergency`; patients carry `legalHold`; any doctor may write notes on an emergency visit.

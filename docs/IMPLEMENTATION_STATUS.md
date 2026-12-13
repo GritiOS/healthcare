@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-13 · Current phase: **14 – IPD, nursing & emergency (14A approved, 14B in review)**
+Last updated: 2026-12-13 · Current phase: **14 – IPD, nursing & emergency (14A and 14B approved, 14C in review)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -22,7 +22,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 11 | Diagnosis & prescription | Done | Approved 2026-12-12 |
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
-| 14 | IPD, nursing & emergency | 14A approved, 14B in review | [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) |
+| 14 | IPD, nursing & emergency | 14A and 14B approved, 14C in review | [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) · [14C review](phases/PHASE_14C_REVIEW.md) |
 | 15 | Hospital operations | Not started | — |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
 
@@ -58,7 +58,9 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Billing completion – discounts with approval, credit notes, refunds, deposits, payer share, direct visits, cashier day-end, finance reports with CSV, doctor revenue share | Done (Phase 13A) | GST invoice format, HSN/SAC and e-invoicing pending (P13-1); insurance claims in Phase 15 (ADJ-11) |
 | M Pharmacy – stores, vendors, batches with expiry, FEFO, ledger, alerts, adjustments, purchase orders with approval, goods receipts, purchase returns, dispensing with substitutes, counter sales and walk-in customers, returns, stock reports with CSV and Schedule H1 register | Done (Phase 13B) | Statutory drug registers beyond H1 pending (P13-2); Schedule X and narcotics refused (P11-1); general stores, transfers and rate contracts in Phase 15 (ADJ-10); barcode scanning in Phase 16 |
 | P IPD – bed categories, wards, beds and bed board, admission requests, admissions with IP number, bed/doctor/department transfers, daily bed charges, interim and final bills, progress notes, discharge summary, discharge with clearances and allowed due, admission form, wristband and discharge-summary PDFs, census, movement, occupancy and length-of-stay reports with CSV | Done (Phase 14A) | Nursing (Q) in 14B; emergency and MRD in 14C; trial bed limit pending (P14-4); death and DAMA forms pending (P14-1, P14-3) |
-| Q Nursing – medication frequencies, inpatient medication orders, medication administration record with late flags, ward medicine supply with returns and medicine charges, pharmacy and nursing clearances, intake and output with balance, nursing assessment, care plan and notes, ward handovers, nursing station | Done (Phase 14B, in review) | Vitals charting reuses Phase 10 vitals (no separate inpatient vitals chart yet); assessment and care plan are free-text nursing notes, not templates |
+| Q Nursing – medication frequencies, inpatient medication orders, medication administration record with late flags, ward medicine supply with returns and medicine charges, pharmacy and nursing clearances, intake and output with balance, nursing assessment, care plan and notes, ward handovers, nursing station | Done (Phase 14B) | Vitals charting reuses Phase 10 vitals (no separate inpatient vitals chart yet); assessment and care plan are free-text nursing notes, not templates |
+| AC Emergency – registration of known and unknown patients, hospital triage scale, emergency board with bays, doctor, medico-legal flag with audited access, dispositions (admit into IPD, refer, discharge, death, LAMA), cancellation | Done (Phase 14C, in review) | Referral letter PDF not built; statutory MLC, death and LAMA forms pending (P14-1, P14-2, P14-3) |
+| AF Medical records – discharged-file checklist and review, deficiencies with ageing, request and release log, legal hold | Done (Phase 14C, in review) | Record retention schedule and archiving not built (Phase 16) |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |

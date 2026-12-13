@@ -2,7 +2,39 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-13 – Phase 14B: Nursing and inpatient medication (in review)
+## 2026-12-13 – Phase 14C: Emergency department and medical records (in review)
+
+### Added
+- Migration `0015_emergency_records`: triage categories, emergency cases, insert-only emergency events, record
+  checklist items, record files, record deficiencies, record requests; encounter type and source `emergency`; ward
+  kind `emergency`; beds hold an emergency case; admission source `emergency`; patient legal hold; entitlement
+  `feature.module.emergency` enabled by default.
+- Emergency registration (R14-40, ER-01): known or unknown patient with a temporary name and a regular UHID; an
+  `emergency` visit outside the monthly visit gauge; never refused for limits, billing or a read-only subscription.
+- Triage (R14-41): the hospital's own scale (colour, order, target minutes; none shipped); triage and re-triage with
+  history.
+- Emergency board (R14-42): open cases by triage and arrival with time since arrival and over-target flag; bays are
+  beds of an emergency ward.
+- Disposition (R14-43): admitted (creates the IPD admission from the emergency visit), referred, discharged, death,
+  LAMA; cancellation of a case registered in error before care is recorded.
+- Medico-legal cases (R14-44): mark and amend with a reason; details shown only with `mlc:access`, each view audited.
+- Medical records (R14-45, MR-01): per-branch checklist, discharged-file review and completion, deficiencies against
+  doctors with ageing, the doctor's own deficiency list, insert-once request and release log, legal hold.
+- Web: Emergency board and case pages, Triage scale, Medical records (files, deficiencies, requests, checklist), file
+  review page, My record deficiencies; ward kind on Ward set-up; legal hold on the patient record; an emergency visit
+  links back to its case.
+- Permissions `emergency:view`, `emergency:register`, `triage:record`, `emergency:dispose`, `mlc:access`,
+  `mlc:record`, `triage:configure`, `mrd:view`, `mrd:manage`, `record:release`; role template Medical Records
+  Officer (ROLE_PERMISSION_MATRIX §24).
+
+### Changed
+- OPD lists, worklists and actions exclude emergency visits as well as inpatient ones.
+- A patient on legal hold cannot be merged.
+
+### Not built
+- Referral letter PDF (destination and note only), statutory MLC, death and LAMA forms (P14-1, P14-2, P14-3 open).
+
+## 2026-12-13 – Phase 14B: Nursing and inpatient medication (approved)
 
 ### Added
 - Migration `0014_nursing`: medication frequencies, medication orders, medication administrations, ward supplies
