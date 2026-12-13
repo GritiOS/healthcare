@@ -109,6 +109,11 @@ export const TENANT_PERMISSIONS = {
   'mrd:manage':
     'Review discharged files, raise deficiencies, configure the file checklist, place legal holds',
   'record:release': 'Log record requests and release or refuse them',
+  'payer:manage': 'Payers (insurers, TPAs, corporates, schemes) and their price lists',
+  'insurance:view': 'Insurance desk: pre-authorizations, claims and insurance reports',
+  'preauth:manage': 'Create and track pre-authorizations; set the payer of a visit',
+  'claim:manage': 'Create, submit and track claims; override the approved pre-authorization cap',
+  'claim:settle': 'Record claim settlements; move a disallowed amount to the patient or write it off',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -234,6 +239,7 @@ export const ROLE_TEMPLATES = {
       'emergency:register',
       'mlc:access',
       'mrd:view',
+      'insurance:view',
     ],
   },
   department_head: {
@@ -462,6 +468,8 @@ export const ROLE_TEMPLATES = {
       'billing:close_day',
       'order:view',
       'ipd:view',
+      'insurance:view',
+      'preauth:manage',
     ],
   },
   accountant: {
@@ -478,6 +486,26 @@ export const ROLE_TEMPLATES = {
       'finance_report:view',
       'revenue_share:manage',
       'discharge:allow_due',
+      'insurance:view',
+      'claim:manage',
+      'claim:settle',
+    ],
+  },
+  insurance_executive: {
+    name: 'Insurance Executive',
+    description: 'Insurance desk: pre-authorizations, claims and their follow-up with payers.',
+    defaultScope: 'branch',
+    permissions: [
+      ...BASE_VIEW,
+      'patient:view',
+      'patient:edit',
+      'patient_document:create',
+      'encounter:view',
+      'bill:view',
+      'ipd:view',
+      'insurance:view',
+      'preauth:manage',
+      'claim:manage',
     ],
   },
   inventory_manager: {

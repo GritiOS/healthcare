@@ -279,7 +279,7 @@ export class EncountersService {
         .orderBy(asc(encounters.arrivedAt)),
     ]);
     const all = [...rows, ...linked, ...children];
-    const [branches, departments, doctors, patients, visitTypes, appointments, tokens, billing] =
+    const [branches, departments, doctors, patients, visitTypes, appointments, tokens, billing, payers] =
       await Promise.all([
         this.schedule.branchNames(db, uniq(rows.map((r) => r.branchId))),
         this.source.departmentNames(db, uniq(rows.map((r) => r.departmentId))),
@@ -292,6 +292,7 @@ export class EncountersService {
           db,
           rows.map((r) => r.id),
         ),
+        this.source.coverageNames(db, uniq(rows.map((r) => r.payerCoverageId))),
       ]);
     const byId = new Map(all.map((r) => [r.id, r]));
     const me = actorId();
@@ -346,6 +347,9 @@ export class EncountersService {
           })),
         referralNote: r.referralNote,
         reason: r.reason,
+        payer: r.payerCoverageId
+          ? { coverageId: r.payerCoverageId, name: payers.get(r.payerCoverageId) ?? '' }
+          : null,
         status: r.status,
         arrivedAt: r.arrivedAt.toISOString(),
         startedAt: iso(r.startedAt),
@@ -526,6 +530,46 @@ export class EncountersService {
     if (!after) throw Errors.versionMismatch();
     await this.record(db, tenantId, after, 'updated', { reason: { from: row.reason, to: reason } });
     return this.one(db, after);
+  }
+
+  /**
+   * Sets, changes or clears the coverage the visit is billed to (R15-4), while the visit is open. The insurance module
+   * checks the coverage and the permission; charges posted from now on are priced by the payer's price list.
+   */
+  async setPayer(
+    db: Db,
+    tenantId: string,
+    row: EncounterRow,
+    version: number,
+    coverageId: string | null,
+    reason: string,
+  ): Promise<EncounterRow> {
+    if (!isOpenStatus(row.status)) throw Errors.invalidTransition('This visit is closed.');
+    if (row.version !== version) throw Errors.versionMismatch();
+    if (row.payerCoverageId === coverageId)
+      throw Errors.invalidTransition(
+        coverageId ? 'The visit is already billed to this coverage.' : 'The visit has no payer.',
+      );
+    const [after] = await db
+      .update(encounters)
+      .set({
+        payerCoverageId: coverageId,
+        version: sql`${encounters.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(and(eq(encounters.id, row.id), eq(encounters.version, version)))
+      .returning();
+    if (!after) throw Errors.versionMismatch();
+    await this.record(
+      db,
+      tenantId,
+      after,
+      'payer_changed',
+      { payerCoverageId: { from: row.payerCoverageId, to: coverageId } },
+      reason,
+    );
+    return after;
   }
 
   async start(db: Db, tenantId: string, id: string, version: number): Promise<Visit> {

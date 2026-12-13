@@ -626,6 +626,8 @@ export const DOCUMENT_TYPES = [
   'stock_adjustment',
   'admission',
   'ward_supply',
+  'preauth',
+  'claim',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 const KNOWN_TOKENS = ['SEQ', 'YYYY', 'YY', 'MM', 'FY', 'HOSPITAL', 'BRANCH'];

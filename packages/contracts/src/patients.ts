@@ -105,7 +105,9 @@ export const updateContactSchema = partialUpdate({
 
 export const coverageInputSchema = z
   .object({
-    payerName: text(200),
+    /** Free text; taken from the payer when `payerId` is given (R15-3). */
+    payerName: text(200).optional(),
+    payerId: z.uuid().optional(),
     planName: text(200).optional(),
     policyNumber: text(100).optional(),
     memberId: text(100).optional(),
@@ -115,10 +117,15 @@ export const coverageInputSchema = z
   .refine((c) => !c.validFrom || !c.validTo || c.validTo >= c.validFrom, {
     path: ['validTo'],
     message: 'Valid to must be on or after valid from.',
+  })
+  .refine((c) => !!c.payerName || !!c.payerId, {
+    path: ['payerName'],
+    message: 'Choose a payer or enter its name.',
   });
 export type CoverageInput = z.infer<typeof coverageInputSchema>;
 export const updateCoverageSchema = partialUpdate({
   payerName: text(200),
+  payerId: z.uuid().nullable(),
   planName: nullableText(200),
   policyNumber: nullableText(100),
   memberId: nullableText(100),
@@ -222,6 +229,8 @@ export const patientCoverageSchema = z
   .object({
     id: z.string(),
     payerName: z.string(),
+    /** Payer master the coverage is linked to (R15-3). */
+    payer: z.object({ id: z.string(), name: z.string(), kind: z.string() }).nullable(),
     planName: z.string().nullable(),
     policyNumber: z.string().nullable(),
     memberId: z.string().nullable(),

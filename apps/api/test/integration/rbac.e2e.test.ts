@@ -45,7 +45,7 @@ describe('system roles (AC-05, AR-09)', () => {
       isSystem: boolean;
       version: number;
     }[];
-    expect(roles.filter((r) => r.isSystem)).toHaveLength(20);
+    expect(roles.filter((r) => r.isSystem)).toHaveLength(21);
     const sys = roles.find((r) => r.isSystem)!;
     expect(
       (

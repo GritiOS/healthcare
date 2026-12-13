@@ -43,6 +43,8 @@ export const encounters = app.table('encounters', {
   endReason: text('end_reason'),
   endedAt: ts('ended_at'),
   endedBy: uuid('ended_by'),
+  /** Coverage the visit is billed to (R15-4). */
+  payerCoverageId: uuid('payer_coverage_id'),
   ...standardColumns(),
 });
 export type EncounterRow = typeof encounters.$inferSelect;

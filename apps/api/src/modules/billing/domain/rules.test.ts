@@ -51,6 +51,24 @@ describe('billing rules', () => {
     expect(creditPayerPart(p, 500)).toBe(300);
     expect(creditPayerPart(p, 1000)).toBe(600);
   });
+  it('settles the payer share with TDS, a move to the patient or a write-off (R15-8)', () => {
+    const b = {
+      totalMinor: 1000,
+      paidMinor: 0,
+      creditedMinor: 0,
+      refundedMinor: 0,
+      payerMinor: 1000,
+      payerPaidMinor: 0,
+      creditedPayerMinor: 0,
+    };
+    const settled = { ...b, paidMinor: 700, payerPaidMinor: 700, payerTdsMinor: 100, payerMovedMinor: 150 };
+    expect(billBalances(settled)).toMatchObject({ balance: 200, payerBalance: 50, patientBalance: 150 });
+    expect(billStatusFor(settled)).toBe('partially_paid');
+    const off = { ...settled, payerMovedMinor: 0, payerWrittenOffMinor: 200 };
+    expect(billBalances(off)).toMatchObject({ owed: 800, balance: 0, payerBalance: 0, patientBalance: 0 });
+    expect(billStatusFor(off)).toBe('paid');
+    expect(creditPayerPart(settled, 1000)).toBe(750);
+  });
   it('spreads a discount over lines exactly (R13-1)', () => {
     expect(spreadDiscount([1000, 2000], 300)).toEqual([100, 200]);
     expect(spreadDiscount([1, 1, 1], 2)).toEqual([1, 1, 0]);

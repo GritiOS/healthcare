@@ -63,6 +63,51 @@ export class BillingSource {
     return p ? { name: p.name, uhid: p.uhid, categoryId: p.category_id } : null;
   }
 
+  /**
+   * Patient category whose tariffs price a visit's charges (R15-2, R15-4): the price list of the payer the visit is
+   * billed to, otherwise the patient's own category.
+   */
+  async pricingCategory(
+    db: Db,
+    encounterId: string,
+    patientCategoryId: string | null,
+  ): Promise<string | null> {
+    const r = await db.execute<{ price_category_id: string | null }>(
+      sql`SELECT p.price_category_id FROM app.encounters e
+            JOIN app.patient_coverages c ON c.id = e.payer_coverage_id
+            JOIN app.payers p ON p.id = c.payer_id
+           WHERE e.id = ${encounterId}`,
+    );
+    return r.rows[0]?.price_category_id ?? patientCategoryId;
+  }
+
+  /**
+   * Cap on the payer share of a new bill (R15-6): the approved total of the visit's pre-authorizations for the
+   * coverage less the payer share of its earlier bills. Null when no pre-authorization was submitted.
+   */
+  async payerCap(
+    db: Db,
+    encounterId: string,
+    coverageId: string,
+  ): Promise<{ approvedMinor: number; billedMinor: number; availableMinor: number } | null> {
+    const r = await db.execute<{ n: string; approved: string; billed: string }>(
+      sql`SELECT (SELECT count(*) FROM app.preauthorizations
+                   WHERE encounter_id = ${encounterId} AND coverage_id = ${coverageId}
+                     AND status NOT IN ('draft', 'cancelled')) AS n,
+                 (SELECT coalesce(sum(approved_minor), 0) FROM app.preauthorizations
+                   WHERE encounter_id = ${encounterId} AND coverage_id = ${coverageId}
+                     AND status <> 'cancelled') AS approved,
+                 (SELECT coalesce(sum(payer_minor - credited_payer_minor), 0) FROM app.bills
+                   WHERE encounter_id = ${encounterId} AND payer_coverage_id = ${coverageId}
+                     AND status <> 'cancelled') AS billed`,
+    );
+    const x = r.rows[0]!;
+    if (Number(x.n) === 0) return null;
+    const approvedMinor = Number(x.approved);
+    const billedMinor = Number(x.billed);
+    return { approvedMinor, billedMinor, availableMinor: Math.max(0, approvedMinor - billedMinor) };
+  }
+
   async issuer(db: Db, branchId: string): Promise<IssuerSnapshot> {
     const r = await db.execute<{
       organization: string;

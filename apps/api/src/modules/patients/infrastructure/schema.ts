@@ -75,6 +75,7 @@ export const patientCoverages = app.table('patient_coverages', {
   ...base(),
   patientId: uuid('patient_id').notNull(),
   payerName: text('payer_name').notNull(),
+  payerId: uuid('payer_id'),
   planName: text('plan_name'),
   policyNumber: text('policy_number'),
   memberId: text('member_id'),

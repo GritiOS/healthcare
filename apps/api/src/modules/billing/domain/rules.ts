@@ -52,33 +52,44 @@ export interface BillMoney {
   payerMinor: number;
   payerPaidMinor: number;
   creditedPayerMinor: number;
+  /** Settlement of the payer share (R15-8). */
+  payerTdsMinor?: number;
+  payerMovedMinor?: number;
+  payerWrittenOffMinor?: number;
 }
 
-/** Balances of a bill (R13-3, R13-7). Refunds are paid back to the patient. */
+/**
+ * Balances of a bill (R13-3, R13-7). Refunds are paid back to the patient. TDS deducted by the payer counts as
+ * settled; a disallowed amount moved to the patient leaves the payer share for the patient's; a written-off amount
+ * is owed by nobody (R15-8).
+ */
 export const billBalances = (b: BillMoney) => {
-  const owed = b.totalMinor - b.creditedMinor;
+  const tds = b.payerTdsMinor ?? 0;
+  const moved = b.payerMovedMinor ?? 0;
+  const writtenOff = b.payerWrittenOffMinor ?? 0;
+  const owed = b.totalMinor - b.creditedMinor - writtenOff;
   const kept = b.paidMinor - b.refundedMinor;
-  const payerOwed = b.payerMinor - b.creditedPayerMinor;
+  const payerOwed = b.payerMinor - b.creditedPayerMinor - moved - writtenOff;
   const patientOwed = owed - payerOwed;
   const patientKept = kept - b.payerPaidMinor;
   return {
     owed,
     kept,
-    balance: Math.max(0, owed - kept),
-    refundDue: Math.max(0, kept - owed),
-    payerBalance: Math.max(0, payerOwed - b.payerPaidMinor),
+    balance: Math.max(0, owed - kept - tds),
+    refundDue: Math.max(0, kept + tds - owed),
+    payerBalance: Math.max(0, payerOwed - b.payerPaidMinor - tds),
     patientBalance: Math.max(0, patientOwed - patientKept),
   };
 };
 
-/** Bill status after payments, credit notes and refunds (OP-08, R13-3). */
+/** Bill status after payments, credit notes, refunds and payer settlement (OP-08, R13-3, R15-8). */
 export const billStatusFor = (
   b: Pick<BillMoney, 'totalMinor' | 'paidMinor'> & Partial<BillMoney>,
 ): 'issued' | 'partially_paid' | 'paid' | 'credited' => {
   const credited = b.creditedMinor ?? 0;
   if (b.totalMinor > 0 && credited >= b.totalMinor) return 'credited';
-  const owed = b.totalMinor - credited;
-  const kept = b.paidMinor - (b.refundedMinor ?? 0);
+  const owed = b.totalMinor - credited - (b.payerWrittenOffMinor ?? 0);
+  const kept = b.paidMinor - (b.refundedMinor ?? 0) + (b.payerTdsMinor ?? 0);
   if (kept <= 0) return owed === 0 ? 'paid' : 'issued';
   return kept >= owed ? 'paid' : 'partially_paid';
 };
@@ -98,7 +109,13 @@ export const creditTax = (
 /** The payer's part of a credit note, in proportion to what each share still owes (R13-7). */
 export const creditPayerPart = (b: BillMoney, creditTotal: number): number => {
   const owed = b.totalMinor - b.creditedMinor;
-  const payerOwed = b.payerMinor - b.creditedPayerMinor;
+  // A payer share already settled with TDS, moved to the patient or written off cannot be credited (R15-8).
+  const payerOwed =
+    b.payerMinor -
+    b.creditedPayerMinor -
+    (b.payerTdsMinor ?? 0) -
+    (b.payerMovedMinor ?? 0) -
+    (b.payerWrittenOffMinor ?? 0);
   if (creditTotal >= owed) return payerOwed;
   return Math.min(payerOwed, proportion(creditTotal, payerOwed, owed));
 };

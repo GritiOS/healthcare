@@ -81,6 +81,15 @@ export class OpdSource {
     );
   }
 
+  /** Payer names of coverages (R15-4). */
+  async coverageNames(db: Db, ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const r = await db.execute<{ id: string; payer_name: string }>(
+      sql`SELECT id, payer_name FROM app.patient_coverages WHERE id IN (${uuidList(ids)})`,
+    );
+    return new Map(r.rows.map((c) => [c.id, c.payer_name]));
+  }
+
   async patients(db: Db, ids: string[]): Promise<Map<string, VisitPatient>> {
     if (!ids.length) return new Map();
     const r = await db.execute<{

@@ -69,7 +69,8 @@ export class ChargesService {
     const tariff = await this.tariffs.resolve(db, tenantId, {
       serviceId: service.id,
       branchId: ctx.branchId,
-      patientCategoryId: patient?.categoryId ?? undefined,
+      patientCategoryId:
+        (await this.source.pricingCategory(db, ctx.encounterId, patient?.categoryId ?? null)) ?? undefined,
     });
     if (!tariff) {
       if (input.origin === 'consultation' || input.origin === 'order') return null;

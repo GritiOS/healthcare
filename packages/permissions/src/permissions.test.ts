@@ -36,7 +36,7 @@ describe('role templates', () => {
     expect(SUPPORT_ACCESS_PERMISSIONS.length).toBeGreaterThan(0);
     expect(SUPPORT_ACCESS_PERMISSIONS.every((p) => p.endsWith(':view'))).toBe(true);
   });
-  it('includes the roles of the Phase 04 list, Hospital Owner and the Phase 12, 13 and 14 roles', () => {
+  it('includes the roles of the Phase 04 list, Hospital Owner and the Phase 12 to 15 roles', () => {
     expect(Object.keys(ROLE_TEMPLATES).sort()).toEqual(
       [
         'accountant',
@@ -47,6 +47,7 @@ describe('role templates', () => {
         'hospital_admin',
         'hospital_owner',
         'hr_manager',
+        'insurance_executive',
         'inventory_manager',
         'lab_technician',
         'medical_records_officer',

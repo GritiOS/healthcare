@@ -283,6 +283,10 @@ export class PatientsService {
             .where(eq(patients.id, row.mergedIntoId))
         : Promise.resolve([]),
     ]);
+    const payers = await this.payerRefs(
+      db,
+      coverages.map((c) => c.payerId).filter((x): x is string => !!x),
+    );
     return {
       ...toSummary(row),
       alternateMobile: row.alternateMobile,
@@ -321,6 +325,7 @@ export class PatientsService {
       coverages: coverages.map((c) => ({
         id: c.id,
         payerName: c.payerName,
+        payer: (c.payerId && payers.get(c.payerId)) || null,
         planName: c.planName,
         policyNumber: c.policyNumber,
         memberId: c.memberId,
@@ -589,15 +594,38 @@ export class PatientsService {
     return this.describe(db, await this.load(db, patientId));
   }
 
+  /** Payer master entries (Phase 15A) by id, read from the insurance module's table. */
+  private async payerRefs(db: Db, ids: string[]) {
+    const out = new Map<string, { id: string; name: string; kind: string; isActive: boolean }>();
+    if (!ids.length) return out;
+    const r = await db.execute<{ id: string; name: string; kind: string; is_active: boolean }>(
+      sql`SELECT id, name, kind, is_active FROM app.payers WHERE id = ANY(${`{${ids.join(',')}}`}::uuid[])`,
+    );
+    for (const x of r.rows) out.set(x.id, { id: x.id, name: x.name, kind: x.kind, isActive: x.is_active });
+    return out;
+  }
+
+  /** The payer a coverage is linked to (R15-3): active, its name becomes the coverage's payer name. */
+  private async linkedPayer(db: Db, payerId: string) {
+    const payer = (await this.payerRefs(db, [payerId])).get(payerId);
+    if (!payer || !payer.isActive)
+      throw Errors.validation([
+        { field: 'payerId', code: 'not_found', message: 'Payer not found or inactive.' },
+      ]);
+    return payer;
+  }
+
   async addCoverage(db: Db, tenantId: string, patientId: string, input: CoverageInput) {
     const p = await this.loadActive(db, patientId);
+    const payer = input.payerId ? await this.linkedPayer(db, input.payerId) : null;
     const actor = actorId();
     const id = newId();
     await db.insert(patientCoverages).values({
       id,
       tenantId,
       patientId,
-      payerName: input.payerName,
+      payerName: payer?.name ?? input.payerName!,
+      payerId: payer?.id ?? null,
       planName: input.planName ?? null,
       policyNumber: input.policyNumber ?? null,
       memberId: input.memberId ?? null,
@@ -613,7 +641,7 @@ export class PatientsService {
       resourceType: 'patient',
       resourceId: patientId,
       branchId: p.registrationBranchId,
-      changes: { coverageId: id, payerName: input.payerName },
+      changes: { coverageId: id, payerName: payer?.name ?? input.payerName!, payerId: payer?.id ?? null },
     });
     return this.describe(db, await this.load(db, patientId));
   }
@@ -638,10 +666,12 @@ export class PatientsService {
       throw Errors.validation([
         { field: 'validTo', code: 'invalid', message: 'Valid to must be on or after valid from.' },
       ]);
+    const patch = { ...input };
+    if (input.payerId) patch.payerName = (await this.linkedPayer(db, input.payerId)).name;
     const [after] = await db
       .update(patientCoverages)
       .set({
-        ...input,
+        ...patch,
         version: sql`${patientCoverages.version} + 1`,
         updatedAt: new Date(),
         updatedBy: actorId(),
@@ -660,6 +690,7 @@ export class PatientsService {
         coverageId,
         ...diffChanges(before, after, [
           'payerName',
+          'payerId',
           'planName',
           'policyNumber',
           'memberId',

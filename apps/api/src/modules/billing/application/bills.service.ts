@@ -196,6 +196,9 @@ export class BillsService {
               amountMinor: r.payerMinor,
               creditedMinor: r.creditedPayerMinor,
               paidMinor: r.payerPaidMinor,
+              tdsMinor: r.payerTdsMinor,
+              movedMinor: r.payerMovedMinor,
+              writtenOffMinor: r.payerWrittenOffMinor,
               balanceMinor: cancelled ? 0 : bal.payerBalance,
             }
           : null,
@@ -459,6 +462,7 @@ export class BillsService {
     const tax = priced.reduce((s, p) => s + p.tax, 0);
     const total = subtotal + tax;
     let payer: { coverageId: string; name: string; amount: number } | null = null;
+    let overApproval: { availableMinor: number; reason: string } | null = null;
     if (input.payer) {
       await this.entitlements.assertFeature(db, tenantId, 'billing.advanced');
       const cov = await this.source.coverage(db, input.payer.coverageId);
@@ -473,6 +477,20 @@ export class BillsService {
               ? `The payer share cannot be more than the bill (${rupees(total)}).`
               : null;
       if (problem) throw Errors.validation([{ field: 'payer', code: 'coverage', message: problem }]);
+      // R15-6, IN-02: the approved pre-authorization caps the payer share; going over it is an audited override.
+      const cap = await this.source.payerCap(db, ctx.encounterId, input.payer.coverageId);
+      if (cap && input.payer.amountMinor > cap.availableMinor) {
+        if (!input.payer.overrideReason)
+          throw Errors.validation([
+            {
+              field: 'payer.amountMinor',
+              code: 'over_approval',
+              message: `The approved pre-authorization leaves ${rupees(cap.availableMinor)} for the payer.`,
+            },
+          ]);
+        if (!(await this.can(db, ctx.branchId, 'claim:manage'))) throw Errors.permissionDenied();
+        overApproval = { availableMinor: cap.availableMinor, reason: input.payer.overrideReason };
+      }
       payer = { coverageId: input.payer.coverageId, name: cov!.payerName, amount: input.payer.amountMinor };
     }
     const { number } = await this.numbers.issue(db, tenantId, 'bill', ctx.branchId);
@@ -564,9 +582,22 @@ export class BillsService {
         lines: open.length,
         ...(discount ? { discountMinor: discount, approvalId } : {}),
         ...(payer ? { payerMinor: payer.amount } : {}),
+        ...(overApproval
+          ? { payerOverApproval: true, payerAvailableMinor: overApproval.availableMinor }
+          : {}),
       },
       ...(input.discount ? { reason: input.discount.reason } : {}),
     });
+    if (overApproval)
+      await this.audit.record(db, {
+        tenantId,
+        action: 'bill.payer_over_approval',
+        resourceType: 'bill',
+        resourceId: bill!.id,
+        branchId: ctx.branchId,
+        reason: overApproval.reason,
+        changes: { number, payerMinor: payer!.amount, availableMinor: overApproval.availableMinor },
+      });
     return (await this.describe(db, [bill!]))[0]!;
   }
 
@@ -750,6 +781,9 @@ export class BillsService {
         creditedMinor: next.creditedMinor,
         creditedPayerMinor: next.creditedPayerMinor,
         refundedMinor: next.refundedMinor,
+        payerTdsMinor: next.payerTdsMinor,
+        payerMovedMinor: next.payerMovedMinor,
+        payerWrittenOffMinor: next.payerWrittenOffMinor,
         status: billStatusFor(next),
         version: sql`${bills.version} + 1`,
         updatedAt: new Date(),
@@ -841,6 +875,94 @@ export class BillsService {
       },
     });
     return (await this.describe(db, [after]))[0]!;
+  }
+
+  /** Issued bills of a visit with a payer share for the coverage, oldest first, with their open payer balance. */
+  async payerBills(
+    db: Db,
+    encounterId: string,
+    coverageId: string,
+  ): Promise<{ row: BillRow; payerBalance: number }[]> {
+    const rows = await db
+      .select()
+      .from(bills)
+      .where(and(eq(bills.encounterId, encounterId), eq(bills.payerCoverageId, coverageId)))
+      .orderBy(asc(bills.issuedAt));
+    return rows
+      .filter((r) => r.status !== 'cancelled')
+      .map((row) => ({ row, payerBalance: billBalances(row).payerBalance }));
+  }
+
+  async rows(db: Db, ids: string[]): Promise<BillRow[]> {
+    if (!ids.length) return [];
+    return db.select().from(bills).where(inArray(bills.id, ids)).orderBy(asc(bills.issuedAt));
+  }
+
+  /** The open payer balance of a bill. */
+  payerBalance(row: BillRow): number {
+    return row.status === 'cancelled' ? 0 : billBalances(row).payerBalance;
+  }
+
+  /**
+   * Settles part of a bill's payer share from a claim settlement (R15-8, IN-03): money received is a payer payment
+   * with a receipt, TDS counts as settled, a disallowed amount moves to the patient share or is written off. The
+   * insurance module checks `claim:settle`, the reason and the amounts against the claim.
+   */
+  async settlePayer(
+    db: Db,
+    tenantId: string,
+    billId: string,
+    input: {
+      receivedMinor: number;
+      tdsMinor: number;
+      movedMinor: number;
+      writtenOffMinor: number;
+      reference: string | null;
+      claimNumber: string;
+      reason: string | null;
+    },
+  ): Promise<BillRow> {
+    const row = await this.load(db, billId, 'claim:settle', true);
+    if (row.status === 'cancelled') throw Errors.invalidTransition(`Bill ${row.number} is cancelled.`);
+    const take = input.receivedMinor + input.tdsMinor + input.movedMinor + input.writtenOffMinor;
+    const balance = billBalances(row).payerBalance;
+    if (take > balance) throw this.overBalance(balance);
+    let receipt: string | null = null;
+    if (input.receivedMinor > 0) {
+      await this.cashDay.assertOpenNow(db, tenantId, row.branchId);
+      const payment = await this.insertPayment(db, tenantId, row, {
+        amountMinor: input.receivedMinor,
+        mode: 'bank_transfer',
+        reference: input.reference,
+        payer: true,
+        depositId: null,
+      });
+      receipt = payment.receiptNumber;
+    }
+    const after = await this.saveMoney(db, row, {
+      paidMinor: row.paidMinor + input.receivedMinor,
+      payerPaidMinor: row.payerPaidMinor + input.receivedMinor,
+      payerTdsMinor: row.payerTdsMinor + input.tdsMinor,
+      payerMovedMinor: row.payerMovedMinor + input.movedMinor,
+      payerWrittenOffMinor: row.payerWrittenOffMinor + input.writtenOffMinor,
+    });
+    await this.audit.record(db, {
+      tenantId,
+      action: 'bill.payer_settled',
+      resourceType: 'bill',
+      resourceId: row.id,
+      branchId: row.branchId,
+      ...(input.reason ? { reason: input.reason } : {}),
+      changes: {
+        bill: row.number,
+        claim: input.claimNumber,
+        ...(receipt ? { receipt, receivedMinor: input.receivedMinor } : {}),
+        ...(input.tdsMinor ? { tdsMinor: input.tdsMinor } : {}),
+        ...(input.movedMinor ? { movedToPatientMinor: input.movedMinor } : {}),
+        ...(input.writtenOffMinor ? { writtenOffMinor: input.writtenOffMinor } : {}),
+      },
+    });
+    return after;
   }
 
   /** Pays part of the patient share from one of the patient's deposits (R13-6). */

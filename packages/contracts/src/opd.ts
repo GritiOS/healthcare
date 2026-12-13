@@ -71,6 +71,8 @@ export const visitSchema = z.object({
   referrals: z.array(z.object({ id: z.string(), number: z.string(), doctor: ref, status: z.string() })),
   referralNote: z.string().nullable(),
   reason: z.string().nullable(),
+  /** Coverage the visit is billed to (R15-4); null when the patient pays. */
+  payer: z.object({ coverageId: z.string(), name: z.string() }).nullable(),
   status: z.enum(ENCOUNTER_STATUSES),
   arrivedAt: z.string(),
   startedAt: z.string().nullable(),
@@ -253,6 +255,10 @@ export const billSchema = z.object({
       amountMinor: z.number().int(),
       creditedMinor: z.number().int(),
       paidMinor: z.number().int(),
+      /** Settlement of the payer share (R15-8): TDS, moved to the patient, written off. */
+      tdsMinor: z.number().int(),
+      movedMinor: z.number().int(),
+      writtenOffMinor: z.number().int(),
       balanceMinor: z.number().int(),
     })
     .nullable(),
@@ -294,7 +300,14 @@ export const issueBillSchema = z.preprocess(
           approvalId: z.uuid().optional(),
         })
         .optional(),
-      payer: z.object({ coverageId: z.uuid(), amountMinor: z.number().int().min(1) }).optional(),
+      payer: z
+        .object({
+          coverageId: z.uuid(),
+          amountMinor: z.number().int().min(1),
+          /** Needed (with `claim:manage`) to exceed the approved pre-authorization (R15-6). */
+          overrideReason: reasonSchema.optional(),
+        })
+        .optional(),
     })
     .refine((b) => !b.discount || b.discount.kind !== 'percent' || b.discount.value <= 100, {
       path: ['discount', 'value'],
