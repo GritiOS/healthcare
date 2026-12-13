@@ -65,6 +65,12 @@ test.describe.serial('Phase 14A: wards, beds and admissions', () => {
       registrationNumber: `KL14${run}`,
       departmentIds: [dept.id],
     });
+    // This journey covers the 14A clearances; nursing and pharmacy (14B) are covered by phase14b.spec.ts.
+    await api.send('PUT', '/api/v1/settings/ipd.dischargeClearances', {
+      scopeType: 'branch',
+      scopeId: branchId,
+      value: ['summary', 'billing'],
+    });
     const days = [1, 2, 3, 4, 5, 6, 7];
     await api.send('PUT', `/api/v1/branches/${branchId}/hours`, {
       sessions: days.map((weekday) => ({ weekday, opensAt: '00:00', closesAt: '23:59' })),

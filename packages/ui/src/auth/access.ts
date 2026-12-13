@@ -26,6 +26,10 @@ const ALLOWED_WHEN_READ_ONLY = [
   'bed:housekeeping',
   'discharge:initiate',
   'discharge:allow_due',
+  'medication_order:write',
+  'mar:record',
+  'nursing:chart',
+  'ward_supply:issue',
 ];
 
 /**

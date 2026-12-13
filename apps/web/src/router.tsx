@@ -34,6 +34,7 @@ import { DashboardPage } from './pages/dashboard';
 import { LabPage, RadiologyPage } from './pages/diagnostics';
 import { InvestigationsSetupPage } from './pages/investigations-setup';
 import { AdmissionPage, AdmissionsPage, BedBoardPage, IpdReportsPage, WardSetupPage } from './pages/ipd';
+import { StationPage, WardSupplyPage } from './pages/nursing';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
 import { DepartmentsPage } from './pages/departments';
 import { DoctorsPage } from './pages/doctors';
@@ -114,6 +115,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       ),
     },
     { label: 'Pharmacy', to: '/pharmacy', visible: access.has('pharmacy:dispense') },
+    { label: 'Ward supply', to: '/ward-supply', visible: access.has('ward_supply:issue') },
     { label: 'Stock', to: '/stock', visible: access.has('stock:view') },
     {
       label: 'Purchasing',
@@ -130,6 +132,11 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       ),
     },
     { label: 'Finance reports', to: '/finance-reports', visible: access.has('finance_report:view') },
+    {
+      label: 'Nursing station',
+      to: '/station',
+      visible: access.has('nursing:chart') || access.has('mar:record'),
+    },
     { label: 'IPD reports', to: '/ipd-reports', visible: access.has('ipd:view') },
     { label: 'Revenue share', to: '/revenue-share', visible: access.has('revenue_share:manage') },
     { label: 'My revenue share', to: '/my-share', visible: access.has('revenue_share:view_own') },
@@ -329,6 +336,8 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ward-setup', component: WardSetupPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ipd-reports', component: IpdReportsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/station', component: StationPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/ward-supply', component: WardSupplyPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/pharmacy', component: PharmacyPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/stock', component: StockPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/purchasing', component: PurchasingPage }),

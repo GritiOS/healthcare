@@ -45,6 +45,7 @@ import { BranchPicker, useBranchChoice } from './appointments';
 import { ReasonDialog } from './common';
 import { PatientPicker } from './patient-picker';
 import { ageText, SEX_LABEL } from './patients';
+import { FrequenciesCard, InpatientCare } from './nursing';
 import { usePdf } from './prescribing';
 
 /**
@@ -1090,6 +1091,9 @@ export function AdmissionPage({ id }: { id: string }) {
           )}
         </div>
       </div>
+      <div className="mt-4 grid gap-4">
+        <InpatientCare admission={a} />
+      </div>
       {(dialog === 'bed' || dialog === 'transfer-bed') && (
         <BedDialog
           admission={a}
@@ -1133,7 +1137,7 @@ export function AdmissionPage({ id }: { id: string }) {
   );
 }
 
-function DialogForm({
+export function DialogForm({
   title,
   onClose,
   onSubmit,
@@ -1611,6 +1615,7 @@ export function WardSetupPage() {
             ]}
           />
         </Card>
+        <FrequenciesCard />
       </div>
       {dialog?.kind === 'category' && (
         <CategoryDialog
