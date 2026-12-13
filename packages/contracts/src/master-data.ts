@@ -628,6 +628,8 @@ export const DOCUMENT_TYPES = [
   'ward_supply',
   'preauth',
   'claim',
+  'surgery',
+  'ot_supply',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 const KNOWN_TOKENS = ['SEQ', 'YYYY', 'YY', 'MM', 'FY', 'HOSPITAL', 'BRANCH'];

@@ -143,6 +143,8 @@ export const MOVEMENT_KINDS = [
   'write_off',
   'ward_issue',
   'ward_return',
+  'ot_issue',
+  'ot_return',
 ] as const;
 export const movementSchema = z.object({
   id: z.string(),

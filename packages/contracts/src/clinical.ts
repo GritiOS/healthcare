@@ -170,6 +170,44 @@ export const dischargeSummaryContentSchema = z
   )
   .strict();
 export type DischargeSummaryContent = z.infer<typeof dischargeSummaryContentSchema>;
+/** R15-24: free-text sections of an operation note; nothing is suggested by the product. */
+export const OPERATION_NOTE_SECTIONS = [
+  'preoperativeDiagnosis',
+  'postoperativeDiagnosis',
+  'procedure',
+  'findings',
+  'steps',
+  'specimens',
+  'bloodLoss',
+  'complications',
+  'implants',
+  'postoperativeInstructions',
+] as const;
+/** R15-24: free-text sections of an anaesthesia record (the hospital's own form is not reproduced). */
+export const ANAESTHESIA_RECORD_SECTIONS = [
+  'preAnaesthesiaAssessment',
+  'technique',
+  'airway',
+  'drugs',
+  'fluids',
+  'monitoring',
+  'events',
+  'recovery',
+] as const;
+const sectionsSchema = <K extends string>(keys: readonly K[]) =>
+  z
+    .object({
+      surgeryId: z.uuid(),
+      ...(Object.fromEntries(keys.map((k) => [k, longText.optional()])) as Record<
+        K,
+        z.ZodOptional<typeof longText>
+      >),
+    })
+    .strict();
+export const operationNoteContentSchema = sectionsSchema(OPERATION_NOTE_SECTIONS);
+export type OperationNoteContent = z.infer<typeof operationNoteContentSchema>;
+export const anaesthesiaRecordContentSchema = sectionsSchema(ANAESTHESIA_RECORD_SECTIONS);
+export type AnaesthesiaRecordContent = z.infer<typeof anaesthesiaRecordContentSchema>;
 export const DURATION_UNITS = ['days', 'weeks', 'months'] as const;
 /** R11-3. Nothing is suggested by the product: every value is typed or chosen by the doctor. */
 export const prescriptionItemInputSchema = z
@@ -231,6 +269,8 @@ export const CLINICAL_DOCUMENT_KINDS = [
   'prescription',
   'progress_note',
   'discharge_summary',
+  'operation_note',
+  'anaesthesia_record',
 ] as const;
 export type ClinicalDocumentKind = (typeof CLINICAL_DOCUMENT_KINDS)[number];
 export const CLINICAL_DOCUMENT_STATUSES = [
@@ -247,6 +287,8 @@ export const createClinicalDocumentSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('prescription'), content: prescriptionContentSchema }),
   z.object({ kind: z.literal('progress_note'), content: progressNoteContentSchema }),
   z.object({ kind: z.literal('discharge_summary'), content: dischargeSummaryContentSchema }),
+  z.object({ kind: z.literal('operation_note'), content: operationNoteContentSchema }),
+  z.object({ kind: z.literal('anaesthesia_record'), content: anaesthesiaRecordContentSchema }),
   z.object({
     kind: z.literal('template_note'),
     templateVersionId: z.uuid(),

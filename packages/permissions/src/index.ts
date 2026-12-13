@@ -114,6 +114,12 @@ export const TENANT_PERMISSIONS = {
   'preauth:manage': 'Create and track pre-authorizations; set the payer of a visit',
   'claim:manage': 'Create, submit and track claims; override the approved pre-authorization cap',
   'claim:settle': 'Record claim settlements; move a disallowed amount to the patient or write it off',
+  'ot:view': 'Operation theatre list, surgeries and the OT register',
+  'ot:configure': 'Theatres, anaesthesia types and the pre-operative checklist',
+  'surgery:request': 'Request surgery for a patient and edit the request before it is booked',
+  'ot:schedule': 'Book surgeries to a theatre, reschedule and cancel them',
+  'ot:record': 'Pre-operative checklist, consent, surgery times; start and complete surgeries',
+  'ot_supply:issue': 'Issue OT consumables and implants to a surgery and take returns',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -240,6 +246,8 @@ export const ROLE_TEMPLATES = {
       'mlc:access',
       'mrd:view',
       'insurance:view',
+      'ot:view',
+      'ot:schedule',
     ],
   },
   department_head: {
@@ -330,6 +338,9 @@ export const ROLE_TEMPLATES = {
       'emergency:dispose',
       'mlc:access',
       'mlc:record',
+      'ot:view',
+      'surgery:request',
+      'ot:record',
     ],
   },
   nurse: {
@@ -358,6 +369,8 @@ export const ROLE_TEMPLATES = {
       'emergency:view',
       'emergency:register',
       'triage:record',
+      'ot:view',
+      'ot:record',
     ],
   },
   lab_technician: {
@@ -445,6 +458,8 @@ export const ROLE_TEMPLATES = {
       'purchase:order',
       'ipd:view',
       'ward_supply:issue',
+      'ot:view',
+      'ot_supply:issue',
     ],
   },
   billing_executive: {
@@ -508,6 +523,24 @@ export const ROLE_TEMPLATES = {
       'claim:manage',
     ],
   },
+  ot_coordinator: {
+    name: 'OT Coordinator',
+    description: 'Operation theatre: bookings, checklist, times and consumables.',
+    defaultScope: 'branch',
+    permissions: [
+      ...BASE_VIEW,
+      'patient:view',
+      'patient_document:create',
+      'encounter:view',
+      'clinical_document:view',
+      'ipd:view',
+      'stock:view',
+      'ot:view',
+      'ot:schedule',
+      'ot:record',
+      'ot_supply:issue',
+    ],
+  },
   inventory_manager: {
     name: 'Inventory Manager',
     description: 'Stores and purchase.',
@@ -557,6 +590,8 @@ export const ROLE_TEMPLATES = {
       'nursing:chart',
       'emergency:view',
       'triage:record',
+      'ot:view',
+      'ot:record',
     ],
   },
   medical_records_officer: {

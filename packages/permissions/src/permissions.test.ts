@@ -53,6 +53,7 @@ describe('role templates', () => {
         'medical_records_officer',
         'nurse',
         'nursing_supervisor',
+        'ot_coordinator',
         'pathologist',
         'pharmacist',
         'purchase_officer',

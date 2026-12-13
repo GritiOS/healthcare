@@ -31,6 +31,8 @@ const NUMBERING_DEFAULTS: [
   ['ward_supply', 'ward medicine supplies', '{HOSPITAL}/WS/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
   ['preauth', 'pre-authorizations', '{HOSPITAL}/PA/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
   ['claim', 'insurance claims', '{HOSPITAL}/CL/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['surgery', 'surgeries', '{HOSPITAL}/OT/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['ot_supply', 'OT consumable issues', '{HOSPITAL}/OTS/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
 ];
 
 export const settingScopeTypeSchema = z.enum(['organization', 'hospital', 'branch']);
