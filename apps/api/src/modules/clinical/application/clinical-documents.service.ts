@@ -6,6 +6,8 @@ import {
   ClinicalSettings,
   ConsultationNoteContent,
   consultationNoteContentSchema,
+  dischargeSummaryContentSchema,
+  progressNoteContentSchema,
   CreateClinicalDocumentInput,
   SignClinicalDocumentInput,
   DiagnosisEntry,
@@ -44,11 +46,15 @@ const me = () => {
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const OPEN_VISIT = ['arrived', 'in_progress', 'on_hold'];
 /** Kinds with one current document per visit (CD-04, R11-1). */
-const ONE_PER_VISIT = ['consultation_note', 'diagnosis', 'prescription'];
+const ONE_PER_VISIT = ['consultation_note', 'diagnosis', 'prescription', 'discharge_summary'];
+/** Kinds written only during an inpatient stay (R14-8, R14-10). */
+const INPATIENT_ONLY = ['progress_note', 'discharge_summary'];
 const TITLES: Record<string, string> = {
   consultation_note: 'Consultation note',
   diagnosis: 'Diagnosis',
   prescription: 'Prescription',
+  progress_note: 'Progress note',
+  discharge_summary: 'Discharge summary',
 };
 /** Stored diagnosis entries are turned back into input entries before they are checked again. */
 const diagnosisInput = (content: unknown) => {
@@ -358,6 +364,15 @@ export class ClinicalDocumentsService {
       if (problems.length) throw Errors.validation(problems);
       return c;
     }
+    if (kind === 'progress_note') return parse(progressNoteContentSchema, content, 'content');
+    if (kind === 'discharge_summary') {
+      const c = parse(dischargeSummaryContentSchema, content, 'content');
+      if (complete && !Object.values(c).some((x) => typeof x === 'string' && x.trim()))
+        throw Errors.validation([
+          { field: 'content', code: 'empty', message: 'Write at least one section before signing.' },
+        ]);
+      return c;
+    }
     if (kind === 'consultation_note') {
       const c = parse(consultationNoteContentSchema, content, 'content');
       if (complete && !hasConsultationContent(c as ConsultationNoteContent))
@@ -568,7 +583,11 @@ export class ClinicalDocumentsService {
   async create(db: Db, tenantId: string, encounterId: string, input: CreateClinicalDocumentInput) {
     const v = await this.visit(db, encounterId, 'clinical_document:write');
     this.assertOpen(v);
-    if (v.doctorId !== actorId()) throw Errors.invalidTransition('Only the visit’s doctor writes its notes.');
+    // R14-8: on an admission any doctor with `clinical_document:write` at the department writes notes.
+    if (v.type !== 'ipd' && v.doctorId !== actorId())
+      throw Errors.invalidTransition('Only the visit’s doctor writes its notes.');
+    if (INPATIENT_ONLY.includes(input.kind) && v.type !== 'ipd')
+      throw Errors.invalidTransition(`A ${TITLES[input.kind]!.toLowerCase()} is written on an admission.`);
     let title = TITLES[input.kind] ?? '';
     let templateVersionId: string | null = null;
     if (ONE_PER_VISIT.includes(input.kind)) {

@@ -184,8 +184,8 @@ export class OrdersService {
         db,
         tenantId,
         { encounterId: v.id, hospitalId: v.hospitalId, branchId: v.branchId, patientId: v.patientId },
-        // Revenue share: the advising doctor of an OPD visit; direct visits have no staff doctor (R13-8, R13-11).
-        { serviceId: s.id, quantity: 1, origin: 'order', doctorId: v.type === 'opd' ? v.doctorId : null },
+        // Revenue share: the visit's (or admission's treating) doctor; direct visits have no staff doctor (R13-8, R13-11).
+        { serviceId: s.id, quantity: 1, origin: 'order', doctorId: v.type === 'direct' ? null : v.doctorId },
       );
       const { number } = await this.numbers.issue(
         db,

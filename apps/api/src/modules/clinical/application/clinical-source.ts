@@ -19,6 +19,7 @@ export interface VisitInfo {
   patientId: string;
   status: string;
   serviceDate: string;
+  type: string;
 }
 
 export interface TemplateVersionInfo {
@@ -52,8 +53,9 @@ export class ClinicalSource {
       patient_id: string;
       status: string;
       service_date: string;
+      type: string;
     }>(sql`SELECT id, number, hospital_id, branch_id, department_id, doctor_membership_id, patient_id, status,
-                  service_date::text AS service_date
+                  service_date::text AS service_date, type
              FROM app.encounters WHERE id IN (${uuidList(ids)})`);
     return new Map(
       r.rows.map((v) => [
@@ -68,6 +70,7 @@ export class ClinicalSource {
           patientId: v.patient_id,
           status: v.status,
           serviceDate: v.service_date,
+          type: v.type,
         },
       ]),
     );

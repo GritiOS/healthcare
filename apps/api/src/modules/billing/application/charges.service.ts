@@ -51,9 +51,11 @@ export class ChargesService {
     input: {
       serviceId: string;
       quantity: number;
-      origin: 'consultation' | 'manual' | 'order';
+      origin: 'consultation' | 'manual' | 'order' | 'bed';
       /** Doctor credited with the service for revenue share (R13-11). */
       doctorId?: string | null;
+      /** Line text instead of the service name (bed days carry the date, R14-7). */
+      description?: string;
     },
   ): Promise<ChargeRow | null> {
     const service = await this.source.service(db, input.serviceId);
@@ -70,7 +72,7 @@ export class ChargesService {
       patientCategoryId: patient?.categoryId ?? undefined,
     });
     if (!tariff) {
-      if (input.origin !== 'manual') return null;
+      if (input.origin === 'consultation' || input.origin === 'order') return null;
       throw Errors.validation([
         {
           field: 'serviceId',
@@ -93,7 +95,7 @@ export class ChargesService {
         patientId: ctx.patientId,
         encounterId: ctx.encounterId,
         serviceId: service.id,
-        description: service.name,
+        description: input.description ?? service.name,
         quantity: input.quantity,
         unitPriceMinor: tariff.amountMinor,
         taxRateBp: service.taxRateBp,

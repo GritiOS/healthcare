@@ -16,7 +16,7 @@ export interface OrderVisit {
   departmentId: string | null;
   /** Null on direct visits (R13-8). */
   doctorId: string | null;
-  type: 'opd' | 'direct';
+  type: 'opd' | 'direct' | 'ipd';
   referringDoctor: string | null;
   patientId: string;
   status: string;
@@ -51,7 +51,7 @@ export class OrdersSource {
       branch_id: string;
       department_id: string | null;
       doctor_membership_id: string | null;
-      type: 'opd' | 'direct';
+      type: 'opd' | 'direct' | 'ipd';
       referring_doctor: string | null;
       patient_id: string;
       status: string;
