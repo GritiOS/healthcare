@@ -282,6 +282,27 @@ Entitlement defaults `feature.module.laboratory` and `feature.module.radiology` 
 Credit notes, deposits, refunds and discount approvals are registered with the merge service. Entitlement defaults
 `feature.billing.advanced` and `feature.revenue_share` are inserted enabled. No table has a `DELETE` grant.
 
+### 6.12 Pharmacy, stock and purchase (Phase 13B — implemented in `migrations/0012_pharmacy_stock.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.stores` | Pharmacy store of a branch: code unique per branch, name, kind `pharmacy`, active flag |
+| `app.vendors` | Organization vendor master: code, name, GSTIN, drug licence, contact, active flag |
+| `app.stock_reorder_levels` | One per store and medicine |
+| `app.stock_batches` | Medicine batch in a store: batch number, expiry, MRP, purchase rate, tax rate, quantity (≥ 0), blocked flag and reason; unique per store, medicine and batch number |
+| `app.stock_movements` | Insert-only ledger: kind `receipt`, `sale`, `sale_return`, `purchase_return`, `adjustment`, `write_off`; signed quantity, balance after, document reference |
+| `app.purchase_orders` | Numbered order to a vendor: lines (JSON: medicine, quantity, rate, tax), status draft → submitted → approved → partly received → closed, or cancelled with a reason |
+| `app.goods_receipts` · `app.goods_receipt_lines` | Insert-only numbered receipt with the vendor's invoice (unique per vendor), optional order; lines per batch with quantity, free quantity, rate, tax, MRP |
+| `app.purchase_returns` · `app.purchase_return_lines` | Insert-only numbered return to a vendor at the batch purchase rate |
+| `app.stock_adjustments` · `app.stock_adjustment_lines` | Insert-only numbered count corrections and damage or expiry write-offs, each line with a reason |
+| `app.bills` (changed) | `kind` `opd` or `pharmacy`; `store_id`, `prescription_id`, `customer_phone`, prescriber name and registration; patient, visit and UHID nullable for walk-in customers (check: pharmacy bills only) |
+| `app.bill_lines` (changed) | `charge_id` nullable; `medicine_id`, `batch_id`, `schedule`, `prescription_item`, `substitute_reason`, `excess_reason` |
+| `app.payments` · `app.credit_notes` · `app.refunds` (changed) | `patient_id` nullable (walk-in customers); deposit refunds still need a patient |
+| `app.credit_note_lines` (changed) | `damaged` |
+| `app.prescription_closures` | Insert-only: a prescription closed at the pharmacy with the rest not dispensed, reason, by/at |
+
+Entitlement default `feature.module.pharmacy` is inserted enabled. No table has a `DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -297,3 +318,4 @@ Credit notes, deposits, refunds and discount approvals are registered with the m
 | 11 | §6.9 | **Implemented** (`0009_diagnosis_prescription.sql`) |
 | 12 | §6.10 | **Implemented** (`0010_laboratory_radiology.sql`) |
 | 13A | §6.11 | **Implemented** (`0011_billing_completion.sql`) |
+| 13B | §6.12 | **Implemented** (`0012_pharmacy_stock.sql`) |

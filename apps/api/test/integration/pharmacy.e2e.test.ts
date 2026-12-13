@@ -839,13 +839,11 @@ describe('AC-B6 permissions, isolation, entitlement and read-only behaviour', ()
     expect((await reception.get('/api/v1/stock').query({ storeId: store.id })).status).toBe(403);
     expect(
       (
-        await keeper
-          .post('/api/v1/pharmacy/sales')
-          .send({
-            storeId: store.id,
-            customer: { name: 'X' },
-            lines: [{ medicineId: m.cetri.id, quantity: 1 }],
-          })
+        await keeper.post('/api/v1/pharmacy/sales').send({
+          storeId: store.id,
+          customer: { name: 'X' },
+          lines: [{ medicineId: m.cetri.id, quantity: 1 }],
+        })
       ).status,
     ).toBe(403);
     expect((await keeper.get('/api/v1/pharmacy/queue').query({ branchId: tenant.branchId })).status).toBe(
@@ -857,13 +855,11 @@ describe('AC-B6 permissions, isolation, entitlement and read-only behaviour', ()
     expect((await o.get('/api/v1/vendors')).body.data).toEqual([]);
     expect(
       (
-        await o
-          .post('/api/v1/pharmacy/sales')
-          .send({
-            storeId: store.id,
-            customer: { name: 'X' },
-            lines: [{ medicineId: m.cetri.id, quantity: 1 }],
-          })
+        await o.post('/api/v1/pharmacy/sales').send({
+          storeId: store.id,
+          customer: { name: 'X' },
+          lines: [{ medicineId: m.cetri.id, quantity: 1 }],
+        })
       ).status,
     ).toBe(404);
   });

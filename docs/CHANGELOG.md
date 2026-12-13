@@ -2,6 +2,36 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-13 – Phase 13B: Pharmacy, stock and purchase (awaiting approval)
+
+### Added
+- Migration `0012_pharmacy_stock`: stores, vendors, reorder levels, batches, insert-only stock movements, purchase
+  orders, goods receipts, purchase returns, stock adjustments, prescription closures; pharmacy bills (kind,
+  store, prescription, walk-in customer, prescriber) and medicine and batch on bill lines; entitlement
+  `feature.module.pharmacy` enabled by default.
+- Stock core (ADJ-10): batches with expiry, MRP and purchase rate; first-expiry-first-out; expired and blocked
+  batches never sold; ledger per batch; alerts for expired, near-expiry (`pharmacy.nearExpiryDays`, default 90) and
+  below-reorder stock; adjustments and write-offs with reasons.
+- Procurement core: vendors, purchase orders with approval (`purchase.allowSelfApproval`, default on) and PDF, goods
+  receipts with or without an order, returns to vendors.
+- Dispensing (R13-23 to R13-27): queue of signed prescriptions, substitutes and excess quantities with reasons
+  (PH-03), Schedule H/H1 checks (PH-02), Schedule X and narcotics refused (P11-1), closing a prescription with the
+  rest not dispensed; counter sales to registered patients or walk-in customers (D-05); bills at MRP with tax
+  included; returns within `pharmacy.returnDays` (default 30) through credit notes, damaged units written off.
+- Stock reports with CSV: stock valuation, movements, expiry, reorder, sales, purchases, Schedule H1 register.
+- Numbering formats `pharmacy_bill`, `purchase_order`, `goods_receipt`, `purchase_return`, `stock_adjustment`.
+- Web: Pharmacy, Stock, Purchasing, Stock reports and Pharmacy setup pages; bills and bill prints show walk-in
+  customers and the prescriber.
+- Permissions `stock:view`, `pharmacy:dispense`, `stock:receive`, `stock:adjust`, `purchase:order`,
+  `purchase:approve`, `store:manage`; role templates Inventory Manager, Store Keeper and Purchase Officer get them;
+  the Pharmacist also gets `bill:discount` and `refund:pay`.
+
+### Fixed
+- A dialog opened straight after another closed (for example payment after dispensing) was closed again by the
+  first dialog's late close event.
+- The billing integration test failed between 18:30 and 24:00 UTC: revenue-share statements use the organization's
+  time zone, which the test now sets.
+
 ## 2026-12-12 – Phase 13A: Billing completion (approved)
 
 ### Added

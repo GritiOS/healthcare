@@ -361,3 +361,23 @@ Platform roles are never members of a tenant. Support access creates a temporary
   against the hospital scope.
 - Settling money already owed (payments, credit notes, refunds, voids, day-end) stays possible in read-only
   subscription states; receiving new deposits and new discount requests do not.
+
+## 21. Implementation status (Phase 13B)
+
+| Permission | Granted by default to |
+|---|---|
+| `stock:view` (stock, batches, ledger, purchase documents, alerts, stock reports) | Branch Admin, Pharmacist, Inventory Manager, Store Keeper, Purchase Officer |
+| `pharmacy:dispense` (dispensing, counter sales, customer returns) | Pharmacist |
+| `stock:receive` (goods receipts, purchase returns) | Pharmacist, Inventory Manager, Store Keeper |
+| `stock:adjust` (adjustments, write-offs, blocking batches) | Pharmacist, Inventory Manager |
+| `purchase:order` (raise, submit, cancel and close purchase orders) | Pharmacist, Inventory Manager, Purchase Officer |
+| `purchase:approve` (approve purchase orders) | Inventory Manager |
+| `store:manage` (stores, reorder levels, vendors) | Branch Admin, Inventory Manager |
+
+- Hospital Owner and Hospital Admin hold all of them.
+- The Pharmacist also gained `bill:discount` (within the limit) and `refund:pay`, so the counter can give
+  discounts and refund returns; it already had `payment:collect` and `billing:close_day`.
+- Vendors are an organization master: any holder of `store:manage` edits them; stores are checked against the
+  branch scope.
+- In read-only subscription states customer returns, refunds and blocking batches stay possible; sales, receipts,
+  orders and adjustments do not.

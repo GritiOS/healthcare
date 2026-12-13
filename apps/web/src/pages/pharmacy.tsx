@@ -217,6 +217,8 @@ interface QueueItem {
 
 function QueueCard({ branchId, onDispense }: { branchId: string; onDispense: (id: string) => void }) {
   const api = useApi();
+  // Read-only subscription: returns and refunds stay possible, new sales do not (R13-13).
+  const selling = !useAccess().subscriptionReadOnly;
   const queue = useQuery({
     queryKey: ['pharmacy', 'queue', branchId],
     queryFn: () => api.get<{ data: QueueItem[] }>('/api/v1/pharmacy/queue', { branchId }),
@@ -248,11 +250,12 @@ function QueueCard({ branchId, onDispense }: { branchId: string; onDispense: (id
             },
             {
               header: '',
-              cell: (q) => (
-                <Button className="px-2 py-1 text-xs" onClick={() => onDispense(q.prescriptionId)}>
-                  Dispense
-                </Button>
-              ),
+              cell: (q) =>
+                selling && (
+                  <Button className="px-2 py-1 text-xs" onClick={() => onDispense(q.prescriptionId)}>
+                    Dispense
+                  </Button>
+                ),
             },
           ]}
         />
@@ -629,9 +632,11 @@ function SalesCard({ storeId, onAction }: { storeId: string; onAction: (d: SaleD
     <Card
       title="Today's pharmacy bills"
       actions={
-        <Button className="px-2 py-1 text-xs" onClick={() => onAction({ kind: 'counter' })}>
-          New counter sale
-        </Button>
+        !access.subscriptionReadOnly && (
+          <Button className="px-2 py-1 text-xs" onClick={() => onAction({ kind: 'counter' })}>
+            New counter sale
+          </Button>
+        )
       }
     >
       {pdf.error && <Alert>{pdf.error}</Alert>}

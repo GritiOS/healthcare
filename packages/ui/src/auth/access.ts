@@ -5,7 +5,8 @@ import { covers, type ScopeChain } from '@hms/permissions';
 const READ_ONLY_STATES = ['expired', 'restricted', 'suspended', 'cancelled', 'archived'];
 /**
  * Finishing tests already in the laboratory or radiology (Phase 12) and settling money already owed (Phase 13A:
- * payments, credit notes, refunds, day-end closing) stay possible; the API checks each action.
+ * payments, credit notes, refunds, day-end closing) stay possible, as do customer returns and blocking batches
+ * (Phase 13B; pages hide sales, dispensing and adjustments themselves); the API checks each action.
  */
 const ALLOWED_WHEN_READ_ONLY = [
   'subscription:manage',
@@ -18,6 +19,8 @@ const ALLOWED_WHEN_READ_ONLY = [
   'lab_result:verify',
   'radiology:perform',
   'radiology_report:write',
+  'pharmacy:dispense',
+  'stock:adjust',
 ];
 
 /**

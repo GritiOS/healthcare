@@ -295,13 +295,15 @@ function StockBody({ storeId }: { storeId: string }) {
                     </button>
                     {access.has('stock:adjust') && (
                       <>
-                        <button
-                          type="button"
-                          className="text-teal-700 hover:underline"
-                          onClick={() => setDialog({ kind: 'adjust', batch: b })}
-                        >
-                          Adjust
-                        </button>
+                        {!access.subscriptionReadOnly && (
+                          <button
+                            type="button"
+                            className="text-teal-700 hover:underline"
+                            onClick={() => setDialog({ kind: 'adjust', batch: b })}
+                          >
+                            Adjust
+                          </button>
+                        )}
                         {b.blocked ? (
                           <button
                             type="button"

@@ -476,3 +476,42 @@ Changed: bills carry `discountMinor`, `discountReason`, `payer`, `creditedMinor`
 `discountMinor`, `creditedMinor`, `creditedTaxMinor`; payments carry mode `deposit`, `depositId` and `payer`; visits
 carry `type`, nullable `doctor` and `referringDoctor`; charges carry the attributed `doctor`; orders carry
 `referringDoctor`. Cancelling a bill is refused once it has payments or credit notes.
+
+### Phase 13B
+
+Pharmacy, stock and purchase. Every endpoint needs `feature.module.pharmacy` (`403 entitlement_required`). Stock
+changes only through documents (goods receipts, sales, returns, adjustments), each posting insert-only movements; a
+batch never goes below zero (`422 validation`, code `stock`). Batches are sold first-expiry-first-out, skipping
+blocked batches and those on or past their expiry date. Medicines sell at MRP, tax included: the tax is worked back
+from the price. Pharmacy bills are bills of kind `pharmacy` (numbered `numbering.pharmacy_bill`) and use the bill
+payment, refund and PDF endpoints of Phases 09 and 13A; they cannot be cancelled or credited directly, only through
+returns. Endpoints marked *read-only OK* still work in read-only subscription states.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/stores[?branchId]` | `stock:view` | Stores at branches the caller can see |
+| POST · PATCH | `/api/v1/stores[/{id}]` | `store:manage` | `{branchId, code, name}`; code unique per branch (`409 conflict`); PATCH `If-Match`, `{name?, isActive?}` |
+| GET | `/api/v1/vendors` | `stock:view` | Organization vendor master |
+| POST · PATCH | `/api/v1/vendors[/{id}]` | `store:manage` | `{code, name, gstin?, drugLicence?, contactName?, phone?, email?, address?}`; PATCH `If-Match`, also `isActive` |
+| PUT | `/api/v1/reorder-levels` | `store:manage` | `{storeId, medicineId, reorderLevel}` |
+| GET | `/api/v1/stock?storeId[&search,medicineId,all]` | `stock:view` | By medicine: on hand, available (not expired, not blocked), reorder level, batches |
+| GET | `/api/v1/stock-alerts?storeId` | `stock:view` | Expired and near-expiry batches (`pharmacy.nearExpiryDays`), medicines below their reorder level |
+| GET | `/api/v1/stock/batches/{id}/ledger` | `stock:view` | The batch and its movements with running balance |
+| POST | `/api/v1/stock/batches/{id}/block` · `/unblock` | `stock:adjust` | `If-Match`, reason; blocking is read-only OK (recalls) |
+| GET · POST | `/api/v1/purchase-orders[?storeId,status]` | `stock:view` · `purchase:order` | POST `{storeId, vendorId, expectedDate?, note?, lines: [{medicineId, quantity, rateMinor, taxRateBp}]}`; numbered `numbering.purchase_order`; draft |
+| GET · PATCH | `/api/v1/purchase-orders/{id}` | `stock:view` · `purchase:order` | PATCH `If-Match`, drafts only |
+| POST | `/api/v1/purchase-orders/{id}/submit` · `/approve` · `/cancel` · `/close` | `purchase:order` (approve: `purchase:approve`) | `If-Match`; draft → submitted → approved → partly received → closed; cancel (reason) before anything is received; close (reason) a partly received order; self-approval per `purchase.allowSelfApproval` |
+| GET | `/api/v1/purchase-orders/{id}/pdf` | `stock:view` | Not for drafts (`409`) |
+| GET · POST | `/api/v1/goods-receipts[?storeId,from,to]` · `/{id}` | `stock:view` · `stock:receive` | POST `{storeId, vendorId, purchaseOrderId?, vendorInvoiceNo, vendorInvoiceDate, lines: [{medicineId, poLineNo?, batchNo, expiryDate, quantity, freeQuantity, rateMinor, taxRateBp, mrpMinor}]}`; posted at once; against an approved or partly received order of the same store and vendor, never more than ordered; expired batches refused; a vendor's invoice number once only (`409`); a repeat batch number must match expiry, MRP and tax (`422 batch_differs`) |
+| GET · POST | `/api/v1/purchase-returns[?storeId,from,to]` | `stock:view` · `stock:receive` | POST `{storeId, vendorId, goodsReceiptId?, reason, lines: [{batchId, quantity}]}`; valued at the batch purchase rate |
+| GET · POST | `/api/v1/stock-adjustments[?storeId,from,to]` | `stock:view` · `stock:adjust` | POST `{storeId, note?, lines: [{batchId, kind: count\|damage\|expiry, quantity, reason}]}`; count is a signed correction, damage and expiry write off (negative) |
+| GET | `/api/v1/stock-reports/{kind}?storeId[&from,to,format=csv]` | `stock:view` | `stock`, `ledger`, `expiry`, `reorder`, `sales`, `purchases`, `h1_register`; CSV as finance reports, audited |
+| GET | `/api/v1/pharmacy/queue?branchId` | `pharmacy:dispense` | Signed prescriptions of the last 7 days not fully dispensed and not closed |
+| GET | `/api/v1/pharmacy/prescriptions/{id}?storeId` | `pharmacy:dispense` | Current signed version: lines with prescribed and dispensed units and stock, earlier bills, closure |
+| POST | `/api/v1/pharmacy/prescriptions/{id}/close` | `pharmacy:dispense` | Reason; the rest will not be dispensed |
+| GET · POST | `/api/v1/pharmacy/sales?storeId[&date]` | `pharmacy:dispense` | POST `{storeId, prescriptionId? \| patientId? \| customer?: {name, phone?}, prescriber?: {name, registrationNumber}, lines: [{medicineId, quantity, prescriptionItem?, substituteReason?, excessReason?}], discount?}`; Schedule X and narcotic medicines refused (P11-1); Schedule H and H1 need a prescription or a prescriber (PH-02); a substitute or more than prescribed needs a reason (PH-03); walk-in customers cannot use discount approvals |
+| POST | `/api/v1/pharmacy/bills/{id}/returns` | `pharmacy:dispense` | `{reason, lines: [{lineNo, quantity, damaged}]}` within `pharmacy.returnDays`; credit note in proportion, stock back to the batch, damaged units written off; read-only OK |
+
+Changed: bills carry `kind`, nullable `encounterNumber` and `patient`, `customer`, `storeId`, `prescriptionId`,
+`prescriber`; lines carry `medicineId`, `batch`, `schedule`, `prescriptionItem`, `substituteReason`,
+`returnedQuantity`. Visit billing (`forEncounter`, revenue share) ignores pharmacy bills.
