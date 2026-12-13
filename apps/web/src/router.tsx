@@ -36,6 +36,7 @@ import { InvestigationsSetupPage } from './pages/investigations-setup';
 import { AdmissionPage, AdmissionsPage, BedBoardPage, IpdReportsPage, WardSetupPage } from './pages/ipd';
 import { EmergencyBoardPage, EmergencyCasePage, TriageSetupPage } from './pages/emergency';
 import { ClaimPage, InsuranceDeskPage, PayersPage, PreauthPage } from './pages/insurance';
+import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
 import { MedicalRecordsPage, MyDeficienciesPage, RecordFilePage } from './pages/records';
 import { StationPage, WardSupplyPage } from './pages/nursing';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
@@ -144,6 +145,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'IPD reports', to: '/ipd-reports', visible: access.has('ipd:view') },
     { label: 'Medical records', to: '/medical-records', visible: access.has('mrd:view') },
     { label: 'Insurance desk', to: '/insurance', visible: access.has('insurance:view') },
+    { label: 'Operation theatre', to: '/ot', visible: access.has('ot:view') },
     {
       label: 'My record deficiencies',
       to: '/my-deficiencies',
@@ -170,6 +172,11 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     },
     { label: 'Triage scale', to: '/triage-setup', visible: access.has('emergency:view') },
     { label: 'Payers', to: '/payers', visible: access.has('master:view') && access.has('insurance:view') },
+    {
+      label: 'OT set-up',
+      to: '/ot-setup',
+      visible: access.has('ot:configure') || (access.has('master:edit') && access.has('ot:view')),
+    },
     { label: 'Privacy notice', to: '/privacy-notice', visible: access.has('privacy_notice:edit') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
@@ -370,6 +377,16 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/my-deficiencies', component: MyDeficienciesPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/insurance', component: InsuranceDeskPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/payers', component: PayersPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/ot', component: OtListPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/ot-setup', component: OtSetupPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/surgeries/$id',
+    component: function SurgeryRoute() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <SurgeryPage id={id} />;
+    },
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/preauthorizations/$id',

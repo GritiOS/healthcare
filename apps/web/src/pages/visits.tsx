@@ -25,6 +25,7 @@ import { addDays, browserToday, longDate, timeIn } from '../lib/time';
 import { BranchPicker, useBranchChoice, useScheduleDay } from './appointments';
 import { VisitBillingCard } from './billing';
 import { VisitInsuranceCard } from './insurance';
+import { VisitSurgeriesCard } from './ot';
 import { PatientPicker } from './patient-picker';
 import { VisitClinical } from './clinical';
 import { CriticalResults } from './diagnostics';
@@ -692,6 +693,13 @@ export function VisitPage({ id }: { id: string }) {
             )}
           </Card>
           <VisitClinical visit={v} />
+          {access.has('ot:view') && (
+            <VisitSurgeriesCard
+              visitId={v.id}
+              branchId={v.branchId}
+              open={['arrived', 'in_progress', 'on_hold'].includes(v.status)}
+            />
+          )}
           {access.has('insurance:view') && <VisitInsuranceCard visitId={v.id} />}
           {access.has('bill:view') && <VisitBillingCard visit={v} />}
         </div>

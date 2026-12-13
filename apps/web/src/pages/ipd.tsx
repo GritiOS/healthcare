@@ -49,6 +49,7 @@ import { ageText, SEX_LABEL } from './patients';
 import { FrequenciesCard, InpatientCare } from './nursing';
 import { IssueBillForm } from './billing';
 import { VisitInsuranceCard } from './insurance';
+import { VisitSurgeriesCard } from './ot';
 import { usePdf } from './prescribing';
 
 /**
@@ -986,6 +987,13 @@ export function AdmissionPage({ id }: { id: string }) {
               Issuing a bill first posts the bed days to date. Deposits are received on Cash &amp; deposits.
             </p>
           </Card>
+          {access.has('ot:view') && (
+            <VisitSurgeriesCard
+              visitId={a.encounter.id}
+              branchId={a.branchId}
+              open={a.status === 'admitted' || a.status === 'discharge_initiated'}
+            />
+          )}
           {access.has('insurance:view') && <VisitInsuranceCard visitId={a.encounter.id} />}
           <Card
             title="Discharge"

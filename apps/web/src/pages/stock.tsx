@@ -388,6 +388,8 @@ const MOVEMENT_LABEL: Record<Movement['kind'], string> = {
   write_off: 'Write-off',
   ward_issue: 'Ward issue',
   ward_return: 'Ward return',
+  ot_issue: 'OT issue',
+  ot_return: 'OT return',
 };
 
 function LedgerView({ batch }: { batch: Batch }) {

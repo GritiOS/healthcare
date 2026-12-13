@@ -40,6 +40,11 @@ const ALLOWED_WHEN_READ_ONLY = [
   'preauth:manage',
   'claim:manage',
   'claim:settle',
+  // Phase 15B: surgeries go on in a read-only subscription; OT set-up does not.
+  'surgery:request',
+  'ot:schedule',
+  'ot:record',
+  'ot_supply:issue',
 ];
 
 /**
