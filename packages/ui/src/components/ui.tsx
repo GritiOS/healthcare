@@ -294,17 +294,26 @@ export function Dialog({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Set while the dialog is closed because `open` turned false, so that its close event (which fires later)
+  // does not call onClose and undo state the caller set meanwhile, such as opening a follow-up dialog.
+  const closing = useRef(false);
   const titleId = useId();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
+    if (!open && el.open) {
+      closing.current = true;
+      el.close();
+    }
   }, [open]);
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => {
+        if (closing.current) closing.current = false;
+        else onClose();
+      }}
       aria-labelledby={titleId}
       className={cx(
         'm-auto w-full rounded-lg p-0 shadow-xl backdrop:bg-slate-900/40',
