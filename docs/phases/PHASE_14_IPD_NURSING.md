@@ -1,6 +1,6 @@
 # Phase 14 – IPD, Nursing & Emergency
 
-Status: **14A and 14B approved, 14C in review** · Date: 2026-12-13 · Roadmap row 14 · Modules: P (IPD), R (Ward & bed management),
+Status: **Approved 2026-12-13 (14A, 14B, 14C)** · Date: 2026-12-13 · Roadmap row 14 · Modules: P (IPD), R (Ward & bed management),
 Q (Nursing), AC (Emergency, ADJ-12), AF (Medical records, ADJ-15)
 
 ## 1. Objective

@@ -2,7 +2,14 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-13 – Phase 14C: Emergency department and medical records (in review)
+## 2026-12-13 – Phase 15 design
+
+### Added
+- `docs/phases/PHASE_15_HOSPITAL_OPERATIONS.md`: hospital operations in four parts (15A insurance and TPA; 15B
+  operation theatre; 15C stores, assets and support services; 15D HR); open decisions P15-1 (statutory payroll),
+  P15-2 (blood bank, not built), P15-3 (electronic claims), P15-4 (consent wording), P15-5 (plans).
+
+## 2026-12-13 – Phase 14C: Emergency department and medical records (approved)
 
 ### Added
 - Migration `0015_emergency_records`: triage categories, emergency cases, insert-only emergency events, record

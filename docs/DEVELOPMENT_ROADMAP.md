@@ -41,8 +41,8 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 11 | Diagnosis & prescription | Implementation | Done (approved 2026-12-12) |
 | 12 | Laboratory & radiology | Implementation | Done (approved 2026-12-12) |
 | 13 | Billing & pharmacy | Implementation | Done (approved 2026-12-13) |
-| 14 | IPD & nursing | Implementation | 14A and 14B approved; 14C in review |
-| 15 | Hospital operations | Implementation | Not started |
+| 14 | IPD & nursing | Implementation | Done (approved 2026-12-13) |
+| 15 | Hospital operations | Implementation | In progress (design written; 15A) |
 | 16 | Analytics, enterprise, integrations & production readiness | Implementation | Not started |
 
 ## 3. Phase scope, modules and shared services
