@@ -15,7 +15,7 @@ Part 14B is complete and ready for product-owner review. All acceptance criteria
 | Unit and integration tests | **@@UNIT@@** |
 | New Phase 14B tests | 8 dose-schedule rule unit tests, 19 integration tests (`nursing.e2e.test.ts`); isolation checks cover the three new insert-only tables; the 14A tests pin clearances to summary and billing |
 | Browser end-to-end tests (Playwright) | **@@E2E@@** |
-| OpenAPI | Regenerated: @@PATHS@@ |
+| OpenAPI | Regenerated: 391 paths (18 new) |
 
 ## 2. Acceptance criteria
 
@@ -52,7 +52,9 @@ Part 14B is complete and ready for product-owner review. All acceptance criteria
 | 3 | The isolation test treated the new insert-only tables as updatable. | Added to its insert-only list. |
 | 4 | Charges without a service broke the bill and revenue-share views. | The web shows the medicine description; revenue share skips them. |
 | 5 | The browser test's order start was truncated to the minute by the date-time field, landing before admission. | The start is set one minute after admission (the API rule is right). |
-| 6 | The station board first missed a night dose of an order changed the same day. | The replacement's dose is shown; the test checks it. |
+| 6 | After completing a discharge, the inpatient chart still showed the medicine order as active until reloaded. | Discharge refreshes the medication orders and MAR (found by the browser test). |
+| 7 | The browser test looked for a 24-hour dose time; the screen shows the browser's clock format. | The test matches the dialog by medicine. |
+| 8 | The station board first missed a night dose of an order changed the same day. | The replacement's dose is shown; the test checks it. |
 
 ## 5. Choices taken (recommended options)
 
