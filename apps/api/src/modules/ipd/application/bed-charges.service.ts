@@ -22,6 +22,26 @@ export class BedChargesService {
     private readonly settings: SettingsService,
   ) {}
 
+  /** Days due for charging and not yet posted (see `post`). */
+  async due(db: Db, tenantId: string, a: AdmissionRow, opts: { mode: 'open' | 'final'; at?: Date }) {
+    const scope = { scopeType: 'branch' as const, scopeId: a.branchId };
+    const [timeZone, checkoutTime, stays, posted] = await Promise.all([
+      this.cashDay.timeZone(db, tenantId, a.branchId),
+      this.settings.value<string>(db, tenantId, 'ipd.checkoutTime', scope),
+      db.select().from(bedStays).where(eq(bedStays.admissionId, a.id)).orderBy(asc(bedStays.fromAt)),
+      db.select({ day: bedDayCharges.day }).from(bedDayCharges).where(eq(bedDayCharges.admissionId, a.id)),
+    ]);
+    const done = new Set(posted.map((p) => p.day));
+    return bedDays({
+      admittedAt: a.admittedAt,
+      stays,
+      at: opts.at ?? new Date(),
+      mode: opts.mode,
+      checkoutTime,
+      timeZone,
+    }).filter((d) => !done.has(d.day));
+  }
+
   /**
    * Posts the days not yet charged. `final` treats `at` as the end of the stay (discharge, or a bill once the
    * discharge is initiated); otherwise only complete days are posted. Returns the number of days posted.
@@ -33,22 +53,7 @@ export class BedChargesService {
     a: AdmissionRow,
     opts: { mode: 'open' | 'final'; at?: Date; strict?: boolean },
   ): Promise<number> {
-    const scope = { scopeType: 'branch' as const, scopeId: a.branchId };
-    const [timeZone, checkoutTime, stays, posted] = await Promise.all([
-      this.cashDay.timeZone(db, tenantId, a.branchId),
-      this.settings.value<string>(db, tenantId, 'ipd.checkoutTime', scope),
-      db.select().from(bedStays).where(eq(bedStays.admissionId, a.id)).orderBy(asc(bedStays.fromAt)),
-      db.select({ day: bedDayCharges.day }).from(bedDayCharges).where(eq(bedDayCharges.admissionId, a.id)),
-    ]);
-    const done = new Set(posted.map((p) => p.day));
-    const due = bedDays({
-      admittedAt: a.admittedAt,
-      stays,
-      at: opts.at ?? new Date(),
-      mode: opts.mode,
-      checkoutTime,
-      timeZone,
-    }).filter((d) => !done.has(d.day));
+    const due = await this.due(db, tenantId, a, opts);
     if (!due.length) return 0;
     const cats = await db
       .select()

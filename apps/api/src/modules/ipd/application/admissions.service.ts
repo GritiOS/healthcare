@@ -464,6 +464,7 @@ export class AdmissionsService {
         and(
           q.branchId ? eq(admissions.branchId, q.branchId) : undefined,
           q.patientId ? eq(admissions.patientId, q.patientId) : undefined,
+          q.encounterId ? eq(admissions.encounterId, q.encounterId) : undefined,
           q.status === 'open'
             ? inArray(admissions.status, [...OPEN])
             : q.status
@@ -533,22 +534,28 @@ export class AdmissionsService {
       });
     }
     if (required.includes('billing')) {
-      const b = await this.billing(db, a);
+      const [b, pendingBedDays] = await Promise.all([
+        this.billing(db, a),
+        // Bed days up to now that discharge will charge (the final day included) count as unbilled.
+        this.bedCharges.due(db, tenantId, a, { mode: 'final' }),
+      ]);
       const allowed = a.dueAllowedMinor ?? 0;
-      const met = b.unbilledMinor === 0 && b.balanceMinor <= allowed;
+      const unbilled = b.unbilledMinor > 0 || pendingBedDays.length > 0;
+      const met = !unbilled && b.balanceMinor <= allowed;
       out.push({
         key: 'billing',
         met,
-        detail:
-          b.unbilledMinor > 0
-            ? 'Unbilled charges remain. Issue the final bill.'
-            : b.balanceMinor > allowed
-              ? allowed
-                ? 'The balance is more than the amount allowed as due.'
-                : 'The bill is not settled. Collect the balance or allow it as due.'
-              : b.balanceMinor > 0
-                ? 'Balance allowed as due.'
-                : 'Bills settled.',
+        detail: unbilled
+          ? pendingBedDays.length && !b.unbilledMinor
+            ? 'Bed days are not yet charged. Issue the final bill.'
+            : 'Unbilled charges remain. Issue the final bill.'
+          : b.balanceMinor > allowed
+            ? allowed
+              ? 'The balance is more than the amount allowed as due.'
+              : 'The bill is not settled. Collect the balance or allow it as due.'
+            : b.balanceMinor > 0
+              ? 'Balance allowed as due.'
+              : 'Bills settled.',
       });
     }
     return out;

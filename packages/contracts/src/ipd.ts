@@ -293,6 +293,8 @@ export type Admission = z.infer<typeof admissionSchema>;
 export const admissionListQuerySchema = z.object({
   branchId: z.uuid().optional(),
   patientId: z.uuid().optional(),
+  /** The admission of one inpatient visit. */
+  encounterId: z.uuid().optional(),
   /** `open`: admitted or discharge initiated. */
   status: z.enum(['open', ...ADMISSION_STATUSES]).optional(),
   from: isoDate.optional(),

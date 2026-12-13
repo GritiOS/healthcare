@@ -21,6 +21,11 @@ const ALLOWED_WHEN_READ_ONLY = [
   'radiology_report:write',
   'pharmacy:dispense',
   'stock:adjust',
+  // Phase 14: care of patients already admitted continues; new admissions and set-up do not.
+  'admission:manage',
+  'bed:housekeeping',
+  'discharge:initiate',
+  'discharge:allow_due',
 ];
 
 /**

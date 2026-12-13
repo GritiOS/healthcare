@@ -3,6 +3,7 @@ import type {
   ClinicalSettings,
   ClinicalTemplate,
   ConsultationNoteContent,
+  DischargeSummaryContent,
   PatientDocument,
   TemplateDefinition,
   TemplateField,
@@ -12,6 +13,7 @@ import type {
 import {
   bmiOf,
   celsiusToFahrenheit,
+  DISCHARGE_SUMMARY_SECTIONS,
   DOCUMENT_CATEGORIES,
   fahrenheitToCelsius,
   VITAL_KEYS,
@@ -144,9 +146,30 @@ export function VisitClinical({ visit: v }: { visit: Visit }) {
     visit: v,
     open,
     settings: settings.data,
-    isVisitDoctor: !!v.doctor && v.doctor.id === me?.workplace?.membershipId,
+    // Any doctor may write on an inpatient visit (Phase 14); otherwise only the visit's own doctor.
+    isVisitDoctor:
+      v.type === 'ipd'
+        ? access.has('clinical_document:write')
+        : !!v.doctor && v.doctor.id === me?.workplace?.membershipId,
   };
   const all = docs.data.data;
+  if (v.type === 'ipd')
+    return (
+      <>
+        <VitalsCard ctx={ctx} docs={all.filter((d) => d.kind === 'vitals')} />
+        <ProgressNotesCard ctx={ctx} docs={all.filter((d) => d.kind === 'progress_note')} />
+        <SingleDocCard ctx={ctx} kind="diagnosis" doc={all.find((d) => d.kind === 'diagnosis')} />
+        <OrdersCard visit={v} />
+        <VisitResults visit={v} />
+        <SingleDocCard
+          ctx={ctx}
+          kind="discharge_summary"
+          doc={all.find((d) => d.kind === 'discharge_summary')}
+        />
+        <TemplateNotesCard ctx={ctx} docs={all.filter((d) => d.kind === 'template_note')} />
+        <AttachmentsCard ctx={ctx} />
+      </>
+    );
   return (
     <>
       <VitalsCard ctx={ctx} docs={all.filter((d) => d.kind === 'vitals')} />
@@ -427,18 +450,18 @@ function SingleDocCard({
   doc,
 }: {
   ctx: Ctx;
-  kind: 'diagnosis' | 'prescription';
+  kind: 'diagnosis' | 'prescription' | 'discharge_summary';
   doc: Doc | undefined;
 }) {
   const api = useApi();
   const access = useAccess();
   const refresh = useRefresh(ctx.visit.id);
-  const title = kind === 'diagnosis' ? 'Diagnosis' : 'Prescription';
+  const title = SINGLE[kind][0];
   const start = useMutation({
     mutationFn: () =>
       api.post(`/api/v1/visits/${ctx.visit.id}/documents`, {
         kind,
-        content: kind === 'diagnosis' ? { entries: [] } : { items: [] },
+        content: kind === 'diagnosis' ? { entries: [] } : kind === 'prescription' ? { items: [] } : {},
       }),
     onSuccess: refresh,
   });
@@ -454,22 +477,179 @@ function SingleDocCard({
       actions={
         canStart && (
           <Button busy={start.isPending} onClick={() => start.mutate()}>
-            {kind === 'diagnosis' ? 'Add diagnosis' : 'Write prescription'}
+            {SINGLE[kind][1]}
           </Button>
         )
       }
     >
       {start.isError && <Alert>{errorMessage(start.error)}</Alert>}
       {!doc ? (
-        <p className="text-sm text-slate-600">
-          {kind === 'diagnosis' ? 'No diagnosis recorded.' : 'No prescription.'}
-        </p>
+        <p className="text-sm text-slate-600">{SINGLE[kind][2]}</p>
       ) : (
         <NoteDocument ctx={ctx} doc={doc} />
       )}
     </Card>
   );
 }
+
+const SINGLE = {
+  diagnosis: ['Diagnosis', 'Add diagnosis', 'No diagnosis recorded.'],
+  prescription: ['Prescription', 'Write prescription', 'No prescription.'],
+  discharge_summary: ['Discharge summary', 'Write discharge summary', 'No discharge summary.'],
+} as const;
+
+/** Progress notes on an inpatient visit: any doctor may add one; each is signed separately (Phase 14). */
+function ProgressNotesCard({ ctx, docs }: { ctx: Ctx; docs: Doc[] }) {
+  const api = useApi();
+  const refresh = useRefresh(ctx.visit.id);
+  const [writing, setWriting] = useState(false);
+  const [note, setNote] = useState('');
+  const add = useMutation({
+    mutationFn: async (sign: boolean) => {
+      const doc = await api.post<Doc>(`/api/v1/visits/${ctx.visit.id}/documents`, {
+        kind: 'progress_note',
+        content: { note: note.trim() },
+      });
+      if (sign) await api.post(`/api/v1/clinical-documents/${doc.id}/sign`, {}, { version: doc.version });
+    },
+    onSuccess: async () => {
+      setWriting(false);
+      setNote('');
+      await refresh();
+    },
+  });
+  // The API lists documents oldest first; show the latest progress note on top.
+  const sorted = [...docs].reverse();
+  return (
+    <Card
+      title="Progress notes"
+      actions={
+        ctx.open && ctx.isVisitDoctor && <Button onClick={() => setWriting(true)}>New progress note</Button>
+      }
+    >
+      {sorted.length === 0 ? (
+        <p className="text-sm text-slate-600">No progress notes.</p>
+      ) : (
+        <div className="grid gap-4 divide-y divide-slate-200">
+          {sorted.map((d) => (
+            <div key={d.id} className="pt-3 first:pt-0">
+              <NoteDocument ctx={ctx} doc={d} />
+            </div>
+          ))}
+        </div>
+      )}
+      <Dialog open={writing} title="New progress note" onClose={() => setWriting(false)}>
+        <div className="grid gap-3">
+          <Field label="Progress note">
+            {(p) => (
+              <textarea
+                id={p.id}
+                aria-describedby={p['aria-describedby']}
+                rows={6}
+                className="block w-full rounded-md px-3 py-2 text-sm ring-1 ring-slate-300"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            )}
+          </Field>
+          {add.isError && <Alert>{errorMessage(add.error)}</Alert>}
+          <div className="flex gap-2">
+            <Button
+              busy={add.isPending && add.variables === true}
+              disabled={!note.trim()}
+              onClick={() => add.mutate(true)}
+            >
+              Save and sign
+            </Button>
+            <Button
+              variant="secondary"
+              busy={add.isPending && add.variables === false}
+              disabled={!note.trim()}
+              onClick={() => add.mutate(false)}
+            >
+              Save draft
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </Card>
+  );
+}
+
+export const DISCHARGE_LABELS: Record<keyof DischargeSummaryContent, string> = {
+  diagnosis: 'Diagnosis',
+  presentingComplaints: 'Presenting complaints',
+  course: 'Course in hospital',
+  procedures: 'Procedures',
+  investigations: 'Investigations',
+  conditionAtDischarge: 'Condition at discharge',
+  medicinesAndAdvice: 'Medicines and advice',
+  followUp: 'Follow-up',
+};
+
+function TextSectionsEditor({
+  sections,
+  value,
+  onChange,
+  errors,
+}: {
+  sections: [string, string][];
+  value: Values;
+  onChange: (v: Values) => void;
+  errors: Record<string, string>;
+}) {
+  return (
+    <div className="grid gap-4">
+      {sections.map(([k, label]) => (
+        <Field key={k} label={label} error={errors[`content.${k}`]}>
+          {(p) => (
+            <textarea
+              id={p.id}
+              aria-describedby={p['aria-describedby']}
+              rows={sections.length === 1 ? 5 : 3}
+              className="block w-full rounded-md px-3 py-2 text-sm ring-1 ring-slate-300"
+              value={(value[k] as string | undefined) ?? ''}
+              onChange={(e) => onChange({ ...value, [k]: e.target.value })}
+            />
+          )}
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+function TextSectionsView({ sections, content }: { sections: [string, string][]; content: Values }) {
+  const shown = sections.filter(([k]) => content[k]);
+  if (shown.length === 0) return <p className="text-sm text-slate-500">Empty.</p>;
+  return (
+    <dl className="grid gap-3 text-sm">
+      {shown.map(([k, label]) => (
+        <div key={k}>
+          {sections.length > 1 && <dt className="font-medium text-slate-700">{label}</dt>}
+          <dd className="whitespace-pre-wrap">{content[k] as string}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const PROGRESS_SECTIONS: [string, string][] = [['note', 'Progress note']];
+const DISCHARGE_SECTIONS: [string, string][] = DISCHARGE_SUMMARY_SECTIONS.map((k) => [
+  k,
+  DISCHARGE_LABELS[k],
+]);
+const textSections = (kind: Doc['kind']) =>
+  kind === 'progress_note' ? PROGRESS_SECTIONS : kind === 'discharge_summary' ? DISCHARGE_SECTIONS : null;
+
+/** Trims each text section and drops empty ones (a progress note always keeps its `note`). */
+const cleanSections = (kind: Doc['kind'], v: Values): Values => {
+  const out: Values = {};
+  for (const [k, text] of Object.entries(v)) {
+    const t = typeof text === 'string' ? text.trim() : '';
+    if (t || kind === 'progress_note') out[k] = t;
+  }
+  return out;
+};
 
 const SECTIONS: [keyof ConsultationNoteContent, string][] = [
   ['hpi', 'History of present illness'],
@@ -861,6 +1041,9 @@ function NoteEditor({
   onChange: (v: Values) => void;
   errors: Record<string, string>;
 }) {
+  const sections = textSections(doc.kind);
+  if (sections)
+    return <TextSectionsEditor sections={sections} value={value} onChange={onChange} errors={errors} />;
   if (doc.kind === 'diagnosis') return <DiagnosisEditor value={value} onChange={onChange} errors={errors} />;
   if (doc.kind === 'prescription')
     return <PrescriptionEditor value={value} onChange={onChange} errors={errors} alerts={doc.alerts} />;
@@ -872,6 +1055,8 @@ function NoteEditor({
 }
 
 export function NoteView({ doc }: { doc: Doc }) {
+  const sections = textSections(doc.kind);
+  if (sections) return <TextSectionsView sections={sections} content={doc.content} />;
   if (doc.kind === 'diagnosis') return <DiagnosisView content={doc.content} />;
   if (doc.kind === 'prescription') return <PrescriptionView doc={doc} />;
   return doc.kind === 'template_note' && doc.template ? (
@@ -888,7 +1073,9 @@ const clean = (doc: Doc, v: Values) =>
       ? cleanDiagnosis(v)
       : doc.kind === 'prescription'
         ? cleanPrescription(v)
-        : v;
+        : textSections(doc.kind)
+          ? cleanSections(doc.kind, v)
+          : v;
 
 function NoteDocument({ ctx, doc }: { ctx: Ctx; doc: Doc }) {
   const api = useApi();

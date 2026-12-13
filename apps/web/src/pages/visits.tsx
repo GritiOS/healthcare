@@ -27,6 +27,7 @@ import { VisitBillingCard } from './billing';
 import { PatientPicker } from './patient-picker';
 import { VisitClinical } from './clinical';
 import { CriticalResults } from './diagnostics';
+import { AdviseAdmissionDialog } from './ipd';
 
 interface VisitList {
   date: string | null;
@@ -61,6 +62,7 @@ const SOURCE: Record<Visit['source'], string> = {
   walk_in: 'Walk-in',
   referral: 'Referral',
   direct: 'Direct (tests)',
+  admission: 'Admission',
 };
 
 export function VisitStatus({ status, direct }: { status: Visit['status']; direct?: boolean }) {
@@ -425,7 +427,7 @@ export function WorklistPage() {
 
 // ------------------------------------------------------------------------------------------------ workspace
 type DialogKind =
-  'hold' | 'complete' | 'refer' | 'cancel' | 'entered-in-error' | 'reassign' | 'reason' | null;
+  'hold' | 'complete' | 'refer' | 'cancel' | 'entered-in-error' | 'reassign' | 'reason' | 'admission' | null;
 
 /** One visit: patient banner, consultation actions for its doctor, desk actions and billing. */
 export function VisitPage({ id }: { id: string }) {
@@ -467,13 +469,36 @@ export function VisitPage({ id }: { id: string }) {
     onSuccess: refresh,
     onError: (err) => setActionError(errorMessage(err)),
   });
+  const inpatient = v?.type === 'ipd';
+  const admission = useQuery({
+    queryKey: ['admissions', 'visit', id],
+    queryFn: () =>
+      api.get<{ data: { id: string; number: string }[] }>('/api/v1/admissions', { encounterId: id }),
+    enabled: inpatient && access.has('ipd:view'),
+  });
   if (visit.isError) return <Alert>{errorMessage(visit.error)}</Alert>;
   if (!v) return <Loading />;
-  const conduct = v.isMine && access.has('consultation:conduct');
-  const manage = access.has('encounter:manage');
+  // An inpatient visit is run from the inpatient chart: admission, transfers and discharge (Phase 14).
+  const conduct = !inpatient && v.isMine && access.has('consultation:conduct');
+  const manage = !inpatient && access.has('encounter:manage');
   const open = v.status === 'arrived' || v.status === 'in_progress' || v.status === 'on_hold';
+  const admissionRow = admission.data?.data[0];
   const actions = (
     <span className="flex flex-wrap gap-2">
+      {admissionRow && (
+        <Link
+          to="/admissions/$id"
+          params={{ id: admissionRow.id }}
+          className="rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800"
+        >
+          Inpatient chart {admissionRow.number}
+        </Link>
+      )}
+      {!inpatient && open && v.status !== 'arrived' && access.has('admission:request') && (
+        <Button variant="secondary" onClick={() => setDialog('admission')}>
+          Advise admission
+        </Button>
+      )}
       {conduct && v.status === 'arrived' && (
         <Button busy={simple.isPending} onClick={() => simple.mutate('start')}>
           Start consultation
@@ -568,7 +593,8 @@ export function VisitPage({ id }: { id: string }) {
           <Card
             title="Visit"
             actions={
-              open && (
+              open &&
+              !inpatient && (
                 <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => setDialog('reason')}>
                   Edit reason
                 </Button>
@@ -706,6 +732,17 @@ export function VisitPage({ id }: { id: string }) {
       <Dialog open={dialog === 'reason'} title="Reason for visit" onClose={() => setDialog(null)}>
         {dialog === 'reason' && <ReasonEdit visit={v} onDone={refresh} />}
       </Dialog>
+      {dialog === 'admission' && (
+        <AdviseAdmissionDialog
+          visit={v}
+          open
+          onClose={() => setDialog(null)}
+          onDone={async () => {
+            await refresh();
+            setActionError('');
+          }}
+        />
+      )}
       <Dialog open={dialog === 'complete'} title="Complete the visit" onClose={() => setDialog(null)}>
         {dialog === 'complete' && <CompleteForm visit={v} onDone={refresh} />}
       </Dialog>

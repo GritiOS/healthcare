@@ -136,3 +136,31 @@ export async function apiSession(email: string, totpSecret?: string) {
       call<T>(method, path, body, accessToken, version),
   };
 }
+
+/**
+ * Grants a tenant an entitlement override directly in the local database: stands in for the platform admin's
+ * override screen (tested in Phase 05), e.g. a bed limit for a trial tenant.
+ */
+export async function grantOverride(tenantId: string, key: string, value: unknown): Promise<void> {
+  const { createRequire } = await import('node:module');
+  const { randomUUID } = await import('node:crypto');
+  const { API_ENV } = await import('./env');
+  const pg = createRequire(join(__dirname, '..', 'apps', 'api', 'package.json'))('pg') as {
+    Client: new (o: { connectionString: string }) => {
+      connect(): Promise<void>;
+      query(sql: string, params: unknown[]): Promise<unknown>;
+      end(): Promise<void>;
+    };
+  };
+  const client = new pg.Client({ connectionString: API_ENV.MIGRATION_DATABASE_URL! });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO platform.entitlement_overrides (id, tenant_id, key, value, reason, approved_by)
+       VALUES ($1, $2, $3, $4, 'E2E set-up', $5)`,
+      [randomUUID(), tenantId, key, JSON.stringify(value), randomUUID()],
+    );
+  } finally {
+    await client.end();
+  }
+}

@@ -33,6 +33,7 @@ import { AuditPage } from './pages/audit';
 import { DashboardPage } from './pages/dashboard';
 import { LabPage, RadiologyPage } from './pages/diagnostics';
 import { InvestigationsSetupPage } from './pages/investigations-setup';
+import { AdmissionPage, AdmissionsPage, BedBoardPage, IpdReportsPage, WardSetupPage } from './pages/ipd';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
 import { DepartmentsPage } from './pages/departments';
 import { DoctorsPage } from './pages/doctors';
@@ -98,6 +99,8 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Queue', to: '/queue', visible: access.has('appointment:view') },
     { label: 'Visits', to: '/visits', visible: access.has('encounter:view') },
     { label: 'My patients', to: '/worklist', visible: access.has('consultation:conduct') },
+    { label: 'Admissions', to: '/admissions', visible: access.has('ipd:view') },
+    { label: 'Bed board', to: '/beds', visible: access.has('ipd:view') },
     {
       label: 'Laboratory',
       to: '/lab',
@@ -127,6 +130,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       ),
     },
     { label: 'Finance reports', to: '/finance-reports', visible: access.has('finance_report:view') },
+    { label: 'IPD reports', to: '/ipd-reports', visible: access.has('ipd:view') },
     { label: 'Revenue share', to: '/revenue-share', visible: access.has('revenue_share:manage') },
     { label: 'My revenue share', to: '/my-share', visible: access.has('revenue_share:view_own') },
     { label: 'Waitlist', to: '/waitlist', visible: access.has('appointment:view') },
@@ -141,6 +145,11 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Clinical templates', to: '/clinical-templates', visible: access.has('master:view') },
     { label: 'Investigations setup', to: '/investigations-setup', visible: access.has('master:view') },
     { label: 'Pharmacy setup', to: '/pharmacy-setup', visible: access.has('store:manage') },
+    {
+      label: 'Ward set-up',
+      to: '/ward-setup',
+      visible: access.has('ward:manage') || (access.has('master:edit') && access.has('ipd:view')),
+    },
     { label: 'Privacy notice', to: '/privacy-notice', visible: access.has('privacy_notice:edit') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
@@ -308,6 +317,18 @@ const routes = [
     component: InvestigationsSetupPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/bills', component: BillsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/beds', component: BedBoardPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/admissions', component: AdmissionsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/admissions/$id',
+    component: function Admission() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <AdmissionPage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/ward-setup', component: WardSetupPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/ipd-reports', component: IpdReportsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/pharmacy', component: PharmacyPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/stock', component: StockPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/purchasing', component: PurchasingPage }),
