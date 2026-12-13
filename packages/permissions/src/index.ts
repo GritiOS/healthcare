@@ -89,7 +89,8 @@ export const TENANT_PERMISSIONS = {
   'ward:manage': 'Bed categories, wards and beds; block and unblock beds',
   'ipd:view': 'Bed board, inpatient census and chart, IPD reports',
   'admission:request': 'Advise admission from a visit',
-  'admission:manage': 'Admit, assign and transfer beds, change the treating doctor or department, cancel and complete discharges',
+  'admission:manage':
+    'Admit, assign and transfer beds, change the treating doctor or department, cancel and complete discharges',
   'bed:housekeeping': 'Mark beds cleaned after a patient leaves',
   'discharge:initiate': 'Initiate and revoke a discharge',
   'discharge:allow_due': 'Discharge a patient with an amount left due',
