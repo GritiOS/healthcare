@@ -129,14 +129,16 @@ export type BillStatus = (typeof BILL_STATUSES)[number];
 export const chargeSchema = z.object({
   id: z.string(),
   encounterId: z.string(),
-  service: z.object({ id: z.string(), code: z.string() }),
+  /** Null for medicines supplied to a ward (origin `medicine`). */
+  service: z.object({ id: z.string(), code: z.string() }).nullable(),
+  medicineId: z.string().nullable(),
   description: z.string(),
   quantity: z.number().int(),
   unitPriceMinor: z.number().int(),
   amountMinor: z.number().int(),
   taxRateBp: z.number().int(),
   taxMinor: z.number().int(),
-  origin: z.enum(['consultation', 'manual', 'order', 'bed']),
+  origin: z.enum(['consultation', 'manual', 'order', 'bed', 'medicine']),
   /** Doctor the charge is attributed to for revenue share (R13-11). */
   doctor: ref.nullable(),
   status: z.enum(['unbilled', 'billed', 'cancelled']),

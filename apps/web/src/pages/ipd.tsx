@@ -13,6 +13,7 @@ import type {
   IpdReportKind,
   PatientSummary,
   Ward,
+  DischargeClearance,
 } from '@hms/contracts';
 import { BED_STATUSES, DISCHARGE_TYPES, IPD_REPORTS } from '@hms/contracts';
 import {
@@ -700,6 +701,13 @@ type ChartDialog =
   | 'cancel'
   | null;
 
+const CLEARANCE_LABELS: Record<DischargeClearance, string> = {
+  summary: 'Discharge summary',
+  billing: 'Billing',
+  nursing: 'Nursing',
+  pharmacy: 'Pharmacy',
+};
+
 export function AdmissionPage({ id }: { id: string }) {
   const api = useApi();
   const access = useAccess();
@@ -1035,7 +1043,7 @@ export function AdmissionPage({ id }: { id: string }) {
                   {clearances.map((c) => (
                     <li key={c.key} className="flex items-center gap-2">
                       <Badge tone={c.met ? 'success' : 'warning'}>{c.met ? 'Cleared' : 'Pending'}</Badge>
-                      <span>{c.key === 'summary' ? 'Discharge summary' : 'Billing'}</span>
+                      <span>{CLEARANCE_LABELS[c.key]}</span>
                       <span className="text-slate-600">— {c.detail}</span>
                     </li>
                   ))}

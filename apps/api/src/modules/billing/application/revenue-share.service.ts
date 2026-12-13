@@ -173,10 +173,12 @@ export class RevenueShareService {
     chargeRows: ChargeRow[],
   ): Promise<number> {
     const byCharge = new Map(chargeRows.map((c) => [c.id, c]));
-    // Pharmacy lines have no charge and earn no share.
+    // Pharmacy lines and medicine charges have no service and earn no share.
     const attributed = lines.filter(
       (l): l is BillLineRow & { chargeId: string } =>
-        !!l.chargeId && !!byCharge.get(l.chargeId)?.doctorMembershipId,
+        !!l.chargeId &&
+        !!byCharge.get(l.chargeId)?.doctorMembershipId &&
+        !!byCharge.get(l.chargeId)?.serviceId,
     );
     if (!attributed.length) return 0;
     if (!(await this.entitlements.isFeatureEnabled(db, tenantId, 'revenue_share'))) return 0;
@@ -194,12 +196,12 @@ export class RevenueShareService {
       );
     if (!rules.length) return 0;
     const categories = await this.source.serviceCategories(db, [
-      ...new Set(attributed.map((l) => byCharge.get(l.chargeId)!.serviceId)),
+      ...new Set(attributed.map((l) => byCharge.get(l.chargeId)!.serviceId!)),
     ]);
     const rows: (typeof revenueShareAccruals.$inferInsert)[] = [];
     for (const line of attributed) {
       const charge = byCharge.get(line.chargeId)!;
-      const category = categories.get(charge.serviceId);
+      const category = categories.get(charge.serviceId!);
       const rank = (r: RevenueShareRuleRow) =>
         r.serviceId
           ? r.serviceId === charge.serviceId

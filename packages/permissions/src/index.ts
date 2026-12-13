@@ -94,6 +94,10 @@ export const TENANT_PERMISSIONS = {
   'bed:housekeeping': 'Mark beds cleaned after a patient leaves',
   'discharge:initiate': 'Initiate and revoke a discharge',
   'discharge:allow_due': 'Discharge a patient with an amount left due',
+  'medication_order:write': 'Order, change and stop inpatient medicines',
+  'mar:record': 'Record medicine doses given, held, refused or omitted',
+  'nursing:chart': 'Nursing notes, intake and output, and shift handovers',
+  'ward_supply:issue': 'Issue medicines to inpatients from the pharmacy and take returns',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -296,6 +300,7 @@ export const ROLE_TEMPLATES = {
       'ipd:view',
       'admission:request',
       'discharge:initiate',
+      'medication_order:write',
     ],
   },
   nurse: {
@@ -319,6 +324,8 @@ export const ROLE_TEMPLATES = {
       'result:view',
       'ipd:view',
       'bed:housekeeping',
+      'mar:record',
+      'nursing:chart',
     ],
   },
   lab_technician: {
@@ -404,6 +411,8 @@ export const ROLE_TEMPLATES = {
       'stock:receive',
       'stock:adjust',
       'purchase:order',
+      'ipd:view',
+      'ward_supply:issue',
     ],
   },
   billing_executive: {
@@ -470,6 +479,29 @@ export const ROLE_TEMPLATES = {
     description: 'Raises purchase orders with vendors.',
     defaultScope: 'hospital',
     permissions: [...BASE_VIEW, 'stock:view', 'purchase:order'],
+  },
+  nursing_supervisor: {
+    name: 'Nursing Supervisor',
+    description: 'Leads the nurses of a department: charting, medicines, handovers and beds.',
+    defaultScope: 'department',
+    permissions: [
+      ...BASE_VIEW,
+      'patient:view',
+      'patient:edit',
+      'patient_summary:edit',
+      'patient_document:create',
+      'encounter:view',
+      'clinical_document:view',
+      'vitals:record',
+      'order:view',
+      'prescription:view',
+      'specimen:collect',
+      'result:view',
+      'ipd:view',
+      'bed:housekeeping',
+      'mar:record',
+      'nursing:chart',
+    ],
   },
   hr_manager: {
     name: 'HR Manager',

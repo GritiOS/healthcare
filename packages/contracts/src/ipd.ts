@@ -174,7 +174,7 @@ export const ADMISSION_STATUSES = ['admitted', 'discharge_initiated', 'discharge
 export type AdmissionStatus = (typeof ADMISSION_STATUSES)[number];
 export const DISCHARGE_TYPES = ['normal', 'on_request', 'dama', 'referred', 'absconded', 'death'] as const;
 export type DischargeType = (typeof DISCHARGE_TYPES)[number];
-export const DISCHARGE_CLEARANCES = ['summary', 'billing'] as const;
+export const DISCHARGE_CLEARANCES = ['summary', 'billing', 'nursing', 'pharmacy'] as const;
 export type DischargeClearance = (typeof DISCHARGE_CLEARANCES)[number];
 
 const attendantSchema = z.object({
@@ -313,6 +313,7 @@ export const ADMISSION_EVENT_KINDS = [
   'discharge_initiated',
   'discharge_revoked',
   'due_allowed',
+  'pharmacy_cleared',
   'discharged',
   'cancelled',
 ] as const;

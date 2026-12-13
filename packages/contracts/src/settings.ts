@@ -28,6 +28,7 @@ const NUMBERING_DEFAULTS: [
   ['purchase_return', 'purchase returns', '{HOSPITAL}/PR/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
   ['stock_adjustment', 'stock adjustments', '{HOSPITAL}/ADJ/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
   ['admission', 'admissions', '{HOSPITAL}/IP/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['ward_supply', 'ward medicine supplies', '{HOSPITAL}/WS/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
 ];
 
 export const settingScopeTypeSchema = z.enum(['organization', 'hospital', 'branch']);
@@ -324,8 +325,18 @@ export const SETTING_DEFINITIONS = [
     key: 'ipd.dischargeClearances',
     description: 'What must be complete before a patient is discharged.',
     scopes: ['organization', 'hospital', 'branch'],
-    schema: z.array(z.enum(['summary', 'billing'])).max(2),
-    defaultValue: ['summary', 'billing'] as ('summary' | 'billing')[],
+    schema: z.array(z.enum(['summary', 'billing', 'nursing', 'pharmacy'])).max(4),
+    defaultValue: ['summary', 'billing', 'nursing', 'pharmacy'] as (
+      'summary' | 'billing' | 'nursing' | 'pharmacy'
+    )[],
+  }),
+  define({
+    key: 'nursing.lateEntryMinutes',
+    description:
+      'A medication or charting entry is marked late when it is recorded more than this many minutes after the time it describes.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.number().int().min(5).max(1440),
+    defaultValue: 60,
   }),
   define({
     key: 'report.footerNote',

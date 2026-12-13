@@ -25,3 +25,4 @@ export * from './billing';
 export * from './inventory';
 export * from './pharmacy';
 export * from './ipd';
+export * from './nursing';

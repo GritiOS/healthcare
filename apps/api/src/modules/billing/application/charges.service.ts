@@ -7,7 +7,7 @@ import { RequestContextStore } from '../../../platform/context';
 import { Db, newId } from '../../../platform/database';
 import { Errors } from '../../../platform/http';
 import { TariffsService } from '../../masters';
-import { lineTax } from '../domain/rules';
+import { inclusiveSplit, lineTax } from '../domain/rules';
 import { ChargeRow, charges } from '../infrastructure/schema';
 import { BillingSource } from './billing-source';
 
@@ -125,6 +125,98 @@ export class ChargesService {
       },
     });
     return row!;
+  }
+
+  /**
+   * Posts a medicine supplied to a ward (R14-22): priced at MRP with the tax included, so the amount is the taxable
+   * value worked back from MRP × quantity. System action: the supply's own permission check has already run.
+   */
+  async postMedicine(
+    db: Db,
+    tenantId: string,
+    ctx: ChargeContext,
+    input: {
+      medicineId: string;
+      description: string;
+      quantity: number;
+      mrpMinor: number;
+      taxRateBp: number;
+      sacHsn: string | null;
+    },
+  ): Promise<ChargeRow> {
+    const gross = input.mrpMinor * input.quantity;
+    const { taxable, tax } = inclusiveSplit(gross, input.taxRateBp);
+    const actor = actorId();
+    const [row] = await db
+      .insert(charges)
+      .values({
+        id: newId(),
+        tenantId,
+        hospitalId: ctx.hospitalId,
+        branchId: ctx.branchId,
+        patientId: ctx.patientId,
+        encounterId: ctx.encounterId,
+        serviceId: null,
+        medicineId: input.medicineId,
+        description: input.description,
+        quantity: input.quantity,
+        unitPriceMinor: input.mrpMinor,
+        taxRateBp: input.taxRateBp,
+        taxCode: input.taxRateBp > 0 ? 'GST' : null,
+        sacHsn: input.sacHsn,
+        amountMinor: taxable,
+        taxMinor: tax,
+        origin: 'medicine',
+        createdBy: actor,
+        updatedBy: actor,
+      })
+      .returning();
+    await this.audit.record(db, {
+      tenantId,
+      action: 'charge.posted',
+      resourceType: 'charge',
+      resourceId: row!.id,
+      branchId: ctx.branchId,
+      changes: {
+        encounterId: ctx.encounterId,
+        medicineId: input.medicineId,
+        quantity: input.quantity,
+        amountMinor: taxable,
+        origin: 'medicine',
+      },
+    });
+    return row!;
+  }
+
+  /**
+   * Cancels a charge as part of another document's own action (a ward return, R14-22). Returns false when the
+   * charge is no longer unbilled.
+   */
+  async cancelSystem(db: Db, tenantId: string, id: string, reason: string): Promise<boolean> {
+    const [after] = await db
+      .update(charges)
+      .set({
+        status: 'cancelled',
+        cancelReason: reason,
+        cancelledAt: new Date(),
+        cancelledBy: actorId(),
+        version: sql`${charges.version} + 1`,
+        updatedAt: new Date(),
+        updatedBy: actorId(),
+      })
+      .where(and(eq(charges.id, id), eq(charges.status, 'unbilled')))
+      .returning();
+    if (!after) return false;
+    await this.audit.record(db, {
+      tenantId,
+      action: 'charge.cancelled',
+      resourceType: 'charge',
+      resourceId: id,
+      branchId: after.branchId,
+      reason,
+      changes: { encounterId: after.encounterId, amountMinor: after.amountMinor, automatic: true },
+    });
+    return true;
   }
 
   async cancel(db: Db, tenantId: string, id: string, reason: string): Promise<Charge> {
@@ -249,7 +341,7 @@ export class ChargesService {
 
   async describe(db: Db, rows: ChargeRow[]): Promise<Charge[]> {
     const [codes, doctors] = await Promise.all([
-      this.source.serviceCodes(db, [...new Set(rows.map((r) => r.serviceId))]),
+      this.source.serviceCodes(db, [...new Set(rows.flatMap((r) => (r.serviceId ? [r.serviceId] : [])))]),
       this.source.members(
         db,
         rows.map((r) => r.doctorMembershipId),
@@ -258,7 +350,8 @@ export class ChargesService {
     return rows.map((r) => ({
       id: r.id,
       encounterId: r.encounterId,
-      service: { id: r.serviceId, code: codes.get(r.serviceId) ?? '' },
+      service: r.serviceId ? { id: r.serviceId, code: codes.get(r.serviceId) ?? '' } : null,
+      medicineId: r.medicineId,
       description: r.description,
       quantity: r.quantity,
       unitPriceMinor: r.unitPriceMinor,

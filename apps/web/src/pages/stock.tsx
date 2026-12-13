@@ -386,6 +386,8 @@ const MOVEMENT_LABEL: Record<Movement['kind'], string> = {
   purchase_return: 'Return to vendor',
   adjustment: 'Adjustment',
   write_off: 'Write-off',
+  ward_issue: 'Ward issue',
+  ward_return: 'Ward return',
 };
 
 function LedgerView({ batch }: { batch: Batch }) {

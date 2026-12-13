@@ -145,7 +145,10 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
             rowKey={(c) => c.id}
             empty="No charges. A visit type with a consultation service adds the fee automatically."
             columns={[
-              { header: 'Charge', cell: (c) => `${c.description} (${c.service.code})` },
+              {
+                header: 'Charge',
+                cell: (c) => (c.service ? `${c.description} (${c.service.code})` : c.description),
+              },
               { header: 'Qty', cell: (c) => c.quantity },
               { header: 'Rate', cell: (c) => formatMoney(c.unitPriceMinor) },
               {
