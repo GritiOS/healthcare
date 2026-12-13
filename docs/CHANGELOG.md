@@ -2,7 +2,17 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-13 – Phase 13B: Pharmacy, stock and purchase (awaiting approval)
+## 2026-12-13 – Phase 14: design
+
+### Added
+- `docs/phases/PHASE_14_IPD_NURSING.md`: IPD, nursing and emergency in three parts (14A wards, beds and IPD; 14B
+  nursing and inpatient medication; 14C emergency and medical records). Open decisions P14-1 (death records),
+  P14-2 (medico-legal forms), P14-3 (consent and DAMA wording), P14-4 (trial plan and bed limit).
+
+### Decided
+- Phase 13B approved (2026-12-13); Phase 13 is complete. P13-1 and P13-2 stay open.
+
+## 2026-12-13 – Phase 13B: Pharmacy, stock and purchase (approved)
 
 ### Added
 - Migration `0012_pharmacy_stock`: stores, vendors, reorder levels, batches, insert-only stock movements, purchase

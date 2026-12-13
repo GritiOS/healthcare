@@ -40,8 +40,8 @@ Rules: [DEVELOPMENT_STANDARDS.md](DEVELOPMENT_STANDARDS.md). Definition of done:
 | 10 | EMR & clinical assessment | Implementation | Done (approved 2026-12-12) |
 | 11 | Diagnosis & prescription | Implementation | Done (approved 2026-12-12) |
 | 12 | Laboratory & radiology | Implementation | Done (approved 2026-12-12) |
-| 13 | Billing & pharmacy | Implementation | 13A approved, 13B awaiting approval |
-| 14 | IPD & nursing | Implementation | Not started |
+| 13 | Billing & pharmacy | Implementation | Done (approved 2026-12-13) |
+| 14 | IPD & nursing | Implementation | 14A in progress |
 | 15 | Hospital operations | Implementation | Not started |
 | 16 | Analytics, enterprise, integrations & production readiness | Implementation | Not started |
 

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-13 · Current phase: **13 – Billing & pharmacy (13A approved; 13B awaiting approval)**
+Last updated: 2026-12-13 · Current phase: **14 – IPD, nursing & emergency (14A in progress)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -21,8 +21,8 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 10 | EMR & clinical assessment | Done | Approved 2026-12-12 |
 | 11 | Diagnosis & prescription | Done | Approved 2026-12-12 |
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
-| 13 | Billing & pharmacy | 13A approved; 13B awaiting approval | [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
-| 14 | IPD & nursing | Not started | — |
+| 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
+| 14 | IPD, nursing & emergency | 14A in progress | [design](phases/PHASE_14_IPD_NURSING.md) |
 | 15 | Hospital operations | Not started | — |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
 

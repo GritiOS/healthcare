@@ -8,6 +8,8 @@ Date: 2026-12-13 · Design: [PHASE_13_BILLING_PHARMACY.md](PHASE_13_BILLING_PHAR
 Part 13B is complete and ready for product-owner review. All acceptance criteria AC-B1 to AC-B7 pass. With 13A
 already approved, this completes Phase 13.
 
+Approved by the product owner on 2026-12-13. P13-1 and P13-2 stay open as tax and legal items.
+
 | Check | Result |
 |---|---|
 | Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
@@ -89,4 +91,4 @@ the organization's responsibility.
 
 ## 7. Next
 
-After approval: Phase 14 – IPD and nursing (design document first, then implementation).
+Phase 14 – IPD, nursing and emergency: [PHASE_14_IPD_NURSING.md](PHASE_14_IPD_NURSING.md).
