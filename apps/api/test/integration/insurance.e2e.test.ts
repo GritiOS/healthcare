@@ -103,8 +103,11 @@ beforeAll(async () => {
   t = await createTestApp();
   tenant = await registerTenant(t, tenantInput());
   other = await registerTenant(t, tenantInput());
-  const role = async (roleKey: string, scopeType = 'branch', scopeId = tenant.branchId) =>
-    (await addUser(t, tenant.id, [{ roleKey, scopeType, scopeId }])).agent;
+  const role = async (
+    roleKey: string,
+    scopeType: 'branch' | 'hospital' = 'branch',
+    scopeId = tenant.branchId,
+  ) => (await addUser(t, tenant.id, [{ roleKey, scopeType, scopeId }])).agent;
   billing = await role('billing_executive');
   insurance = await role('insurance_executive');
   accountant = await role('accountant', 'hospital', tenant.hospitalId);
