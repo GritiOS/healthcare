@@ -37,6 +37,18 @@ export interface TemplateVersionInfo {
  */
 @Injectable()
 export class ClinicalSource {
+  /** A surgery (Phase 15B) for operation notes and anaesthesia records. */
+  async surgery(
+    db: Db,
+    id: string,
+  ): Promise<{ id: string; number: string; encounterId: string; status: string } | null> {
+    const r = await db.execute<{ id: string; number: string; encounter_id: string; status: string }>(
+      sql`SELECT id, number, encounter_id, status FROM app.surgeries WHERE id = ${id}::uuid`,
+    );
+    const x = r.rows[0];
+    return x ? { id: x.id, number: x.number, encounterId: x.encounter_id, status: x.status } : null;
+  }
+
   async visit(db: Db, id: string): Promise<VisitInfo | null> {
     return (await this.visits(db, [id])).get(id) ?? null;
   }

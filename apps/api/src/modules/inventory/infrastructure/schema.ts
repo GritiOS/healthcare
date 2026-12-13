@@ -68,7 +68,9 @@ export type MovementKind =
   | 'adjustment'
   | 'write_off'
   | 'ward_issue'
-  | 'ward_return';
+  | 'ward_return'
+  | 'ot_issue'
+  | 'ot_return';
 export type MovementRef =
   | 'goods_receipt'
   | 'bill'
@@ -76,7 +78,9 @@ export type MovementRef =
   | 'purchase_return'
   | 'stock_adjustment'
   | 'ward_supply'
-  | 'ward_return';
+  | 'ward_return'
+  | 'ot_supply'
+  | 'ot_return';
 export const movements = app.table('stock_movements', {
   ...base(),
   storeId: uuid('store_id').notNull(),

@@ -29983,7 +29983,9 @@
                 "admission",
                 "ward_supply",
                 "preauth",
-                "claim"
+                "claim",
+                "surgery",
+                "ot_supply"
               ]
             }
           },
@@ -50848,7 +50850,8 @@
                         "manual",
                         "order",
                         "bed",
-                        "medicine"
+                        "medicine",
+                        "ot"
                       ]
                     },
                     "doctor": {
@@ -68749,7 +68752,8 @@
                               "manual",
                               "order",
                               "bed",
-                              "medicine"
+                              "medicine",
+                              "ot"
                             ]
                           },
                           "doctor": {
@@ -69664,7 +69668,8 @@
                         "manual",
                         "order",
                         "bed",
-                        "medicine"
+                        "medicine",
+                        "ot"
                       ]
                     },
                     "doctor": {
@@ -70763,7 +70768,9 @@
                               "diagnosis",
                               "prescription",
                               "progress_note",
-                              "discharge_summary"
+                              "discharge_summary",
+                              "operation_note",
+                              "anaesthesia_record"
                             ]
                           },
                           "title": {
@@ -71572,6 +71579,132 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "operation_note"
+                      },
+                      "content": {
+                        "type": "object",
+                        "properties": {
+                          "surgeryId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "preoperativeDiagnosis": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "postoperativeDiagnosis": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "procedure": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "findings": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "steps": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "specimens": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "bloodLoss": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "complications": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "implants": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "postoperativeInstructions": {
+                            "type": "string",
+                            "maxLength": 10000
+                          }
+                        },
+                        "required": [
+                          "surgeryId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "content"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "anaesthesia_record"
+                      },
+                      "content": {
+                        "type": "object",
+                        "properties": {
+                          "surgeryId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "preAnaesthesiaAssessment": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "technique": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "airway": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "drugs": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "fluids": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "monitoring": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "events": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "recovery": {
+                            "type": "string",
+                            "maxLength": 10000
+                          }
+                        },
+                        "required": [
+                          "surgeryId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "content"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "template_note"
                       },
                       "templateVersionId": {
@@ -71660,7 +71793,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -72166,7 +72301,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -72580,7 +72717,9 @@
                 "diagnosis",
                 "prescription",
                 "progress_note",
-                "discharge_summary"
+                "discharge_summary",
+                "operation_note",
+                "anaesthesia_record"
               ]
             }
           },
@@ -72629,7 +72768,9 @@
                               "diagnosis",
                               "prescription",
                               "progress_note",
-                              "discharge_summary"
+                              "discharge_summary",
+                              "operation_note",
+                              "anaesthesia_record"
                             ]
                           },
                           "title": {
@@ -73069,7 +73210,9 @@
                             "diagnosis",
                             "prescription",
                             "progress_note",
-                            "discharge_summary"
+                            "discharge_summary",
+                            "operation_note",
+                            "anaesthesia_record"
                           ]
                         },
                         "title": {
@@ -73473,7 +73616,9 @@
                               "diagnosis",
                               "prescription",
                               "progress_note",
-                              "discharge_summary"
+                              "discharge_summary",
+                              "operation_note",
+                              "anaesthesia_record"
                             ]
                           },
                           "title": {
@@ -73931,7 +74076,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -74378,7 +74525,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -74828,7 +74977,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -75291,7 +75442,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -75741,7 +75894,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -76191,7 +76346,9 @@
                         "diagnosis",
                         "prescription",
                         "progress_note",
-                        "discharge_summary"
+                        "discharge_summary",
+                        "operation_note",
+                        "anaesthesia_record"
                       ]
                     },
                     "title": {
@@ -76626,7 +76783,9 @@
                               "diagnosis",
                               "prescription",
                               "progress_note",
-                              "discharge_summary"
+                              "discharge_summary",
+                              "operation_note",
+                              "anaesthesia_record"
                             ]
                           },
                           "title": {
@@ -77079,7 +77238,9 @@
                               "diagnosis",
                               "prescription",
                               "progress_note",
-                              "discharge_summary"
+                              "discharge_summary",
+                              "operation_note",
+                              "anaesthesia_record"
                             ]
                           },
                           "title": {
@@ -92871,7 +93032,9 @@
                               "adjustment",
                               "write_off",
                               "ward_issue",
-                              "ward_return"
+                              "ward_return",
+                              "ot_issue",
+                              "ot_return"
                             ]
                           },
                           "quantity": {

@@ -51,11 +51,13 @@ export class ChargesService {
     input: {
       serviceId: string;
       quantity: number;
-      origin: 'consultation' | 'manual' | 'order' | 'bed';
+      origin: 'consultation' | 'manual' | 'order' | 'bed' | 'ot';
       /** Doctor credited with the service for revenue share (R13-11). */
       doctorId?: string | null;
       /** Line text instead of the service name (bed days carry the date, R14-7). */
       description?: string;
+      /** Name of the package that covers this service (R15-26): posted at zero, with or without a tariff. */
+      includedIn?: string;
     },
   ): Promise<ChargeRow | null> {
     const service = await this.source.service(db, input.serviceId);
@@ -72,7 +74,7 @@ export class ChargesService {
       patientCategoryId:
         (await this.source.pricingCategory(db, ctx.encounterId, patient?.categoryId ?? null)) ?? undefined,
     });
-    if (!tariff) {
+    if (!tariff && !input.includedIn) {
       if (input.origin === 'consultation' || input.origin === 'order') return null;
       throw Errors.validation([
         {
@@ -84,7 +86,8 @@ export class ChargesService {
     }
     if (input.doctorId && input.origin === 'manual' && !(await this.source.isMember(db, input.doctorId)))
       throw Errors.validation([{ field: 'doctorId', code: 'not_found', message: 'Doctor not found.' }]);
-    const amount = tariff.amountMinor * input.quantity;
+    const unit = input.includedIn ? 0 : tariff!.amountMinor;
+    const amount = unit * input.quantity;
     const actor = actorId();
     const [row] = await db
       .insert(charges)
@@ -96,15 +99,17 @@ export class ChargesService {
         patientId: ctx.patientId,
         encounterId: ctx.encounterId,
         serviceId: service.id,
-        description: input.description ?? service.name,
+        description: (
+          (input.description ?? service.name) + (input.includedIn ? ` (in package ${input.includedIn})` : '')
+        ).slice(0, 200),
         quantity: input.quantity,
-        unitPriceMinor: tariff.amountMinor,
+        unitPriceMinor: unit,
         taxRateBp: service.taxRateBp,
         taxCode: service.taxCode,
         sacHsn: service.sacHsn,
         amountMinor: amount,
         taxMinor: lineTax(amount, service.taxRateBp),
-        tariffId: tariff.id,
+        tariffId: tariff?.id ?? null,
         origin: input.origin,
         doctorMembershipId: input.doctorId ?? null,
         createdBy: actor,

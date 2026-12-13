@@ -8,6 +8,8 @@ import {
   consultationNoteContentSchema,
   dischargeSummaryContentSchema,
   progressNoteContentSchema,
+  operationNoteContentSchema,
+  anaesthesiaRecordContentSchema,
   CreateClinicalDocumentInput,
   SignClinicalDocumentInput,
   DiagnosisEntry,
@@ -49,12 +51,16 @@ const OPEN_VISIT = ['arrived', 'in_progress', 'on_hold'];
 const ONE_PER_VISIT = ['consultation_note', 'diagnosis', 'prescription', 'discharge_summary'];
 /** Kinds written only during an inpatient stay (R14-8, R14-10). */
 const INPATIENT_ONLY = ['progress_note', 'discharge_summary'];
+/** Kinds written for a surgery (R15-24): one current document per surgery, by any doctor of the team. */
+const SURGERY_KINDS = ['operation_note', 'anaesthesia_record'];
 const TITLES: Record<string, string> = {
   consultation_note: 'Consultation note',
   diagnosis: 'Diagnosis',
   prescription: 'Prescription',
   progress_note: 'Progress note',
   discharge_summary: 'Discharge summary',
+  operation_note: 'Operation note',
+  anaesthesia_record: 'Anaesthesia record',
 };
 /** Stored diagnosis entries are turned back into input entries before they are checked again. */
 const diagnosisInput = (content: unknown) => {
@@ -365,6 +371,21 @@ export class ClinicalDocumentsService {
       return c;
     }
     if (kind === 'progress_note') return parse(progressNoteContentSchema, content, 'content');
+    if (kind === 'operation_note' || kind === 'anaesthesia_record') {
+      const c = parse(
+        kind === 'operation_note' ? operationNoteContentSchema : anaesthesiaRecordContentSchema,
+        content,
+        'content',
+      );
+      if (
+        complete &&
+        !Object.entries(c).some(([k, x]) => k !== 'surgeryId' && typeof x === 'string' && x.trim())
+      )
+        throw Errors.validation([
+          { field: 'content', code: 'empty', message: 'Write at least one section before signing.' },
+        ]);
+      return c;
+    }
     if (kind === 'discharge_summary') {
       const c = parse(dischargeSummaryContentSchema, content, 'content');
       if (complete && !Object.values(c).some((x) => typeof x === 'string' && x.trim()))
@@ -584,7 +605,12 @@ export class ClinicalDocumentsService {
     const v = await this.visit(db, encounterId, 'clinical_document:write');
     this.assertOpen(v);
     // R14-8: on an admission or an emergency visit any doctor with `clinical_document:write` writes notes.
-    if (v.type !== 'ipd' && v.type !== 'emergency' && v.doctorId !== actorId())
+    if (
+      v.type !== 'ipd' &&
+      v.type !== 'emergency' &&
+      !SURGERY_KINDS.includes(input.kind) &&
+      v.doctorId !== actorId()
+    )
       throw Errors.invalidTransition('Only the visit’s doctor writes its notes.');
     if (INPATIENT_ONLY.includes(input.kind) && v.type !== 'ipd')
       throw Errors.invalidTransition(`A ${TITLES[input.kind]!.toLowerCase()} is written on an admission.`);
@@ -606,6 +632,31 @@ export class ClinicalDocumentsService {
           code: input.kind === 'consultation_note' ? 'note_exists' : `${input.kind}_exists`,
           documentId: existing.id,
         });
+    } else if (SURGERY_KINDS.includes(input.kind)) {
+      const surgeryId = (input.content as { surgeryId: string }).surgeryId;
+      const surgery = await this.source.surgery(db, surgeryId);
+      if (!surgery || surgery.encounterId !== v.id)
+        throw Errors.validation([
+          { field: 'content.surgeryId', code: 'not_found', message: 'Surgery not found on this visit.' },
+        ]);
+      if (!['scheduled', 'in_progress', 'completed'].includes(surgery.status))
+        throw Errors.invalidTransition('Notes are written for a booked, running or completed surgery.');
+      const [existing] = await db
+        .select({ id: clinicalDocuments.id })
+        .from(clinicalDocuments)
+        .where(
+          and(
+            eq(clinicalDocuments.kind, input.kind),
+            sql`${clinicalDocuments.content} ->> 'surgeryId' = ${surgeryId}`,
+            inArray(clinicalDocuments.status, ['draft', 'final']),
+          ),
+        );
+      if (existing)
+        throw Errors.conflict(`This surgery already has an ${title.toLowerCase()}.`, {
+          code: `${input.kind}_exists`,
+          documentId: existing.id,
+        });
+      title = `${title} – ${surgery.number}`;
     } else if (input.kind === 'template_note') {
       const t = (await this.source.templateVersions(db, [input.templateVersionId])).get(
         input.templateVersionId,
