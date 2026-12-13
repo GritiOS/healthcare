@@ -273,7 +273,7 @@ export const wardSupplyQueueSchema = z.object({
     }),
   ),
 });
-export const wardSupplyQueueQuerySchema = z.object({ branchId: z.uuid().optional() });
+export const wardSupplyQueueQuerySchema = z.object({ branchId: z.uuid() });
 
 // ------------------------------------------------------------------------------------------------ intake and output (R14-23)
 export const INTAKE_ROUTES = ['oral', 'iv', 'tube', 'blood', 'other'] as const;

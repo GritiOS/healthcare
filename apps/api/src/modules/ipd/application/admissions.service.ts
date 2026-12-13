@@ -36,6 +36,9 @@ import {
 } from '../infrastructure/schema';
 import { BedChargesService } from './bed-charges.service';
 import { actorId, iso, IpdSource } from './ipd-source';
+import { MedicationService } from './medication.service';
+import { NursingService } from './nursing.service';
+import { WardSupplyService } from './ward-supply.service';
 import { WardsService } from './wards.service';
 
 const OPEN = ['admitted', 'discharge_initiated'] as const;
@@ -63,6 +66,9 @@ export class AdmissionsService {
     private readonly wardsService: WardsService,
     private readonly bedCharges: BedChargesService,
     private readonly source: IpdSource,
+    private readonly medication: MedicationService,
+    private readonly nursing: NursingService,
+    private readonly wardSupply: WardSupplyService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------ access
@@ -558,6 +564,10 @@ export class AdmissionsService {
               : 'Bills settled.',
       });
     }
+    if (required.includes('nursing'))
+      out.push({ key: 'nursing', ...(await this.nursing.clearance(db, tenantId, a)) });
+    if (required.includes('pharmacy'))
+      out.push({ key: 'pharmacy', ...(await this.wardSupply.clearance(db, a)) });
     return out;
   }
 
@@ -1025,6 +1035,8 @@ export class AdmissionsService {
       const [bed] = await db.select().from(beds).where(eq(beds.id, stay.bedId)).for('update');
       await this.wardsService.setOccupancy(db, bed!, 'cleaning', null);
     }
+    // Medication orders end with the stay (R14-20).
+    await this.medication.stopAll(db, tenantId, a, 'Patient discharged', now);
     await this.encounters.finishInpatient(db, tenantId, a.encounterId, now);
     const after = await this.save(db, a, {
       status: 'discharged',
@@ -1042,9 +1054,9 @@ export class AdmissionsService {
   async cancel(db: Db, tenantId: string, id: string, version: number, reason: string) {
     const a = await this.locked(db, id, 'admission:manage', version);
     const care = await this.source.careRecorded(db, a.encounterId);
-    if (care.signed || care.orders)
+    if (care.signed || care.orders || care.medication)
       throw Errors.invalidTransition(
-        'Care has been recorded on this admission (signed notes or orders). Discharge it instead.',
+        'Care has been recorded on this admission (signed notes, orders or medication). Discharge it instead.',
       );
     if (await this.bills.hasValidBills(db, a.encounterId))
       throw Errors.invalidTransition('This admission has a bill. Cancel the bill first.');

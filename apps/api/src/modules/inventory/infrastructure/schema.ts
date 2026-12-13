@@ -61,8 +61,22 @@ export const batches = app.table('stock_batches', {
 export type BatchRow = typeof batches.$inferSelect;
 
 export type MovementKind =
-  'receipt' | 'sale' | 'sale_return' | 'purchase_return' | 'adjustment' | 'write_off';
-export type MovementRef = 'goods_receipt' | 'bill' | 'credit_note' | 'purchase_return' | 'stock_adjustment';
+  | 'receipt'
+  | 'sale'
+  | 'sale_return'
+  | 'purchase_return'
+  | 'adjustment'
+  | 'write_off'
+  | 'ward_issue'
+  | 'ward_return';
+export type MovementRef =
+  | 'goods_receipt'
+  | 'bill'
+  | 'credit_note'
+  | 'purchase_return'
+  | 'stock_adjustment'
+  | 'ward_supply'
+  | 'ward_return';
 export const movements = app.table('stock_movements', {
   ...base(),
   storeId: uuid('store_id').notNull(),

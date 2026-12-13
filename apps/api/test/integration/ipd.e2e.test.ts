@@ -148,6 +148,8 @@ beforeAll(async () => {
     'hours',
   );
   await setting('general.timeZone', TZ);
+  // Phase 14A scope: the nursing and pharmacy clearances (14B) are covered in nursing.e2e.test.ts.
+  await setting('ipd.dischargeClearances', ['summary', 'billing']);
   m.medicine = await create(api(), '/api/v1/departments', {
     branchId: tenant.branchId,
     code: `MED${CODE()}`.slice(0, 12),

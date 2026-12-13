@@ -1,4 +1,4 @@
-import { bigint, boolean, date, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { AdmissionStatus, BedStatus, DischargeType } from '@hms/contracts';
 import { standardColumns } from '../../../platform/database';
 
@@ -105,6 +105,8 @@ export const admissions = app.table('admissions', {
   dueAllowedBy: uuid('due_allowed_by'),
   dischargedAt: ts('discharged_at'),
   dischargedBy: uuid('discharged_by'),
+  pharmacyClearedAt: ts('pharmacy_cleared_at'),
+  pharmacyClearedBy: uuid('pharmacy_cleared_by'),
   cancelReason: text('cancel_reason'),
   cancelledAt: ts('cancelled_at'),
   cancelledBy: uuid('cancelled_by'),
@@ -133,6 +135,7 @@ export type AdmissionEventKind =
   | 'discharge_initiated'
   | 'discharge_revoked'
   | 'due_allowed'
+  | 'pharmacy_cleared'
   | 'discharged'
   | 'cancelled';
 export const admissionEvents = app.table('admission_events', {
@@ -157,3 +160,144 @@ export const bedDayCharges = app.table('bed_day_charges', {
   createdBy: uuid('created_by'),
 });
 export type BedDayChargeRow = typeof bedDayCharges.$inferSelect;
+
+// ------------------------------------------------------------------------------------------------ Phase 14B (migration 0014)
+const money = (name: string) => bigint(name, { mode: 'number' });
+const errorMark = () => ({
+  errorAt: ts('error_at'),
+  errorBy: uuid('error_by'),
+  errorReason: text('error_reason'),
+});
+
+export const medicationFrequencies = app.table('medication_frequencies', {
+  ...base(),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  times: text('times').array().notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  ...standardColumns(),
+});
+export type MedicationFrequencyRow = typeof medicationFrequencies.$inferSelect;
+
+export const medicationOrders = app.table('medication_orders', {
+  ...base(),
+  hospitalId: uuid('hospital_id').notNull(),
+  branchId: uuid('branch_id').notNull(),
+  admissionId: uuid('admission_id').notNull(),
+  encounterId: uuid('encounter_id').notNull(),
+  patientId: uuid('patient_id').notNull(),
+  medicineId: uuid('medicine_id'),
+  medicineName: text('medicine_name').notNull(),
+  dose: text('dose').notNull(),
+  route: text('route').notNull(),
+  frequencyId: uuid('frequency_id'),
+  prn: boolean('prn').notNull().default(false),
+  prnIndication: text('prn_indication'),
+  startAt: ts('start_at').notNull(),
+  endAt: ts('end_at'),
+  instructions: text('instructions'),
+  replacesOrderId: uuid('replaces_order_id'),
+  orderedBy: uuid('ordered_by').notNull(),
+  stoppedAt: ts('stopped_at'),
+  stoppedBy: uuid('stopped_by'),
+  stopReason: text('stop_reason'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+export type MedicationOrderRow = typeof medicationOrders.$inferSelect;
+
+export const medicationAdministrations = app.table('medication_administrations', {
+  ...base(),
+  admissionId: uuid('admission_id').notNull(),
+  orderId: uuid('order_id').notNull(),
+  scheduledAt: ts('scheduled_at'),
+  outcome: text('outcome').$type<'given' | 'held' | 'refused' | 'omitted'>().notNull(),
+  actualAt: ts('actual_at').notNull(),
+  recordedAt: ts('recorded_at').notNull().defaultNow(),
+  dose: text('dose'),
+  batchId: uuid('batch_id'),
+  reason: text('reason'),
+  lateMinutes: integer('late_minutes'),
+  recordedBy: uuid('recorded_by').notNull(),
+  ...errorMark(),
+});
+export type MedicationAdministrationRow = typeof medicationAdministrations.$inferSelect;
+
+export const wardSupplies = app.table('ward_supplies', {
+  ...base(),
+  number: text('number').notNull(),
+  hospitalId: uuid('hospital_id').notNull(),
+  branchId: uuid('branch_id').notNull(),
+  storeId: uuid('store_id').notNull(),
+  admissionId: uuid('admission_id').notNull(),
+  encounterId: uuid('encounter_id').notNull(),
+  patientId: uuid('patient_id').notNull(),
+  issuedAt: ts('issued_at').notNull().defaultNow(),
+  issuedBy: uuid('issued_by').notNull(),
+});
+export type WardSupplyRow = typeof wardSupplies.$inferSelect;
+
+export const wardSupplyLines = app.table('ward_supply_lines', {
+  ...base(),
+  supplyId: uuid('supply_id').notNull(),
+  lineNo: integer('line_no').notNull(),
+  orderId: uuid('order_id').notNull(),
+  medicineId: uuid('medicine_id').notNull(),
+  batchId: uuid('batch_id').notNull(),
+  quantity: integer('quantity').notNull(),
+  mrpMinor: money('mrp_minor').notNull(),
+  taxRateBp: integer('tax_rate_bp').notNull(),
+  chargeId: uuid('charge_id').notNull(),
+});
+export type WardSupplyLineRow = typeof wardSupplyLines.$inferSelect;
+
+export const wardSupplyReturns = app.table('ward_supply_returns', {
+  ...base(),
+  admissionId: uuid('admission_id').notNull(),
+  supplyLineId: uuid('supply_line_id').notNull(),
+  quantity: integer('quantity').notNull(),
+  reason: text('reason').notNull(),
+  chargeId: uuid('charge_id'),
+  returnedAt: ts('returned_at').notNull().defaultNow(),
+  returnedBy: uuid('returned_by').notNull(),
+});
+export type WardSupplyReturnRow = typeof wardSupplyReturns.$inferSelect;
+
+export const intakeOutputEntries = app.table('intake_output_entries', {
+  ...base(),
+  admissionId: uuid('admission_id').notNull(),
+  kind: text('kind').$type<'intake' | 'output'>().notNull(),
+  route: text('route').notNull(),
+  volumeMl: integer('volume_ml').notNull(),
+  note: text('note'),
+  actualAt: ts('actual_at').notNull(),
+  recordedAt: ts('recorded_at').notNull().defaultNow(),
+  lateMinutes: integer('late_minutes'),
+  recordedBy: uuid('recorded_by').notNull(),
+  ...errorMark(),
+});
+export type IntakeOutputRow = typeof intakeOutputEntries.$inferSelect;
+
+export const nursingNotes = app.table('nursing_notes', {
+  ...base(),
+  admissionId: uuid('admission_id').notNull(),
+  kind: text('kind').$type<'assessment' | 'care_plan' | 'note'>().notNull(),
+  text: text('text').notNull(),
+  actualAt: ts('actual_at').notNull(),
+  recordedAt: ts('recorded_at').notNull().defaultNow(),
+  lateMinutes: integer('late_minutes'),
+  recordedBy: uuid('recorded_by').notNull(),
+  ...errorMark(),
+});
+export type NursingNoteRow = typeof nursingNotes.$inferSelect;
+
+export const wardHandovers = app.table('ward_handovers', {
+  ...base(),
+  branchId: uuid('branch_id').notNull(),
+  wardId: uuid('ward_id').notNull(),
+  shiftDate: date('shift_date', { mode: 'string' }).notNull(),
+  shift: text('shift').$type<'morning' | 'evening' | 'night'>().notNull(),
+  note: text('note').notNull(),
+  writtenAt: ts('written_at').notNull().defaultNow(),
+  writtenBy: uuid('written_by').notNull(),
+});
+export type WardHandoverRow = typeof wardHandovers.$inferSelect;

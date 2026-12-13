@@ -159,13 +159,17 @@ export class IpdSource {
     return (await this.encounters(db, [id])).get(id) ?? null;
   }
 
-  /** Signed or draft clinical documents and orders on the encounter (R14-12 cancellation rule). */
-  async careRecorded(db: Db, encounterId: string): Promise<{ signed: number; orders: number }> {
-    const r = await db.execute<{ signed: number; orders: number }>(
+  /** Signed clinical documents, orders and medication orders on the encounter (R14-12 cancellation rule). */
+  async careRecorded(
+    db: Db,
+    encounterId: string,
+  ): Promise<{ signed: number; orders: number; medication: number }> {
+    const r = await db.execute<{ signed: number; orders: number; medication: number }>(
       sql`SELECT (SELECT count(*)::int FROM app.clinical_documents
                    WHERE encounter_id = ${encounterId} AND status IN ('final', 'superseded')) AS signed,
                  (SELECT count(*)::int FROM app.service_orders
-                   WHERE encounter_id = ${encounterId} AND status <> 'cancelled') AS orders`,
+                   WHERE encounter_id = ${encounterId} AND status <> 'cancelled') AS orders,
+                 (SELECT count(*)::int FROM app.medication_orders WHERE encounter_id = ${encounterId}) AS medication`,
     );
     return r.rows[0]!;
   }
