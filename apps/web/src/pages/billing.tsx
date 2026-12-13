@@ -8,6 +8,7 @@ import type {
   PaymentMode,
   Visit,
   VisitBilling,
+  VisitInsurance,
 } from '@hms/contracts';
 import { PAYMENT_MODES } from '@hms/contracts';
 import {
@@ -268,7 +269,13 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
                   {bill.payer &&
                     `${bill.payer.name} pays ${formatMoney(bill.payer.amountMinor)}, received ${formatMoney(
                       bill.payer.paidMinor,
-                    )}, due ${formatMoney(bill.payer.balanceMinor)} · Patient due ${formatMoney(
+                    )}${bill.payer.tdsMinor ? `, TDS ${formatMoney(bill.payer.tdsMinor)}` : ''}${
+                      bill.payer.movedMinor ? `, moved to patient ${formatMoney(bill.payer.movedMinor)}` : ''
+                    }${
+                      bill.payer.writtenOffMinor
+                        ? `, written off ${formatMoney(bill.payer.writtenOffMinor)}`
+                        : ''
+                    }, due ${formatMoney(bill.payer.balanceMinor)} · Patient due ${formatMoney(
                       bill.patientBalanceMinor,
                     )}`}
                 </p>
@@ -393,7 +400,7 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
       </Dialog>
       <Dialog open={dialog?.kind === 'issue'} title="Issue bill" onClose={() => setDialog(null)}>
         {dialog?.kind === 'issue' && b && (
-          <IssueBillForm visit={visit} unbilledMinor={b.unbilledMinor} onDone={refresh} />
+          <IssueBillForm visit={visit} unbilledMinor={b.unbilledMinor} onDone={() => void refresh()} />
         )}
       </Dialog>
       <Dialog open={dialog?.kind === 'credit'} title="Issue a credit note" onClose={() => setDialog(null)}>
@@ -491,15 +498,21 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
 const creditable = (bill: Bill) =>
   bill.status !== 'cancelled' && bill.lines.some((l) => l.amountMinor - l.creditedMinor > 0);
 
-/** Issue a bill for the visit's unbilled charges, with an optional discount and payer share (R13-1, R13-7). */
-function IssueBillForm({
+/**
+ * Issue a bill for the visit's unbilled charges, with an optional discount and payer share (R13-1, R13-7). The
+ * visit's payer is proposed, capped by its approved pre-authorization (R15-4, R15-6). An admission bills through its
+ * own path, which posts bed days first.
+ */
+export function IssueBillForm({
   visit,
   unbilledMinor,
   onDone,
+  path,
 }: {
   visit: Visit;
-  unbilledMinor: number;
-  onDone: () => void;
+  unbilledMinor: number | null;
+  onDone: (bill: Bill) => void;
+  path?: string;
 }) {
   const api = useApi();
   const access = useAccess();
@@ -507,8 +520,17 @@ function IssueBillForm({
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
   const [approvalId, setApprovalId] = useState('');
-  const [coverageId, setCoverageId] = useState('');
+  const [coverageId, setCoverageId] = useState(visit.payer?.coverageId ?? '');
   const [payerAmount, setPayerAmount] = useState('');
+  const [override, setOverride] = useState('');
+  const insurance = useQuery({
+    queryKey: ['visit-insurance', visit.id],
+    queryFn: () => api.get<VisitInsurance>(`/api/v1/visits/${visit.id}/insurance`),
+    enabled: access.has('insurance:view'),
+    retry: false,
+  });
+  const cap = insurance.data?.cap?.coverageId === coverageId ? insurance.data.cap : null;
+  const overCap = !!cap && toMinor(payerAmount) > cap.availableMinor;
   const patient = useQuery({
     queryKey: ['patient', visit.patient.id],
     queryFn: () => api.get<Patient>(`/api/v1/patients/${visit.patient.id}`),
@@ -537,19 +559,28 @@ function IssueBillForm({
             reason: reason.trim(),
             approvalId: approvalId || undefined,
           },
-    payer: coverageId ? { coverageId, amountMinor: toMinor(payerAmount) } : undefined,
+    payer: coverageId
+      ? {
+          coverageId,
+          amountMinor: toMinor(payerAmount),
+          overrideReason: overCap && override.trim() ? override.trim() : undefined,
+        }
+      : undefined,
   };
   const m = useMutation({
-    mutationFn: () => api.post<Bill>(`/api/v1/visits/${visit.id}/bills`, body),
+    mutationFn: () => api.post<Bill>(path ?? `/api/v1/visits/${visit.id}/bills`, body),
     onSuccess: onDone,
   });
   const valid =
     (discount === 'none' ||
       (discountValue > 0 && (discount === 'amount' || discountValue <= 100) && reason.trim().length >= 3)) &&
-    (!coverageId || toMinor(payerAmount) > 0);
+    (!coverageId || toMinor(payerAmount) > 0) &&
+    (!overCap || override.trim().length >= 3);
   return (
     <div className="grid gap-4">
-      <p className="text-sm text-slate-700">Unbilled charges: {formatMoney(unbilledMinor)}</p>
+      {unbilledMinor !== null && (
+        <p className="text-sm text-slate-700">Unbilled charges: {formatMoney(unbilledMinor)}</p>
+      )}
       {access.has('bill:discount') && (
         <>
           <Field label="Discount">
@@ -626,6 +657,17 @@ function IssueBillForm({
                   onChange={(e) => setPayerAmount(e.target.value)}
                 />
               )}
+            </Field>
+          )}
+          {cap && (
+            <Alert tone={overCap ? 'warning' : 'info'}>
+              Approved pre-authorization {formatMoney(cap.approvedMinor)}, already billed{' '}
+              {formatMoney(cap.billedMinor)}: up to {formatMoney(cap.availableMinor)} for the payer.
+            </Alert>
+          )}
+          {overCap && access.has('claim:manage') && (
+            <Field label="Reason to exceed the approval">
+              {(f) => <Input {...f} value={override} onChange={(e) => setOverride(e.target.value)} />}
             </Field>
           )}
         </>

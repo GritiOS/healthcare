@@ -37,6 +37,9 @@ const ALLOWED_WHEN_READ_ONLY = [
   'mlc:record',
   'mrd:manage',
   'record:release',
+  'preauth:manage',
+  'claim:manage',
+  'claim:settle',
 ];
 
 /**

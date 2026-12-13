@@ -160,6 +160,8 @@ const DOC_LABELS: Record<(typeof DOCUMENT_TYPES)[number], string> = {
   stock_adjustment: 'Stock adjustment',
   admission: 'IPD admission',
   ward_supply: 'Ward medicine supply',
+  preauth: 'Pre-authorization',
+  claim: 'Insurance claim',
 };
 const RESET_LABELS = {
   never: 'Never',

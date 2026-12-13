@@ -24,6 +24,7 @@ import type { Page } from '../lib/data';
 import { addDays, browserToday, longDate, timeIn } from '../lib/time';
 import { BranchPicker, useBranchChoice, useScheduleDay } from './appointments';
 import { VisitBillingCard } from './billing';
+import { VisitInsuranceCard } from './insurance';
 import { PatientPicker } from './patient-picker';
 import { VisitClinical } from './clinical';
 import { CriticalResults } from './diagnostics';
@@ -691,6 +692,7 @@ export function VisitPage({ id }: { id: string }) {
             )}
           </Card>
           <VisitClinical visit={v} />
+          {access.has('insurance:view') && <VisitInsuranceCard visitId={v.id} />}
           {access.has('bill:view') && <VisitBillingCard visit={v} />}
         </div>
         <Card title="Previous visits">

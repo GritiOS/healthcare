@@ -1,4 +1,5 @@
 import type {
+  Visit,
   Admission,
   AdmissionDetail,
   AdmissionRequest,
@@ -46,6 +47,8 @@ import { ReasonDialog } from './common';
 import { PatientPicker } from './patient-picker';
 import { ageText, SEX_LABEL } from './patients';
 import { FrequenciesCard, InpatientCare } from './nursing';
+import { IssueBillForm } from './billing';
+import { VisitInsuranceCard } from './insurance';
 import { usePdf } from './prescribing';
 
 /**
@@ -710,6 +713,7 @@ type ChartDialog =
   | 'revoke'
   | 'allow-due'
   | 'cancel'
+  | 'bill'
   | null;
 
 const CLEARANCE_LABELS: Record<DischargeClearance, string> = {
@@ -964,11 +968,7 @@ export function AdmissionPage({ id }: { id: string }) {
                     </Button>
                   )}
                   {access.has('bill:create') && (
-                    <Button
-                      className="px-2 py-1 text-xs"
-                      busy={run.isPending && run.variables === 'bill'}
-                      onClick={() => run.mutate('bill')}
-                    >
+                    <Button className="px-2 py-1 text-xs" onClick={() => setDialog('bill')}>
                       Issue bill
                     </Button>
                   )}
@@ -990,6 +990,7 @@ export function AdmissionPage({ id }: { id: string }) {
               Issuing a bill first posts the bed days to date. Deposits are received on Cash &amp; deposits.
             </p>
           </Card>
+          {access.has('insurance:view') && <VisitInsuranceCard visitId={a.encounter.id} />}
           <Card
             title="Discharge"
             actions={
@@ -1133,6 +1134,14 @@ export function AdmissionPage({ id }: { id: string }) {
           await done();
         }}
       />
+      {dialog === 'bill' && (
+        <AdmissionBillDialog
+          admissionId={id}
+          encounterId={a.encounter.id}
+          onClose={() => setDialog(null)}
+          onDone={(number) => done(`Bill ${number} issued. Take payment on the visit page.`)}
+        />
+      )}
       <ReasonDialog
         title={dialog === 'cancel' ? 'Cancel this admission' : null}
         action="Cancel admission"
@@ -1144,6 +1153,41 @@ export function AdmissionPage({ id }: { id: string }) {
         }}
       />
     </>
+  );
+}
+
+/** Interim or final bill of an admission: bed days to date are posted first; payer share as on any visit. */
+function AdmissionBillDialog({
+  admissionId,
+  encounterId,
+  onClose,
+  onDone,
+}: {
+  admissionId: string;
+  encounterId: string;
+  onClose: () => void;
+  onDone: (number: string) => void;
+}) {
+  const api = useApi();
+  const visit = useQuery({
+    queryKey: ['visit', encounterId],
+    queryFn: () => api.get<Visit>(`/api/v1/visits/${encounterId}`),
+  });
+  return (
+    <Dialog open title="Issue bill" onClose={onClose}>
+      {visit.isError ? (
+        <Alert>{errorMessage(visit.error)}</Alert>
+      ) : !visit.data ? (
+        <Loading />
+      ) : (
+        <IssueBillForm
+          visit={visit.data}
+          unbilledMinor={null}
+          path={`/api/v1/admissions/${admissionId}/bills`}
+          onDone={(b) => onDone(b.number)}
+        />
+      )}
+    </Dialog>
   );
 }
 

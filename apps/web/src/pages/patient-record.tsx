@@ -43,6 +43,7 @@ import { PatientOrders, PatientPrescriptions } from './prescribing';
 import { PatientAppointments } from './appointments';
 import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
 import { ReasonDialog } from './common';
+import { usePayers } from './insurance';
 
 type Tab =
   | 'overview'
@@ -412,7 +413,7 @@ function OverviewTab({ patient: p, readOnly }: { patient: Patient; readOnly: boo
           rowKey={(c) => c.id}
           empty="No coverage recorded."
           columns={[
-            { header: 'Payer', cell: (c) => c.payerName },
+            { header: 'Payer', cell: (c) => c.payer?.name ?? c.payerName },
             { header: 'Policy', cell: (c) => c.policyNumber ?? '—' },
             { header: 'Member ID', cell: (c) => c.memberId ?? '—' },
             { header: 'Valid', cell: (c) => `${c.validFrom ?? '…'} – ${c.validTo ?? '…'}` },
@@ -557,6 +558,7 @@ function AddChildForm({
   );
   const clean = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
   const path = { identifier: 'identifiers', contact: 'contacts', coverage: 'coverages' }[kind];
+  const payers = usePayers(kind === 'coverage');
   return (
     <form
       className="grid gap-4"
@@ -572,7 +574,8 @@ function AddChildForm({
               : kind === 'contact'
                 ? clean
                 : {
-                    payerName: clean.payerName,
+                    payerId: clean.payerId,
+                    payerName: clean.payerId ? undefined : clean.payerName,
                     planName: clean.planName,
                     policyNumber: clean.policyNumber,
                     memberId: clean.memberId,
@@ -634,7 +637,27 @@ function AddChildForm({
       )}
       {kind === 'coverage' && (
         <>
-          {text('payerName', 'Insurer or scheme')}
+          {(payers.data?.data.length ?? 0) > 0 && (
+            <Field label="Payer" error={errors.payerId}>
+              {(f) => (
+                <Select
+                  {...f}
+                  value={(v.payerId as string) ?? ''}
+                  onChange={(e) => setV({ ...v, payerId: e.target.value })}
+                >
+                  <option value="">Not in the payer list</option>
+                  {payers
+                    .data!.data.filter((p) => p.isActive && p.kind !== 'tpa')
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
+            </Field>
+          )}
+          {!v.payerId && text('payerName', 'Insurer or scheme')}
           {text('planName', 'Plan')}
           {text('policyNumber', 'Policy number')}
           {text('memberId', 'Member ID')}
