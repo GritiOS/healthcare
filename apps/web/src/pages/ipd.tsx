@@ -744,7 +744,7 @@ export function AdmissionPage({ id }: { id: string }) {
     await refresh();
   };
   const run = useMutation({
-    mutationFn: async (action: 'receive' | 'complete' | 'bed-charges' | 'bill') => {
+    mutationFn: async (action: 'receive' | 'complete' | 'bed-charges') => {
       const a = detail.data!.admission;
       if (action === 'receive')
         return api.post(`/api/v1/admissions/${id}/receive`, {}, { version: a.version }).then(() => '');
@@ -752,13 +752,9 @@ export function AdmissionPage({ id }: { id: string }) {
         return api
           .post(`/api/v1/admissions/${id}/discharge/complete`, {}, { version: a.version })
           .then(() => 'The patient is discharged and the bed is sent for cleaning.');
-      if (action === 'bed-charges')
-        return api
-          .post<{ posted: number }>(`/api/v1/admissions/${id}/bed-charges`, {})
-          .then((r) => `${r.posted} bed day${r.posted === 1 ? '' : 's'} posted.`);
       return api
-        .post<{ number: string }>(`/api/v1/admissions/${id}/bills`, {})
-        .then((b) => `Bill ${b.number} issued. Take payment on the visit page.`);
+        .post<{ posted: number }>(`/api/v1/admissions/${id}/bed-charges`, {})
+        .then((r) => `${r.posted} bed day${r.posted === 1 ? '' : 's'} posted.`);
     },
     onSuccess: (m) => done(m),
     onError: (e) => {

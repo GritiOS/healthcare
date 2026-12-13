@@ -22,6 +22,12 @@ export async function createHttpApp(env: Env, opts: { logger?: boolean } = {}): 
   express.disable('x-powered-by');
   express.set('trust proxy', 1);
   app.use(helmet());
+  // API responses carry patient data and are never cached by browsers or proxies. This also stops a browser from
+  // revalidating a composite view with the `ETag` of its parent version (304 with a stale body).
+  app.use('/api', (_req: unknown, res: { setHeader(k: string, v: string): void }, next: () => void) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   // Browser apps call the API with a bearer token; the refresh cookie needs credentials and an allowed origin.
   app.enableCors({
     origin: env.CORS_ORIGINS,

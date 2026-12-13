@@ -259,6 +259,10 @@ describe('AC-3 pre-authorization', () => {
       requestedMinor: 100000,
     });
     expect(a.number).toMatch(/\/PA\//);
+    // The view is never cached: its ETag is the visit version, which a new pre-authorization does not change.
+    const view = await api().get(`/api/v1/visits/${visit.id}/insurance`);
+    expect(view.headers['cache-control']).toBe('no-store');
+    expect(view.body.preauthorizations).toMatchObject([{ id: a.id, status: 'draft' }]);
     a = await ok(
       await insurance
         .patch(`/api/v1/preauthorizations/${a.id}`)
@@ -374,15 +378,13 @@ describe('AC-3 pre-authorization', () => {
     const v = await create(api(), '/api/v1/visits/direct', { branchId: tenant.branchId, patientId: p.id });
     expect(
       (
-        await insurance
-          .post('/api/v1/preauthorizations')
-          .send({
-            encounterId: v.id,
-            coverageId: free.id,
-            requestedMinor: 1000,
-            diagnosis: 'x',
-            treatment: 'y',
-          })
+        await insurance.post('/api/v1/preauthorizations').send({
+          encounterId: v.id,
+          coverageId: free.id,
+          requestedMinor: 1000,
+          diagnosis: 'x',
+          treatment: 'y',
+        })
       ).status,
     ).toBe(422);
   });

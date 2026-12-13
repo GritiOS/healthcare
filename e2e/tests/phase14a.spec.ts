@@ -253,6 +253,10 @@ test.describe.serial('Phase 14A: wards, beds and admissions', () => {
     // Interim bill from the chart (bed days to date are posted first), paid from the deposit.
     await desk.goto(chartUrl);
     await card(desk, 'Billing').getByRole('button', { name: 'Issue bill' }).click();
+    await desk
+      .getByRole('dialog', { name: 'Issue bill' })
+      .getByRole('button', { name: 'Issue bill' })
+      .click();
     await expect(desk.getByText(/Bill .* issued/)).toBeVisible();
     await desk.goto(visitUrl);
     await desk.getByRole('button', { name: 'Pay from deposit' }).click();
@@ -281,6 +285,10 @@ test.describe.serial('Phase 14A: wards, beds and admissions', () => {
     // Final bill with the bed day, paid in cash; the desk completes the discharge.
     await desk.goto(chartUrl);
     await card(desk, 'Billing').getByRole('button', { name: 'Issue bill' }).click();
+    await desk
+      .getByRole('dialog', { name: 'Issue bill' })
+      .getByRole('button', { name: 'Issue bill' })
+      .click();
     await expect(desk.getByText(/Bill .* issued/)).toBeVisible();
     await desk.goto(visitUrl);
     await desk.getByRole('button', { name: 'Collect payment' }).click();
