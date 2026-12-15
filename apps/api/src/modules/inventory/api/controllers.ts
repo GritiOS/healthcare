@@ -255,7 +255,10 @@ export class StockController extends StockCoreController {
 
   @Put('reorder-levels')
   @RequirePermission('store:manage')
-  @ApiContract({ summary: 'Set the reorder level of a medicine or general item in a store', body: setReorderLevelSchema })
+  @ApiContract({
+    summary: 'Set the reorder level of a medicine or general item in a store',
+    body: setReorderLevelSchema,
+  })
   reorder(@ZBody(setReorderLevelSchema) body: SetReorderLevelInput) {
     return this.tx((db, t) => this.stores.setReorderLevel(db, t, body));
   }
@@ -693,7 +696,11 @@ export class IndentsController extends GeneralStoresController {
   @HttpCode(200)
   @RequirePermission('indent:create')
   @AllowWhenReadOnly()
-  @ApiContract({ summary: 'Withdraw an indent nothing was issued on', body: closeIndentSchema, response: indentSchema })
+  @ApiContract({
+    summary: 'Withdraw an indent nothing was issued on',
+    body: closeIndentSchema,
+    response: indentSchema,
+  })
   cancel(
     @Param('id', uuid) id: string,
     @ZBody(closeIndentSchema) body: Reason,
@@ -717,7 +724,11 @@ export class TransfersController extends StockCoreController {
 
   @Get()
   @RequirePermission('stock:view')
-  @ApiContract({ summary: 'Transfers into or out of a store', query: transferListQuerySchema, response: transferListSchema })
+  @ApiContract({
+    summary: 'Transfers into or out of a store',
+    query: transferListQuerySchema,
+    response: transferListSchema,
+  })
   list(@ZQuery(transferListQuerySchema) q: z.infer<typeof transferListQuerySchema>) {
     return this.tx((db) => this.transfers.list(db, q));
   }

@@ -24,6 +24,7 @@ import {
 } from './api/nursing.controllers';
 import { AdmissionAccess } from './application/admission-access';
 import { AdmissionsService } from './application/admissions.service';
+import { BedHousekeeping } from './application/bed-housekeeping';
 import { BedChargesService } from './application/bed-charges.service';
 import { EmergencyService } from './application/emergency.service';
 import { IpdPrintService } from './application/ipd-print.service';
@@ -59,6 +60,7 @@ import { WardsService } from './application/wards.service';
   ],
   providers: [
     IpdSource,
+    BedHousekeeping,
     WardsService,
     BedChargesService,
     AdmissionsService,
@@ -72,7 +74,7 @@ import { WardsService } from './application/wards.service';
     EmergencyService,
     MedicalRecordsService,
   ],
-  exports: [IpdJobs],
+  exports: [IpdJobs, BedHousekeeping],
 })
 export class IpdModule implements OnModuleInit {
   constructor(

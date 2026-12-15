@@ -30,6 +30,7 @@ import {
   WardRow,
   wards,
 } from '../infrastructure/schema';
+import { BedHousekeeping } from './bed-housekeeping';
 import { actorId, IpdSource } from './ipd-source';
 
 /** Bed categories, wards, beds and the bed board (R14-1 to R14-3). */
@@ -40,6 +41,7 @@ export class WardsService {
     private readonly audit: AuditService,
     private readonly entitlements: EntitlementService,
     private readonly source: IpdSource,
+    private readonly housekeeping: BedHousekeeping,
   ) {}
 
   // ------------------------------------------------------------------------------------------------ access
@@ -557,6 +559,7 @@ export class WardsService {
       branchId: bed.branchId,
       reason,
     });
+    if (action === 'clean') await this.housekeeping.cleaned(db, after);
     return (await this.describeBeds(db, [after]))[0]!;
   }
 
@@ -582,6 +585,7 @@ export class WardsService {
       })
       .where(eq(beds.id, bed.id))
       .returning();
+    if (status === 'cleaning') await this.housekeeping.cleaning(db, after!);
     return after!;
   }
 
@@ -599,6 +603,7 @@ export class WardsService {
       })
       .where(eq(beds.id, bed.id))
       .returning();
+    if (!caseId) await this.housekeeping.cleaning(db, after!);
     return after!;
   }
 }
