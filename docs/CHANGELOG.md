@@ -2,6 +2,35 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-15 – Phase 15C: Stores, assets and support services (awaiting approval)
+
+### Added
+- Migration `0018_stores`: general items; store kinds and department stores; stock rows, movements, reorder levels,
+  purchase, receipt, return and adjustment lines naming a medicine or an item; indents with issues; store transfers;
+  assets, maintenance schedules, breakdown tickets and work records; housekeeping tasks; ambulance trips; entitlement
+  `feature.module.stores` enabled by default.
+- General item master and purchasing of items through the same purchase orders and goods receipts as medicines
+  (R15-40, R15-41).
+- Indents from a department or ward to a store, issued in full or part (FEFO), closed, rejected or withdrawn;
+  consumption by department report (R15-42).
+- Transfers between stores of the organization, in transit until received, shortages recorded with a reason
+  (R15-43, ST-02).
+- Asset register, preventive and calibration schedules with a due list, breakdown tickets reported by staff, work
+  records; under-repair status while out of service; condemning (R15-44, R15-45).
+- Housekeeping tasks: a bed left by a patient creates a cleaning task, done makes the bed available; area tasks;
+  turnaround (R15-46).
+- Ambulance trips with odometer checks and an optional charge on the patient's visit (R15-47).
+- Web: General items, Indents, Store transfers, Assets and asset page, Housekeeping, Ambulance; store kind and
+  department in Pharmacy setup; purchase and receipt forms list medicines and items as articles.
+- Permissions `indent:create`, `indent:issue`, `stock:transfer`, `asset:view`, `asset:manage`, `asset:report`,
+  `housekeeping:view`, `housekeeping:manage`, `ambulance:view`, `ambulance:manage`; role templates Biomedical Engineer
+  and Housekeeping Supervisor (ROLE_PERMISSION_MATRIX §27).
+
+### Changed
+- The stock core opens with the pharmacy or the stores entitlement. MRP is required only for medicines.
+- Charges have a new origin `ambulance`. Beds entering cleaning notify housekeeping through the IPD module's
+  `BedHousekeeping` registry.
+
 ## 2026-12-13 – Phase 15B: Operation theatre (approved 2026-12-15)
 
 ### Added

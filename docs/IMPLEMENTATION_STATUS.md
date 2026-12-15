@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-13 · Current phase: **15 – Hospital operations (15A and 15B approved; 15C in progress)**
+Last updated: 2026-12-15 · Current phase: **15 – Hospital operations (15A and 15B approved; 15C awaiting approval)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -23,7 +23,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
 | 14 | IPD, nursing & emergency | Done | Approved 2026-12-13 · [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) · [14C review](phases/PHASE_14C_REVIEW.md) |
-| 15 | Hospital operations | In progress (15A approved 2026-12-13; 15B approved 2026-12-15; 15C in progress) | [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) |
+| 15 | Hospital operations | In progress (15A approved 2026-12-13; 15B approved 2026-12-15; 15C awaiting approval) | [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
 
 ## Modules and shared services
@@ -62,7 +62,10 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | AC Emergency – registration of known and unknown patients, hospital triage scale, emergency board with bays, doctor, medico-legal flag with audited access, dispositions (admit into IPD, refer, discharge, death, LAMA), cancellation | Done (Phase 14C) | Referral letter PDF not built; statutory MLC, death and LAMA forms pending (P14-1, P14-2, P14-3) |
 | AF Medical records – discharged-file checklist and review, deficiencies with ageing, request and release log, legal hold | Done (Phase 14C) | Record retention schedule and archiving not built (Phase 16) |
 | O Insurance & TPA – payer master with TPA and price list, coverage linked to a payer, payer on the visit, pre-authorizations with enhancements, approved cap on the payer share, claims, settlements with TDS and deductions moved to the patient or written off, reports with CSV | Done (Phase 15A) | Electronic claims (NHCX, PM-JAY, TPA portals) in Phase 16 (P15-3); TDS accounting entries in Phase 16 |
-| S Operation theatre – theatres, anaesthesia types, surgical safety checklist items, surgery packages with included services, surgery requests from an open visit, booking with theatre, surgeon and anaesthetist clash and leave checks, consent and checklist gate before start, times, operation note and anaesthesia record (draft, sign, amend), consumables and implants issued from a store with returns, package and procedure charges on completion, OT list and register with CSV | Done (Phase 15B) | Consent wording is the hospital's own (P15-4); consumables use the pharmacy item master until general stores in 15C; no instrument sterilisation tracking; anaesthesia monitoring devices not integrated |
+| S Operation theatre – theatres, anaesthesia types, surgical safety checklist items, surgery packages with included services, surgery requests from an open visit, booking with theatre, surgeon and anaesthetist clash and leave checks, consent and checklist gate before start, times, operation note and anaesthesia record (draft, sign, amend), consumables and implants issued from a store with returns, package and procedure charges on completion, OT list and register with CSV | Done (Phase 15B) | Consent wording is the hospital's own (P15-4); consumables use the pharmacy item master (general items are not issued to surgeries); no instrument sterilisation tracking; anaesthesia monitoring devices not integrated |
+| T Inventory & purchase (general stores) – general items, central and department stores, purchase and receipt of items, indents with issues and consumption by department, transfers between stores with shortages recorded | Done (Phase 15C) | Rate contracts and vendor quotations not built; barcode scanning in Phase 16 |
+| BE Housekeeping & biomedical – asset register, preventive and calibration schedules, breakdown tickets, work records, housekeeping tasks from bed cleaning and by hand with turnaround | Done (Phase 15C) | No laundry or linen tracking; no AMC contract documents |
+| BD Ambulance – vehicles as assets, trips with odometer, optional charge on the visit | Done (Phase 15C) | No GPS or dispatch integration |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |
