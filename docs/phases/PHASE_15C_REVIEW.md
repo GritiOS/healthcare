@@ -10,11 +10,11 @@ starts only after approval.
 
 | Check | Result |
 |---|---|
-| Build, type-check, lint, formatting (5 packages, 3 web apps) | RESULT_BUILD |
-| Module boundaries | RESULT_DEPS |
-| Unit and integration tests | RESULT_TESTS |
+| Build, type-check, lint, formatting (5 packages, 3 web apps) | Pass |
+| Module boundaries | Pass, 0 violations (378 modules) |
+| Unit and integration tests | **532 passed (API 440, contracts 83, permissions 6, UI 3)** |
 | New Phase 15C tests | 16 integration tests (`stores.e2e.test.ts`); the isolation test covers the new insert-only `indent_issues`, `indent_issue_lines` and `asset_work_records`; the pharmacy entitlement test now turns off both the pharmacy and the stores entitlement before expecting stock to be refused |
-| Browser end-to-end tests (Playwright) | RESULT_E2E |
+| Browser end-to-end tests (Playwright) | **26 passed (25 from Phases 04–15B, 1 new)** |
 | OpenAPI | Regenerated: 490 paths (32 new) |
 
 ## 2. Acceptance criteria
@@ -55,6 +55,7 @@ starts only after approval.
 | 5 | Draft tests expected `403` for a nurse raising an indent for another department, and a `received` status for a fully received PO. | Hidden departments answer `404` like every chained resource; a fully received PO is `closed`. |
 | 6 | Pharmacy sale, ward supply and OT issue could in principle pick an item batch. | Verified: all three allocate by medicine only. |
 | 7 | The 13B browser test looked for "Medicine n" labels. | Labels are "Article n"; the test was updated. |
+| 8 | The 15A insurance report test queried the UTC date, while reports follow the branch's time zone; it failed between midnight and 05:30 India time. | The test queries a day either side. |
 
 ## 5. Choices taken (recommended options)
 
