@@ -68,8 +68,16 @@ export class IndentsService {
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
     const [lines, issues] = await Promise.all([
-      db.select().from(indentLines).where(inArray(indentLines.indentId, ids)).orderBy(asc(indentLines.lineNo)),
-      db.select().from(indentIssues).where(inArray(indentIssues.indentId, ids)).orderBy(asc(indentIssues.issuedAt)),
+      db
+        .select()
+        .from(indentLines)
+        .where(inArray(indentLines.indentId, ids))
+        .orderBy(asc(indentLines.lineNo)),
+      db
+        .select()
+        .from(indentIssues)
+        .where(inArray(indentIssues.indentId, ids))
+        .orderBy(asc(indentIssues.issuedAt)),
     ]);
     const issueLines = issues.length
       ? await db
@@ -189,7 +197,10 @@ export class IndentsService {
     let branchId: string | null = null;
     if (input.departmentId) {
       const d = (await this.source.departments(db, [input.departmentId])).get(input.departmentId);
-      if (!d) throw Errors.validation([{ field: 'departmentId', code: 'not_found', message: 'Department not found.' }]);
+      if (!d)
+        throw Errors.validation([
+          { field: 'departmentId', code: 'not_found', message: 'Department not found.' },
+        ]);
       branchId = d.branchId;
     }
     if (input.wardId) {
@@ -197,7 +208,11 @@ export class IndentsService {
       if (!w) throw Errors.validation([{ field: 'wardId', code: 'not_found', message: 'Ward not found.' }]);
       if (branchId && w.branchId !== branchId)
         throw Errors.validation([
-          { field: 'wardId', code: 'mismatch', message: 'The ward is at another branch than the department.' },
+          {
+            field: 'wardId',
+            code: 'mismatch',
+            message: 'The ward is at another branch than the department.',
+          },
         ]);
       branchId = w.branchId;
     }
@@ -213,7 +228,9 @@ export class IndentsService {
       ]);
     const keys = input.lines.map((l) => l.medicineId ?? l.itemId);
     if (new Set(keys).size !== keys.length)
-      throw Errors.validation([{ field: 'lines', code: 'duplicate', message: 'An article is listed twice.' }]);
+      throw Errors.validation([
+        { field: 'lines', code: 'duplicate', message: 'An article is listed twice.' },
+      ]);
     const arts = await this.source.articles(db, input.lines);
     input.lines.forEach((l, i) => {
       const active = l.medicineId
@@ -270,7 +287,13 @@ export class IndentsService {
   }
 
   /** Issues stock against an indent (R15-42, ST-01). */
-  async issue(db: Db, tenantId: string, id: string, version: number, input: IssueIndentInput): Promise<Indent> {
+  async issue(
+    db: Db,
+    tenantId: string,
+    id: string,
+    version: number,
+    input: IssueIndentInput,
+  ): Promise<Indent> {
     const row = await this.load(db, id, true);
     const store = await this.stores.load(db, row.storeId, 'indent:issue', true);
     if (row.version !== version) throw Errors.versionMismatch();
@@ -300,9 +323,18 @@ export class IndentsService {
       let allocations: Allocation[];
       if (l.batchId) {
         const b = (await this.stock.lock(db, [l.batchId])).get(l.batchId);
-        if (!b || b.storeId !== store.id || (b.medicineId ?? null) !== line.medicineId || (b.itemId ?? null) !== line.itemId)
+        if (
+          !b ||
+          b.storeId !== store.id ||
+          (b.medicineId ?? null) !== line.medicineId ||
+          (b.itemId ?? null) !== line.itemId
+        )
           throw Errors.validation([
-            { field: `lines.${i}.batchId`, code: 'not_found', message: 'No such batch of this article in the store.' },
+            {
+              field: `lines.${i}.batchId`,
+              code: 'not_found',
+              message: 'No such batch of this article in the store.',
+            },
           ]);
         const free = b.quantity - (taken.get(b.id) ?? 0);
         if (b.blocked || this.stock.expired(b, day) || free < l.quantity)
@@ -414,7 +446,12 @@ export class IndentsService {
     if (row.version !== version) throw Errors.versionMismatch();
     if (row.status !== 'submitted')
       throw Errors.invalidTransition('Only an indent nothing was issued on can be cancelled.');
-    await this.save(db, row, { status: 'cancelled', closedAt: new Date(), closedBy: actorId(), closeReason: reason });
+    await this.save(db, row, {
+      status: 'cancelled',
+      closedAt: new Date(),
+      closedBy: actorId(),
+      closeReason: reason,
+    });
     await this.audit.record(db, {
       tenantId,
       action: 'indent.cancelled',

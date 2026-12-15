@@ -163,7 +163,9 @@ export class StockService {
           batches: list,
         };
       })
-      .sort((a, b) => (a.medicine?.name ?? a.item?.name ?? '').localeCompare(b.medicine?.name ?? b.item?.name ?? ''));
+      .sort((a, b) =>
+        (a.medicine?.name ?? a.item?.name ?? '').localeCompare(b.medicine?.name ?? b.item?.name ?? ''),
+      );
     return { data };
   }
 
@@ -447,7 +449,9 @@ export class StockService {
           available: avail.get(articleKey(l)) ?? 0,
           reorderLevel: l.reorderLevel,
         }))
-        .sort((a, b) => (a.medicine?.name ?? a.item?.name ?? '').localeCompare(b.medicine?.name ?? b.item?.name ?? '')),
+        .sort((a, b) =>
+          (a.medicine?.name ?? a.item?.name ?? '').localeCompare(b.medicine?.name ?? b.item?.name ?? ''),
+        ),
     };
   }
 

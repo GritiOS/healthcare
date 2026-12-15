@@ -2,10 +2,12 @@ import {
   ADJUSTMENT_KINDS,
   type Batch,
   type GoodsReceipt,
+  type Item,
   type Movement,
   type PurchaseOrder,
   type PurchaseReturn,
   STOCK_REPORTS,
+  STORE_KINDS,
   type StockAlerts,
   type StockItem,
   type StockReport,
@@ -33,6 +35,7 @@ import {
 } from '@hms/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useDepartments } from '../lib/data';
 import { BranchPicker, useBranchChoice } from './appointments';
 import { DateField, cell as reportCell } from './finance';
 import { medicineLabel, StoreBar } from './pharmacy';
@@ -78,27 +81,56 @@ function useVendors() {
   });
 }
 
-function MedicineSelect({
+/** Active general items (Phase 15C) for purchasing in central and department stores. */
+export function useItems() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['items', 'active'],
+    queryFn: () => api.get<{ data: Item[] }>('/api/v1/items'),
+    staleTime: 30_000,
+  });
+}
+
+/** A row's article key, `m:<medicine id>` or `i:<item id>`, as the API body field. */
+const articleBody = (key: string) =>
+  key.startsWith('i:') ? { itemId: key.slice(2) } : { medicineId: key.slice(2) };
+
+function ArticleSelect({
   label,
   value,
   onChange,
   medicines,
+  items,
 }: {
   label: string;
   value: string;
-  onChange: (id: string) => void;
+  onChange: (key: string) => void;
   medicines: Medicine[];
+  items: Item[];
 }) {
   return (
     <Field label={label}>
       {(f) => (
         <Select {...f} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Choose a medicine</option>
-          {medicines.map((m) => (
-            <option key={m.id} value={m.id}>
-              {medicineLabel(m)}
-            </option>
-          ))}
+          <option value="">Choose a medicine or item</option>
+          {medicines.length > 0 && (
+            <optgroup label="Medicines">
+              {medicines.map((m) => (
+                <option key={m.id} value={`m:${m.id}`}>
+                  {medicineLabel(m)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {items.length > 0 && (
+            <optgroup label="General items">
+              {items.map((x) => (
+                <option key={x.id} value={`i:${x.id}`}>
+                  {x.name} ({x.unit})
+                </option>
+              ))}
+            </optgroup>
+          )}
         </Select>
       )}
     </Field>
@@ -210,8 +242,8 @@ function StockBody({ storeId }: { storeId: string }) {
             </label>
             <div className="w-56">
               <Input
-                aria-label="Search medicines"
-                placeholder="Search medicines"
+                aria-label="Search medicines and items"
+                placeholder="Search medicines and items"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -537,7 +569,7 @@ function ReorderForm({ storeId, item, onDone }: { storeId: string; item: StockIt
     mutationFn: () =>
       api.put('/api/v1/reorder-levels', {
         storeId,
-        medicineId: artKey(item),
+        ...articleBody(artKey(item)),
         reorderLevel: Number(level),
       }),
     onSuccess: onDone,
@@ -892,6 +924,7 @@ function PurchaseOrderForm({
 }) {
   const api = useApi();
   const medicines = useMedicines();
+  const items = useItems();
   const [vendorId, setVendorId] = useState(po?.vendor.id ?? '');
   const [expected, setExpected] = useState(po?.expectedDate ?? '');
   const [note, setNote] = useState(po?.note ?? '');
@@ -910,7 +943,7 @@ function PurchaseOrderForm({
     expectedDate: expected || undefined,
     note: note.trim() || undefined,
     lines: lines.map((r) => ({
-      medicineId: r.medicineId,
+      ...articleBody(r.medicineId),
       quantity: Number(r.quantity),
       rateMinor: toMinor(r.rate || '0'),
       taxRateBp: Math.round(Number(r.tax || 0) * 100),
@@ -925,7 +958,7 @@ function PurchaseOrderForm({
   });
   const set = (key: number, patch: Partial<PoRow>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  if (!medicines.data) return <Loading />;
+  if (!medicines.data || !items.data) return <Loading />;
   const meds = activeMedicines(medicines.data.data);
   return (
     <div className="grid gap-4">
@@ -938,11 +971,12 @@ function PurchaseOrderForm({
       {rows.map((r, i) => (
         <div key={r.key} className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
-            <MedicineSelect
-              label={`Medicine ${i + 1}`}
+            <ArticleSelect
+              label={`Article ${i + 1}`}
               value={r.medicineId}
               onChange={(id) => set(r.key, { medicineId: id })}
               medicines={meds}
+              items={items.data.data}
             />
           </div>
           <div className="w-24">
@@ -1035,6 +1069,7 @@ function ReceiveForm({
 }) {
   const api = useApi();
   const medicines = useMedicines();
+  const items = useItems();
   const [vendorId, setVendorId] = useState(po?.vendor.id ?? '');
   const [invoiceNo, setInvoiceNo] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(today());
@@ -1070,7 +1105,14 @@ function ReceiveForm({
         ],
   );
   const lines = rows.filter((r) => r.medicineId && Number(r.quantity) > 0);
-  const complete = lines.every((r) => r.batchNo.trim() && r.expiryDate && r.mrp && r.rate);
+  const itemOf = (key: string) =>
+    key.startsWith('i:') ? items.data?.data.find((x) => x.id === key.slice(2)) : undefined;
+  // Medicines need batch, expiry and MRP; batch-tracked items a batch; other items are numbered by the receipt.
+  const complete = lines.every((r) => {
+    const item = itemOf(r.medicineId);
+    if (!item) return r.batchNo.trim() && r.expiryDate && r.mrp && r.rate;
+    return r.rate && (!item.batchTracked || r.batchNo.trim());
+  });
   const m = useMutation({
     mutationFn: () =>
       api.post('/api/v1/goods-receipts', {
@@ -1079,26 +1121,31 @@ function ReceiveForm({
         purchaseOrderId: po?.id,
         vendorInvoiceNo: invoiceNo.trim(),
         vendorInvoiceDate: invoiceDate,
-        lines: lines.map((r) => ({
-          medicineId: r.medicineId,
-          poLineNo: r.poLineNo ?? undefined,
-          batchNo: r.batchNo.trim(),
-          expiryDate: r.expiryDate,
-          quantity: Number(r.quantity),
-          freeQuantity: Number(r.free || 0),
-          rateMinor: toMinor(r.rate),
-          taxRateBp: Math.round(Number(r.tax || 0) * 100),
-          mrpMinor: toMinor(r.mrp),
-        })),
+        lines: lines.map((r) => {
+          const item = r.medicineId.startsWith('i:');
+          return {
+            ...articleBody(r.medicineId),
+            poLineNo: r.poLineNo ?? undefined,
+            batchNo: r.batchNo.trim() || undefined,
+            expiryDate: r.expiryDate || undefined,
+            quantity: Number(r.quantity),
+            freeQuantity: Number(r.free || 0),
+            rateMinor: toMinor(r.rate),
+            taxRateBp: Math.round(Number(r.tax || 0) * 100),
+            mrpMinor: item ? undefined : toMinor(r.mrp),
+          };
+        }),
       }),
     onSuccess: onDone,
   });
   const set = (key: number, patch: Partial<GrnRow>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  if (!medicines.data) return <Loading />;
+  if (!medicines.data || !items.data) return <Loading />;
   const meds = activeMedicines(medicines.data.data);
-  const medName = (id: string) => {
-    const x = meds.find((y) => y.id === id);
+  const medName = (key: string) => {
+    const item = itemOf(key);
+    if (item) return `${item.name} (${item.unit})`;
+    const x = medicines.data.data.find((y) => `m:${y.id}` === key);
     return x ? medicineLabel(x) : '';
   };
   return (
@@ -1124,11 +1171,12 @@ function ReceiveForm({
           {po ? (
             <p className="text-sm font-medium">{medName(r.medicineId) || `Line ${r.poLineNo}`}</p>
           ) : (
-            <MedicineSelect
-              label={`Medicine ${i + 1}`}
+            <ArticleSelect
+              label={`Article ${i + 1}`}
               value={r.medicineId}
               onChange={(id) => set(r.key, { medicineId: id })}
               medicines={meds}
+              items={items.data.data}
             />
           )}
           <div className="flex flex-wrap items-end gap-3">
@@ -1192,18 +1240,20 @@ function ReceiveForm({
                 )}
               </Field>
             </div>
-            <div className="w-28">
-              <Field label={`MRP ₹ ${i + 1}`}>
-                {(f) => (
-                  <Input
-                    {...f}
-                    inputMode="decimal"
-                    value={r.mrp}
-                    onChange={(e) => set(r.key, { mrp: e.target.value })}
-                  />
-                )}
-              </Field>
-            </div>
+            {!r.medicineId.startsWith('i:') && (
+              <div className="w-28">
+                <Field label={`MRP ₹ ${i + 1}`}>
+                  {(f) => (
+                    <Input
+                      {...f}
+                      inputMode="decimal"
+                      value={r.mrp}
+                      onChange={(e) => set(r.key, { mrp: e.target.value })}
+                    />
+                  )}
+                </Field>
+              </div>
+            )}
             {!po && rows.length > 1 && (
               <Button variant="secondary" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
                 Remove
@@ -1335,12 +1385,22 @@ export function PharmacySetupPage() {
   );
 }
 
+const STORE_KIND: Record<Store['kind'], string> = {
+  pharmacy: 'Pharmacy',
+  central: 'Central store',
+  department: 'Department store',
+  ot: 'OT store',
+};
+
 function StoresCard() {
   const api = useApi();
   const qc = useQueryClient();
   const { branches, branchId, setBranchId, loading, error } = useBranchChoice();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [kind, setKind] = useState<Store['kind']>('pharmacy');
+  const [departmentId, setDepartmentId] = useState('');
+  const departments = useDepartments(branchId);
   const stores = useQuery({
     queryKey: ['stores', branchId],
     queryFn: () => api.get<{ data: Store[] }>('/api/v1/stores', { branchId }),
@@ -1348,10 +1408,18 @@ function StoresCard() {
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['stores'] });
   const create = useMutation({
-    mutationFn: () => api.post('/api/v1/stores', { branchId, code: code.trim(), name: name.trim() }),
+    mutationFn: () =>
+      api.post('/api/v1/stores', {
+        branchId,
+        code: code.trim(),
+        name: name.trim(),
+        kind,
+        ...(kind === 'department' ? { departmentId } : {}),
+      }),
     onSuccess: async () => {
       setCode('');
       setName('');
+      setDepartmentId('');
       await refresh();
     },
   });
@@ -1376,6 +1444,8 @@ function StoresCard() {
           columns={[
             { header: 'Code', cell: (s) => <span className="font-mono">{s.code}</span> },
             { header: 'Name', cell: (s) => s.name },
+            { header: 'Kind', cell: (s) => STORE_KIND[s.kind] },
+            { header: 'Department', cell: (s) => s.department?.name ?? '—' },
             {
               header: 'Status',
               cell: (s) => (s.isActive ? <Badge tone="success">Active</Badge> : <Badge>Inactive</Badge>),
@@ -1405,9 +1475,42 @@ function StoresCard() {
               {(f) => <Input {...f} value={name} onChange={(e) => setName(e.target.value)} />}
             </Field>
           </div>
+          <div className="w-44">
+            <Field label="Kind">
+              {(f) => (
+                <Select {...f} value={kind} onChange={(e) => setKind(e.target.value as Store['kind'])}>
+                  {STORE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {STORE_KIND[k]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </div>
+          {kind === 'department' && (
+            <div className="w-56">
+              <Field label="Department">
+                {(f) => (
+                  <Select {...f} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                    <option value="">Choose a department</option>
+                    {(departments.data?.data ?? [])
+                      .filter((d) => d.isActive)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          )}
           <Button
             busy={create.isPending}
-            disabled={!branchId || code.trim().length < 2 || !name.trim()}
+            disabled={
+              !branchId || code.trim().length < 2 || !name.trim() || (kind === 'department' && !departmentId)
+            }
             onClick={() => create.mutate()}
           >
             Add store

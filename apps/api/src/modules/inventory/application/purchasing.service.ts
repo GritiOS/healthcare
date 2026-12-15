@@ -460,10 +460,16 @@ export class PurchasingService {
       } else {
         const item = arts.items.get(l.itemId!);
         if (!item?.isActive)
-          throw Errors.validation([{ field: f('itemId'), code: 'not_found', message: 'Choose an active item.' }]);
+          throw Errors.validation([
+            { field: f('itemId'), code: 'not_found', message: 'Choose an active item.' },
+          ]);
         if (item.batchTracked && !l.batchNo)
           throw Errors.validation([
-            { field: f('batchNo'), code: 'required', message: 'This item is batch-tracked: enter the batch.' },
+            {
+              field: f('batchNo'),
+              code: 'required',
+              message: 'This item is batch-tracked: enter the batch.',
+            },
           ]);
         if (!item.batchTracked && (l.batchNo || l.expiryDate))
           throw Errors.validation([
@@ -480,7 +486,11 @@ export class PurchasingService {
         ]);
       if (po) {
         const pl = po.lines.find((x) => x.lineNo === l.poLineNo);
-        if (!pl || (pl.medicineId ?? null) !== (l.medicineId ?? null) || (pl.itemId ?? null) !== (l.itemId ?? null))
+        if (
+          !pl ||
+          (pl.medicineId ?? null) !== (l.medicineId ?? null) ||
+          (pl.itemId ?? null) !== (l.itemId ?? null)
+        )
           throw Errors.validation([
             {
               field: f('poLineNo'),

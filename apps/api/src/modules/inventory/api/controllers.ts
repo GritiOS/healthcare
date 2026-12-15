@@ -623,6 +623,7 @@ export class IndentsController extends GeneralStoresController {
     db: DatabaseService,
     entitlements: EntitlementService,
     private readonly indents: IndentsService,
+    private readonly stores: StoresService,
   ) {
     super(db, entitlements);
   }
@@ -636,6 +637,17 @@ export class IndentsController extends GeneralStoresController {
   })
   list(@ZQuery(indentListQuerySchema) q: z.infer<typeof indentListQuerySchema>) {
     return this.tx((db) => this.indents.list(db, q));
+  }
+
+  @Get('stores')
+  @RequirePermission('indent:create')
+  @ApiContract({
+    summary: 'Stores of a branch that take indents',
+    query: storeListQuerySchema,
+    response: storeListSchema,
+  })
+  storesFor(@ZQuery(storeListQuerySchema) q: { branchId?: string }) {
+    return this.tx(async (db) => (q.branchId ? this.stores.forIndents(db, q.branchId) : { data: [] }));
   }
 
   @Get(':id')

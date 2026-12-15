@@ -129,10 +129,7 @@ export class InventorySource {
     );
   }
 
-  async articles(
-    db: Db,
-    rows: { medicineId?: string | null; itemId?: string | null }[],
-  ): Promise<Articles> {
+  async articles(db: Db, rows: { medicineId?: string | null; itemId?: string | null }[]): Promise<Articles> {
     return new Articles(
       await this.medicines(
         db,
@@ -172,7 +169,10 @@ export class InventorySource {
     return new Map(r.rows.map((x) => [x.id, x.name]));
   }
 
-  async departments(db: Db, ids: (string | null)[]): Promise<Map<string, { name: string; branchId: string }>> {
+  async departments(
+    db: Db,
+    ids: (string | null)[],
+  ): Promise<Map<string, { name: string; branchId: string }>> {
     const { list, param } = uuids(ids);
     if (!list.length) return new Map();
     const r = await db.execute<{ id: string; name: string; branch_id: string }>(

@@ -47,7 +47,12 @@ export class TransfersService {
   async describe(db: Db, rows: TransferRow[]): Promise<Transfer[]> {
     if (!rows.length) return [];
     const lines = await db
-      .select({ l: transferLines, batchNo: batches.batchNo, expiryDate: batches.expiryDate, rate: batches.purchaseRateMinor })
+      .select({
+        l: transferLines,
+        batchNo: batches.batchNo,
+        expiryDate: batches.expiryDate,
+        rate: batches.purchaseRateMinor,
+      })
       .from(transferLines)
       .innerJoin(batches, eq(batches.id, transferLines.fromBatchId))
       .where(
@@ -136,7 +141,9 @@ export class TransfersService {
     const from = await this.stores.load(db, input.fromStoreId, 'stock:transfer', true);
     const to: StoreRow | null = await this.stores.find(db, input.toStoreId);
     if (!to?.isActive)
-      throw Errors.validation([{ field: 'toStoreId', code: 'not_found', message: 'Choose an active store.' }]);
+      throw Errors.validation([
+        { field: 'toStoreId', code: 'not_found', message: 'Choose an active store.' },
+      ]);
     const arts = await this.source.articles(db, input.lines);
     const day = await this.stock.day(db, tenantId, from.branchId);
     const taken = new Map<string, number>();
@@ -156,7 +163,11 @@ export class TransfersService {
           (b.itemId ?? undefined) !== l.itemId
         )
           throw Errors.validation([
-            { field: f('batchId'), code: 'not_found', message: 'No such batch of this article in the store.' },
+            {
+              field: f('batchId'),
+              code: 'not_found',
+              message: 'No such batch of this article in the store.',
+            },
           ]);
         const free = b.quantity - (taken.get(b.id) ?? 0);
         if (b.blocked || this.stock.expired(b, day) || free < l.quantity)
@@ -255,7 +266,11 @@ export class TransfersService {
     if (row.status !== 'in_transit') throw Errors.invalidTransition('This transfer has been received.');
     const lines = await db.select().from(transferLines).where(eq(transferLines.transferId, id)).for('update');
     const given = new Map(input.lines.map((l) => [l.lineId, l]));
-    if (given.size !== input.lines.length || lines.some((l) => !given.has(l.id)) || given.size !== lines.length)
+    if (
+      given.size !== input.lines.length ||
+      lines.some((l) => !given.has(l.id)) ||
+      given.size !== lines.length
+    )
       throw Errors.validation([
         { field: 'lines', code: 'incomplete', message: 'Enter what arrived on every line of the transfer.' },
       ]);
@@ -348,7 +363,13 @@ export class TransfersService {
   }
 
   /** The receiving store's batch with the same identity and prices as the one sent, created if missing. */
-  private async batchFor(db: Db, tenantId: string, storeId: string, sent: BatchRow, i: number): Promise<BatchRow> {
+  private async batchFor(
+    db: Db,
+    tenantId: string,
+    storeId: string,
+    sent: BatchRow,
+    i: number,
+  ): Promise<BatchRow> {
     const [found] = await db
       .select()
       .from(batches)
@@ -360,7 +381,11 @@ export class TransfersService {
         ),
       );
     if (found) {
-      if (found.expiryDate !== sent.expiryDate || found.mrpMinor !== sent.mrpMinor || found.taxRateBp !== sent.taxRateBp)
+      if (
+        found.expiryDate !== sent.expiryDate ||
+        found.mrpMinor !== sent.mrpMinor ||
+        found.taxRateBp !== sent.taxRateBp
+      )
         throw Errors.conflict(
           `Line ${i + 1}: batch ${found.batchNo} is in the receiving store with a different expiry, MRP or tax. Adjust it there first.`,
         );

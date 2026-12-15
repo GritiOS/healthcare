@@ -107,6 +107,16 @@ export class StoresService {
     return { data: await this.describe(db, visible) };
   }
 
+  /** Active stores of a branch that a department or ward can ask for stock (R15-42): names only, no stock. */
+  async forIndents(db: Db, branchId: string): Promise<{ data: Store[] }> {
+    const rows = await db
+      .select()
+      .from(stores)
+      .where(and(eq(stores.branchId, branchId), eq(stores.isActive, true)))
+      .orderBy(asc(stores.name));
+    return { data: await this.describe(db, rows) };
+  }
+
   async create(db: Db, tenantId: string, input: CreateStoreInput): Promise<Store> {
     await this.assertBranch(db, input.branchId, 'store:manage');
     const branch = await this.source.branch(db, input.branchId);
@@ -253,7 +263,8 @@ export class StoresService {
     if (input.medicineId) {
       if (!(await this.source.medicines(db, [input.medicineId])).get(input.medicineId))
         throw Errors.notFound('Medicine');
-    } else if (!(await this.source.items(db, [input.itemId])).get(input.itemId!)) throw Errors.notFound('Item');
+    } else if (!(await this.source.items(db, [input.itemId])).get(input.itemId!))
+      throw Errors.notFound('Item');
     const values = {
       id: newId(),
       tenantId,
