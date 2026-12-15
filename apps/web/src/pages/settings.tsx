@@ -164,6 +164,11 @@ const DOC_LABELS: Record<(typeof DOCUMENT_TYPES)[number], string> = {
   claim: 'Insurance claim',
   surgery: 'Surgery',
   ot_supply: 'OT consumable issue',
+  indent: 'Indent',
+  stock_transfer: 'Stock transfer',
+  asset: 'Asset',
+  asset_ticket: 'Breakdown ticket',
+  ambulance_trip: 'Ambulance trip',
 };
 const RESET_LABELS = {
   never: 'Never',

@@ -48,6 +48,9 @@ ALTER TABLE app.stock_batches ADD CONSTRAINT ck_stock_batches_expiry CHECK (medi
 ALTER TABLE app.stock_batches DROP CONSTRAINT ck_stock_batches_rate;
 ALTER TABLE app.stock_batches ADD CONSTRAINT ck_stock_batches_rate
   CHECK (medicine_id IS NULL OR purchase_rate_minor <= mrp_minor);
+ALTER TABLE app.stock_batches DROP CONSTRAINT stock_batches_mrp_minor_check;
+ALTER TABLE app.stock_batches ADD CONSTRAINT ck_stock_batches_mrp
+  CHECK (mrp_minor >= 0 AND (medicine_id IS NULL OR mrp_minor > 0));
 ALTER TABLE app.stock_batches ADD CONSTRAINT fk_stock_batches_item
   FOREIGN KEY (tenant_id, item_id) REFERENCES app.items (tenant_id, id);
 CREATE UNIQUE INDEX ux_stock_batches_item_identity ON app.stock_batches (tenant_id, store_id, item_id, upper(batch_no))
@@ -90,6 +93,9 @@ ALTER TABLE app.goods_receipt_lines ALTER COLUMN medicine_id DROP NOT NULL;
 ALTER TABLE app.goods_receipt_lines ADD COLUMN item_id uuid;
 ALTER TABLE app.goods_receipt_lines ADD CONSTRAINT ck_goods_receipt_lines_article
   CHECK (num_nonnulls(medicine_id, item_id) = 1);
+ALTER TABLE app.goods_receipt_lines DROP CONSTRAINT goods_receipt_lines_mrp_minor_check;
+ALTER TABLE app.goods_receipt_lines ADD CONSTRAINT ck_goods_receipt_lines_mrp
+  CHECK (mrp_minor >= 0 AND (medicine_id IS NULL OR mrp_minor > 0));
 ALTER TABLE app.goods_receipt_lines ADD CONSTRAINT fk_goods_receipt_lines_item
   FOREIGN KEY (tenant_id, item_id) REFERENCES app.items (tenant_id, id);
 

@@ -865,10 +865,12 @@ describe('AC-B6 permissions, isolation, entitlement and read-only behaviour', ()
   });
 
   it('turns the pharmacy off by entitlement', async () => {
+    // The stock core stays open while either the pharmacy or the stores entitlement is on (Phase 15C).
     await withAdmin((c) =>
       c.query(
         `INSERT INTO platform.entitlement_overrides (id, tenant_id, key, value, reason, approved_by)
-         VALUES (gen_random_uuid(), $1, 'feature.module.pharmacy', '{"enabled": false}', 'test', gen_random_uuid())`,
+         VALUES (gen_random_uuid(), $1, 'feature.module.pharmacy', '{"enabled": false}', 'test', gen_random_uuid()),
+                (gen_random_uuid(), $1, 'feature.module.stores', '{"enabled": false}', 'test', gen_random_uuid())`,
         [tenant.id],
       ),
     );
@@ -883,7 +885,7 @@ describe('AC-B6 permissions, isolation, entitlement and read-only behaviour', ()
       await withAdmin((c) =>
         c.query(
           `UPDATE platform.entitlement_overrides SET revoked_at = now()
-            WHERE tenant_id = $1 AND key = 'feature.module.pharmacy'`,
+            WHERE tenant_id = $1 AND key IN ('feature.module.pharmacy', 'feature.module.stores')`,
           [tenant.id],
         ),
       );

@@ -42,13 +42,22 @@ import { type Medicine, useMedicines, usePdf } from './prescribing';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const monthStart = () => `${today().slice(0, 8)}01`;
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium' });
+const fmtDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 ? 2 : 0)}%`;
 const digits = (v: string) => v.replace(/\D/g, '');
 const refLabel = (m: { name: string; strength: string | null; form: string }) =>
   [m.name, m.strength, m.form].filter(Boolean).join(' · ');
+type Art = {
+  medicine: { id: string; name: string; strength: string | null; form: string } | null;
+  item: { id: string; code: string; name: string; unit: string } | null;
+};
+/** A medicine or a general item (Phase 15C): name, strength and form, or name and unit. */
+const artLabel = (a: Art) =>
+  a.medicine ? refLabel(a.medicine) : a.item ? `${a.item.name} (${a.item.unit})` : '';
+const artKey = (a: Art) => (a.medicine ? `m:${a.medicine.id}` : `i:${a.item?.id ?? ''}`);
 const activeMedicines = (list: Medicine[] | undefined) =>
   (list ?? []).filter((m) => m.isActive && m.schedule !== 'X' && m.schedule !== 'narcotic');
 
@@ -158,7 +167,7 @@ function StockBody({ storeId }: { storeId: string }) {
   // Keep the batches dialog in step with the refreshed list.
   const openItem =
     dialog?.kind === 'batches'
-      ? (stock.data?.data.find((i) => i.medicine.id === dialog.item.medicine.id) ?? dialog.item)
+      ? (stock.data?.data.find((i) => artKey(i) === artKey(dialog.item)) ?? dialog.item)
       : null;
   return (
     <>
@@ -172,20 +181,20 @@ function StockBody({ storeId }: { storeId: string }) {
           <ul className="grid gap-1 text-sm">
             {a.expired.map((b) => (
               <li key={b.id}>
-                <Badge tone="danger">Expired</Badge> {refLabel(b.medicine)} · Batch {b.batchNo} · {b.quantity}{' '}
-                units · expired {fmtDate(b.expiryDate)}
+                <Badge tone="danger">Expired</Badge> {artLabel(b)} · Batch {b.batchNo} · {b.quantity} units ·
+                expired {fmtDate(b.expiryDate)}
               </li>
             ))}
             {a.nearExpiry.map((b) => (
               <li key={b.id}>
-                <Badge tone="warning">Near expiry</Badge> {refLabel(b.medicine)} · Batch {b.batchNo} ·{' '}
-                {b.quantity} units · expires {fmtDate(b.expiryDate)}
+                <Badge tone="warning">Near expiry</Badge> {artLabel(b)} · Batch {b.batchNo} · {b.quantity}{' '}
+                units · expires {fmtDate(b.expiryDate)}
               </li>
             ))}
             {a.belowReorder.map((r) => (
-              <li key={r.medicine.id}>
-                <Badge tone="info">Reorder</Badge> {refLabel(r.medicine)} · {r.available} available, reorder
-                level {r.reorderLevel}
+              <li key={artKey(r)}>
+                <Badge tone="info">Reorder</Badge> {artLabel(r)} · {r.available} available, reorder level{' '}
+                {r.reorderLevel}
               </li>
             ))}
           </ul>
@@ -216,13 +225,13 @@ function StockBody({ storeId }: { storeId: string }) {
         ) : (
           <Table
             rows={stock.data.data}
-            rowKey={(i) => i.medicine.id}
+            rowKey={(i) => artKey(i)}
             empty="No stock in this store yet. Receive goods under Purchasing."
             columns={[
-              { header: 'Medicine', cell: (i) => refLabel(i.medicine) },
+              { header: 'Medicine', cell: (i) => artLabel(i) },
               {
                 header: 'Schedule',
-                cell: (i) => (i.medicine.schedule === 'none' ? '—' : i.medicine.schedule),
+                cell: (i) => (!i.medicine || i.medicine.schedule === 'none' ? '—' : i.medicine.schedule),
               },
               { header: 'On hand', cell: (i) => i.onHand },
               {
@@ -265,7 +274,7 @@ function StockBody({ storeId }: { storeId: string }) {
       </Card>
       <Dialog
         open={dialog?.kind === 'batches'}
-        title={openItem ? `Batches: ${refLabel(openItem.medicine)}` : 'Batches'}
+        title={openItem ? `Batches: ${artLabel(openItem)}` : 'Batches'}
         onClose={close}
         wide
       >
@@ -390,6 +399,9 @@ const MOVEMENT_LABEL: Record<Movement['kind'], string> = {
   ward_return: 'Ward return',
   ot_issue: 'OT issue',
   ot_return: 'OT return',
+  indent_issue: 'Indent issue',
+  transfer_out: 'Transfer out',
+  transfer_in: 'Transfer in',
 };
 
 function LedgerView({ batch }: { batch: Batch }) {
@@ -404,7 +416,7 @@ function LedgerView({ batch }: { batch: Batch }) {
   return (
     <div className="grid gap-3">
       <p className="text-sm text-slate-700">
-        {refLabel(b.medicine)} · Batch {b.batchNo} · Expiry {fmtDate(b.expiryDate)} · {b.quantity} units now
+        {artLabel(b)} · Batch {b.batchNo} · Expiry {fmtDate(b.expiryDate)} · {b.quantity} units now
       </p>
       <Table
         rows={ledger.data.data}
@@ -477,7 +489,7 @@ function AdjustForm({ storeId, batch, onDone }: { storeId: string; batch: Batch;
   return (
     <div className="grid gap-4">
       <p className="text-sm text-slate-700">
-        {refLabel(batch.medicine)} · Batch {batch.batchNo} · {batch.quantity} units now
+        {artLabel(batch)} · Batch {batch.batchNo} · {batch.quantity} units now
       </p>
       <Field label="Adjustment">
         {(f) => (
@@ -525,7 +537,7 @@ function ReorderForm({ storeId, item, onDone }: { storeId: string; item: StockIt
     mutationFn: () =>
       api.put('/api/v1/reorder-levels', {
         storeId,
-        medicineId: item.medicine.id,
+        medicineId: artKey(item),
         reorderLevel: Number(level),
       }),
     onSuccess: onDone,
@@ -533,7 +545,7 @@ function ReorderForm({ storeId, item, onDone }: { storeId: string; item: StockIt
   return (
     <div className="grid gap-4">
       <p className="text-sm text-slate-700">
-        {refLabel(item.medicine)}: an alert shows when the available units fall below this level.
+        {artLabel(item)}: an alert shows when the available units fall below this level.
       </p>
       <Field label="Reorder level (units)">
         {(f) => (
@@ -655,7 +667,7 @@ function PurchasingBody({ storeId }: { storeId: string }) {
                 header: 'Lines',
                 cell: (p) => (
                   <span className="text-xs">
-                    {p.lines.map((l) => `${l.medicine.name} ${l.receivedQuantity}/${l.quantity}`).join(', ')}
+                    {p.lines.map((l) => `${artLabel(l)} ${l.receivedQuantity}/${l.quantity}`).join(', ')}
                   </span>
                 ),
               },
@@ -732,7 +744,7 @@ function PurchasingBody({ storeId }: { storeId: string }) {
                     {g.lines
                       .map(
                         (l) =>
-                          `${l.medicine.name} ${l.batchNo} × ${l.quantity}${l.freeQuantity ? ` + ${l.freeQuantity} free` : ''}`,
+                          `${artLabel(l)} ${l.batchNo} × ${l.quantity}${l.freeQuantity ? ` + ${l.freeQuantity} free` : ''}`,
                       )
                       .join(', ')}
                   </span>
@@ -769,7 +781,7 @@ function PurchasingBody({ storeId }: { storeId: string }) {
                 header: 'Lines',
                 cell: (r) => (
                   <span className="text-xs">
-                    {r.lines.map((l) => `${l.medicine.name} ${l.batchNo} × ${l.quantity}`).join(', ')}
+                    {r.lines.map((l) => `${artLabel(l)} ${l.batchNo} × ${l.quantity}`).join(', ')}
                   </span>
                 ),
               },
@@ -886,7 +898,7 @@ function PurchaseOrderForm({
   const [rows, setRows] = useState<PoRow[]>(
     po?.lines.map((l) => ({
       key: l.lineNo,
-      medicineId: l.medicine.id,
+      medicineId: artKey(l),
       quantity: String(l.quantity),
       rate: (l.rateMinor / 100).toFixed(2),
       tax: String(l.taxRateBp / 100),
@@ -1032,7 +1044,7 @@ function ReceiveForm({
           .filter((l) => l.quantity > l.receivedQuantity)
           .map((l) => ({
             key: l.lineNo,
-            medicineId: l.medicine.id,
+            medicineId: artKey(l),
             poLineNo: l.lineNo,
             batchNo: '',
             expiryDate: '',
@@ -1269,7 +1281,7 @@ function VendorReturnForm({ storeId, onDone }: { storeId: string; onDone: () => 
         rowKey={(b) => b.id}
         empty="No stock to return."
         columns={[
-          { header: 'Medicine', cell: (b) => refLabel(b.medicine) },
+          { header: 'Medicine', cell: (b) => artLabel(b) },
           { header: 'Batch', cell: (b) => <span className="font-mono">{b.batchNo}</span> },
           { header: 'Expiry', cell: (b) => fmtDate(b.expiryDate) },
           { header: 'Units', cell: (b) => b.quantity },
@@ -1572,8 +1584,10 @@ const REPORT_LABEL: Record<StockReportKind, string> = {
   sales: 'Pharmacy sales',
   purchases: 'Purchases',
   h1_register: 'Schedule H1 register',
+  consumption: 'Consumption by department',
+  in_transit: 'Transfers in transit',
 };
-const DATED: StockReportKind[] = ['ledger', 'sales', 'purchases', 'h1_register'];
+const DATED: StockReportKind[] = ['ledger', 'sales', 'purchases', 'h1_register', 'consumption'];
 
 /** Stock and pharmacy reports with CSV download (R13-28). */
 export function StockReportsPage() {
