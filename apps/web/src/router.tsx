@@ -36,7 +36,9 @@ import { InvestigationsSetupPage } from './pages/investigations-setup';
 import { AdmissionPage, AdmissionsPage, BedBoardPage, IpdReportsPage, WardSetupPage } from './pages/ipd';
 import { EmergencyBoardPage, EmergencyCasePage, TriageSetupPage } from './pages/emergency';
 import { ClaimPage, InsuranceDeskPage, PayersPage, PreauthPage } from './pages/insurance';
+import { AmbulancePage, AssetPage, AssetsPage, HousekeepingPage } from './pages/facilities';
 import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
+import { IndentsPage, ItemsPage, TransfersPage } from './pages/stores';
 import { MedicalRecordsPage, MyDeficienciesPage, RecordFilePage } from './pages/records';
 import { StationPage, WardSupplyPage } from './pages/nursing';
 import { BranchDetailPage, BranchesPage } from './pages/branches';
@@ -127,6 +129,8 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       to: '/purchasing',
       visible: ['purchase:order', 'purchase:approve', 'stock:receive'].some((p) => access.has(p)),
     },
+    { label: 'Indents', to: '/indents', visible: access.has('indent:create') || access.has('indent:issue') },
+    { label: 'Store transfers', to: '/transfers', visible: access.has('stock:transfer') },
     { label: 'Stock reports', to: '/stock-reports', visible: access.has('stock:view') },
     { label: 'Bills', to: '/bills', visible: access.has('bill:view') },
     {
@@ -146,6 +150,9 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Medical records', to: '/medical-records', visible: access.has('mrd:view') },
     { label: 'Insurance desk', to: '/insurance', visible: access.has('insurance:view') },
     { label: 'Operation theatre', to: '/ot', visible: access.has('ot:view') },
+    { label: 'Assets', to: '/assets', visible: access.has('asset:view') || access.has('asset:report') },
+    { label: 'Housekeeping', to: '/housekeeping', visible: access.has('housekeeping:view') },
+    { label: 'Ambulance', to: '/ambulance', visible: access.has('ambulance:view') },
     {
       label: 'My record deficiencies',
       to: '/my-deficiencies',
@@ -165,6 +172,11 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Clinical templates', to: '/clinical-templates', visible: access.has('master:view') },
     { label: 'Investigations setup', to: '/investigations-setup', visible: access.has('master:view') },
     { label: 'Pharmacy setup', to: '/pharmacy-setup', visible: access.has('store:manage') },
+    {
+      label: 'General items',
+      to: '/items',
+      visible: access.has('master:edit') || access.has('store:manage'),
+    },
     {
       label: 'Ward set-up',
       to: '/ward-setup',
@@ -378,6 +390,20 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/insurance', component: InsuranceDeskPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/payers', component: PayersPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ot', component: OtListPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/items', component: ItemsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/indents', component: IndentsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/transfers', component: TransfersPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/assets', component: AssetsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/assets/$id',
+    component: function AssetRoute() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <AssetPage id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/housekeeping', component: HousekeepingPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/ambulance', component: AmbulancePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ot-setup', component: OtSetupPage }),
   createRoute({
     getParentRoute: () => rootRoute,

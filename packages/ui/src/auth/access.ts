@@ -45,6 +45,13 @@ const ALLOWED_WHEN_READ_ONLY = [
   'ot:schedule',
   'ot:record',
   'ot_supply:issue',
+  // Phase 15C: stock keeps moving inside the hospital; breakdowns, cleaning and ambulance runs continue.
+  'indent:create',
+  'indent:issue',
+  'stock:transfer',
+  'asset:report',
+  'housekeeping:manage',
+  'ambulance:manage',
 ];
 
 /**
