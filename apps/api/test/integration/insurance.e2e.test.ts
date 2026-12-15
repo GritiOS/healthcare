@@ -641,8 +641,9 @@ describe('AC-4 claims and settlement', () => {
 
 describe('AC-5 reports', () => {
   it('reports pre-authorizations, claims, receivables ageing and settlements, also as CSV', async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const q = { branchId: tenant.branchId, from: today, to: today };
+    // A day either side: the branch reports by its own time zone, which can be a day ahead of UTC.
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const q = { branchId: tenant.branchId, from: day(-1), to: day(1) };
     const run = async (kind: string) =>
       ok(await accountant.get(`/api/v1/insurance-reports/${kind}`).query(q), 200, kind);
     const pre = await run('preauthorizations');
