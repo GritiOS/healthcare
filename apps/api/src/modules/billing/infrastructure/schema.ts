@@ -34,7 +34,9 @@ export const charges = app.table('charges', {
   amountMinor: money('amount_minor').notNull(),
   taxMinor: money('tax_minor').notNull(),
   tariffId: uuid('tariff_id'),
-  origin: text('origin').$type<'consultation' | 'manual' | 'order' | 'bed' | 'medicine' | 'ot' | 'ambulance'>().notNull(),
+  origin: text('origin')
+    .$type<'consultation' | 'manual' | 'order' | 'bed' | 'medicine' | 'ot' | 'ambulance'>()
+    .notNull(),
   doctorMembershipId: uuid('doctor_membership_id'),
   status: text('status').$type<'unbilled' | 'billed' | 'cancelled'>().notNull().default('unbilled'),
   billId: uuid('bill_id'),

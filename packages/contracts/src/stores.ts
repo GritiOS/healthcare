@@ -515,7 +515,12 @@ export const tripSchema = z.object({
   id: z.string(),
   number: z.string(),
   branchId: z.string(),
-  vehicle: z.object({ id: z.string(), number: z.string(), name: z.string(), registrationNo: z.string().nullable() }),
+  vehicle: z.object({
+    id: z.string(),
+    number: z.string(),
+    name: z.string(),
+    registrationNo: z.string().nullable(),
+  }),
   patient: z.object({ id: z.string(), uhid: z.string(), name: z.string() }).nullable(),
   encounter: numbered.nullable(),
   pickup: z.string(),

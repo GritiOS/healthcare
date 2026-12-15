@@ -404,6 +404,27 @@ table has a `DELETE` grant; the events, claim bills and settlements have no `UPD
 Overlapping bookings (OT-02) are refused in the service under advisory locks; the feature is `feature.module.ot`
 (enabled by default). No table has a `DELETE` grant.
 
+### 6.18 General stores, assets and support services (Phase 15C — implemented in `migrations/0018_stores.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.items` | Organization master of general items: code (unique, case-insensitive), name, unit, category, optional HSN and tax code, batch-tracked flag, active flag. Never deleted |
+| `app.stores` (changed) | Kind `pharmacy`, `central`, `department`, `ot`; a department store has a department (and only it) |
+| `app.stock_batches`, `stock_movements`, `stock_reorder_levels`, `goods_receipt_lines`, `purchase_order_lines`, `purchase_return_lines`, `stock_adjustment_lines` (changed) | Name exactly one of `medicine_id` and `item_id`; expiry and a positive MRP only for medicines. Movement kinds `indent_issue`, `transfer_out`, `transfer_in` |
+| `app.indents` · `app.indent_lines` | Numbered `numbering.indent`; requesting department or ward, store of the same branch; status `submitted`, `partly_issued`, `issued`, `closed`, `rejected`, `cancelled`; reasons for close, reject and withdraw; lines with asked and issued quantity |
+| `app.indent_issues` · `app.indent_issue_lines` | Insert-only: each issue and its lines per batch |
+| `app.stock_transfers` · `app.stock_transfer_lines` | Numbered `numbering.stock_transfer`; from and to store (different, same organization); `in_transit` then `received`; lines per batch with received quantity, discrepancy quantity and reason (received + discrepancy = dispatched, ST-02) |
+| `app.assets` | Numbered `numbering.asset`; name, kind (`equipment`, `ambulance`, `vehicle`, `furniture`, `it`, `other`), category, branch with optional department, ward or theatre, serial, make, model, registration number, vendor, purchase date and cost, warranty and AMC end; status `in_use`, `under_repair`, `condemned` with reason. Never deleted |
+| `app.asset_schedules` | Preventive or calibration schedule per asset: every N days, next due, active flag (one active schedule of each kind per asset) |
+| `app.asset_tickets` | Numbered `numbering.asset_ticket`; breakdown reported with out-of-service flag; `open`, `resolved`, `cancelled` |
+| `app.asset_work_records` | Insert-only: breakdown, preventive, calibration or other work with action, parts, cost, vendor, downtime, date; resolves a ticket or advances a schedule |
+| `app.housekeeping_tasks` | Bed, area or other tasks per branch; `open`, `in_progress`, `done`, `cancelled` with assignee and times; one open task per bed (partial unique index) |
+| `app.ambulance_trips` | Numbered `numbering.ambulance_trip`; vehicle (ambulance asset), optional patient and visit, pickup, drop, driver, scheduled time, start and end time and odometer, charge service and posted charge; `scheduled`, `on_trip`, `completed`, `cancelled`; one trip on the road per vehicle |
+| `app.charges` (changed) | Origin `ambulance` |
+
+The feature is `feature.module.stores` (enabled by default); the stock core opens with it or
+`feature.module.pharmacy`. No table has a `DELETE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |

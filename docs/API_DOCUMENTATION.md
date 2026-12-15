@@ -669,3 +669,43 @@ Changed: clinical documents take kinds `operation_note` and `anaesthesia_record`
 document of each kind per surgery, `409 operation_note_exists`/`anaesthesia_record_exists`; any doctor with
 `clinical_document:write` writes them); charges carry origin `ot`; stock movements `ot_issue` and `ot_return`;
 numbering document types `surgery` and `ot_supply`.
+
+### Phase 15C
+
+General stores, assets, housekeeping and ambulance. Items, indents, transfers, assets, housekeeping and ambulance
+endpoints need `feature.module.stores`; the stock core (stock, purchasing, receipts, returns, adjustments, reports)
+opens with `feature.module.pharmacy` or `feature.module.stores`. Writes marked *read-only OK* are allowed in read-only
+subscription states.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · POST · PATCH | `/api/v1/items[/{id}]` | `master:view` · `master:edit` | `{code, name, unit, category?, hsnCode?, taxCodeId?, batchTracked = false}`; PATCH `If-Match`, also `isActive`; duplicate code `409` |
+| POST · PATCH | `/api/v1/stores[/{id}]` (changed) | `store:manage` | Also `kind` (`pharmacy`, `central`, `department`, `ot`) and `departmentId` (department stores only) |
+| — | Stock core (changed) | as Phase 13B | Purchase order, goods receipt, purchase return, adjustment and reorder lines take `itemId` instead of `medicineId`; item lines carry no MRP; an item that is not batch-tracked needs no batch or expiry (batched as `<GRN>/<line>`). Stock rows and reports name the article and its unit; report `consumption` by department |
+| GET | `/api/v1/indents?storeId \| departmentId \| wardId[&status,open]` · `/indents/{id}` | `master:view` (filtered by access) | Detail with lines and issues |
+| GET | `/api/v1/indents/stores?branchId` | `indent:create` | Active stores a requester may ask |
+| POST | `/api/v1/indents` | `indent:create` (at the department or ward) | `{storeId, departmentId \| wardId, note?, lines: [{medicineId \| itemId, quantity}]}`; store of the same branch; read-only OK |
+| POST | `/api/v1/indents/{id}/issue` · `/close` | `indent:issue` (at the store) | `If-Match`; issue `{lines: [{indentLineId, quantity, batchId?}]}` up to what is outstanding, FEFO unless a batch is chosen, stock movement `indent_issue` booked to the department · close `{reason}` (rejects while nothing is issued); read-only OK |
+| POST | `/api/v1/indents/{id}/cancel` | `indent:create` | `If-Match` `{reason}` while submitted; read-only OK |
+| GET | `/api/v1/transfers?storeId[&status]` · `/transfers/{id}` | `stock:view` | Sent and received by the store |
+| POST | `/api/v1/transfers` | `stock:transfer` (at the sending store) | `{fromStoreId, toStoreId, note?, lines: [{medicineId \| itemId, quantity, batchId?}]}`; FEFO; `transfer_out`; read-only OK |
+| POST | `/api/v1/transfers/{id}/receive` | `stock:transfer` (at the receiving store) | `If-Match` `{lines: [{lineId, receivedQuantity, discrepancyReason?}]}`; a short line needs a reason (ST-02); `transfer_in`; read-only OK |
+| GET | `/api/v1/assets?branchId[&kind,status,q]` · `/assets/{id}` | `asset:view` | Detail with schedules, tickets and work history |
+| GET | `/api/v1/assets/reportable?branchId[&kind,q]` | `asset:report` | Assets in the caller's areas that can be reported or booked |
+| GET | `/api/v1/assets/maintenance-due?branchId[&until]` | `asset:view` | Schedules due in 30 days, with an overdue flag |
+| POST · PATCH | `/api/v1/assets[/{id}]` | `asset:manage` | `{branchId, name, kind, category?, departmentId?, wardId?, theatreId?, locationNote?, serialNo?, make?, model?, registrationNo?, vendorId?, purchaseDate?, costMinor?, warrantyUntil?, amcUntil?, amcVendorId?}`; PATCH `If-Match` |
+| POST | `/api/v1/assets/{id}/condemn` | `asset:manage` | `If-Match` `{reason}`; refused with open tickets or booked trips (`409`); stops schedules |
+| POST · PATCH | `/api/v1/assets/{id}/schedules` · `/asset-schedules/{id}` | `asset:manage` | `{kind: preventive \| calibration, everyDays, nextDue?, note?}` (next due defaults to today plus the interval); one active schedule per kind (`409`); PATCH `If-Match` `{everyDays?, nextDue?, note?, isActive?}` |
+| POST | `/api/v1/assets/{id}/tickets` | `asset:report` | `{problem, outOfService?}`; out of service sets `under_repair`; read-only OK |
+| GET · POST | `/api/v1/asset-tickets?branchId[&status]` · `/asset-tickets/{id}/cancel` | `asset:view` · `asset:manage` | Cancel `If-Match` `{reason}` while open |
+| POST | `/api/v1/assets/{id}/work` | `asset:manage` | `{kind, ticketId?, doneOn, action, parts?, costMinor?, downtimeMinutes?, vendorId?}`; breakdown work names and resolves its ticket (other work none); preventive or calibration work moves the schedule's next due |
+| GET | `/api/v1/housekeeping-tasks?branchId[&open,status,from,to]` | `housekeeping:view` | With average turnaround of tasks done |
+| POST | `/api/v1/housekeeping-tasks` | `housekeeping:manage` | `{branchId, kind: area_cleaning \| other, wardId?, area, description?, assignedTo?}`; read-only OK |
+| POST | `/api/v1/housekeeping-tasks/{id}/assign` · `/start` · `/done` · `/cancel` | `housekeeping:manage` | `If-Match`; assign `{assignedTo \| null}` · done on a bed task makes the bed available · cancel `{reason}`, not for bed tasks (`409`); read-only OK |
+| GET | `/api/v1/ambulance-trips?branchId[&date,status,vehicleId]` · `/{id}` | `ambulance:view` | |
+| POST | `/api/v1/ambulance-trips` | `ambulance:manage` | `{branchId, vehicleId, patientId?, encounterId? (needs the patient), pickup, dropoff, driverId? \| driverName?, scheduledAt, serviceId?, note?}`; vehicle an ambulance in use (`422`/`409`); read-only OK |
+| POST | `/api/v1/ambulance-trips/{id}/start` · `/complete` · `/cancel` | `ambulance:manage` | `If-Match`; start `{startOdometer}` not below the vehicle's last reading (`422`), vehicle not on another trip (`409`) · complete `{endOdometer, charge = true}` ≥ start; posts the charge (origin `ambulance`) when a service and an open visit are set · cancel `{reason}`; read-only OK |
+
+Changed: stock movement kinds `indent_issue`, `transfer_out`, `transfer_in`; charge origin `ambulance`; numbering
+document types `indent`, `stock_transfer`, `asset`, `asset_ticket`, `ambulance_trip`; ambulance trips appear on the
+patient timeline and move with a patient merge.

@@ -485,3 +485,26 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - Surgeries are checked at the visit's department when it has one, otherwise its branch.
 - In read-only subscription states surgeries continue (request, booking, checklist, consent, times, completion,
   consumables); OT set-up is refused.
+
+## 27. Implementation status (Phase 15C)
+
+| Permission | Granted by default to |
+|---|---|
+| `indent:create` (request stock for a department or ward, withdraw own requests) | Branch Admin, Department Head, Nurse, Nursing Supervisor, Lab Technician, Radiology Technician, OT Coordinator |
+| `indent:issue` (issue, close or reject indents) | Branch Admin, Pharmacist, Inventory Manager, Store Keeper |
+| `stock:transfer` (dispatch and receive transfers) | Branch Admin, Pharmacist, Inventory Manager, Store Keeper |
+| `asset:view` (register, schedules, tickets, work) | Branch Admin, Department Head, Inventory Manager, Biomedical Engineer |
+| `asset:manage` (register and edit assets, schedules, work records, condemn) | Branch Admin, Biomedical Engineer |
+| `asset:report` (report a breakdown) | Branch Admin, Department Head, Receptionist, Doctor, Nurse, Nursing Supervisor, Lab and Radiology Technicians, OT Coordinator, Biomedical Engineer, Housekeeping Supervisor |
+| `housekeeping:view` | Branch Admin, Receptionist, Nurse, Nursing Supervisor, Housekeeping Supervisor |
+| `housekeeping:manage` (raise, assign, start, complete, cancel tasks) | Branch Admin, Nursing Supervisor, Housekeeping Supervisor |
+| `ambulance:view` · `ambulance:manage` | Branch Admin, Receptionist |
+
+- New system role templates **Biomedical Engineer** (branch scope: `asset:view`, `asset:manage`, `asset:report`) and
+  **Housekeeping Supervisor** (branch scope: `ipd:view`, `housekeeping:view`, `housekeeping:manage`,
+  `asset:report`). Store Keeper gains `indent:issue` and `stock:transfer`.
+- General items need `master:edit`; store kinds and departments `store:manage`.
+- Assets are checked at their department (else the ward's department, else the branch); indents at the requesting
+  department or ward.
+- In read-only subscription states indents, transfers, breakdown reports, housekeeping tasks and ambulance trips
+  continue; the item master, store set-up and the asset register are refused.

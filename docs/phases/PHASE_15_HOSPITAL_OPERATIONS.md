@@ -182,7 +182,40 @@ booking → checklist → surgery → notes → consumables → charges.
 AC-C1 items and stores · AC-C2 purchase and receipt of items · AC-C3 indents and consumption · AC-C4 transfers with
 discrepancy · AC-C5 assets, maintenance schedules, tickets, calibration · AC-C6 housekeeping tasks from bed cleaning ·
 AC-C7 ambulance trips and charges · AC-C8 permissions, isolation, entitlement · AC-C9 browser test: item set-up → PO →
-receipt → indent issued to a ward → transfer → asset breakdown and repair → bed cleaning task.
+receipt → indent issued to a ward → transfer → asset breakdown and repair → bed cleaning task (and an ambulance trip).
+
+### Part C – implementation notes (routine choices taken while building)
+
+- One ledger: `stock_batches`, `stock_movements`, `goods_receipt_lines`, `purchase_order_lines` and
+  `purchase_return_lines` name either a medicine or an item (exactly one). Items carry MRP 0 (the MRP check now applies
+  to medicines only); an item that is not batch-tracked is batched per receipt line as `<GRN number>/<line>` without an
+  expiry. Pharmacy sale, ward administration and OT issue keep allocating medicines only, so item batches never reach
+  a patient bill through those flows.
+- The stock core (stock, purchasing, reports) opens with either `feature.module.pharmacy` or `feature.module.stores`;
+  items, indents, transfers, assets, housekeeping and ambulance need `feature.module.stores`. Purchase and receipt
+  screens list medicines and items together as "articles".
+- Indents are raised for a department or ward (`indent:create`, checked at that department; requesters see the
+  branch's active stores through a lookup endpoint) on a store of the same branch; the store issues with
+  `indent:issue` (FEFO), in one or more issues, each an `indent_issue` movement booked as consumption of the
+  department; it rejects (while nothing is issued) or closes with a reason; the requester can withdraw a submitted
+  indent. Consumption by department is a stock report.
+- Transfers: dispatched by a holder of `stock:transfer` at the sending store (FEFO, batch kept), received at the
+  receiving store; a short receipt needs a reason per line and the shortfall is kept on the transfer line as a
+  discrepancy, so received plus discrepancy equals dispatched (ST-02); cross-branch transfers are allowed within the organization.
+- Assets follow their department for access (else the ward's department, else the branch). Users with only
+  `asset:report` see a reportable list and raise tickets; `under_repair` is derived from an open ticket marked out of
+  service and clears when its repair is recorded. Preventive or calibration work moves the schedule's next due date to
+  the work date plus its interval; the due list shows the next 30 days and overdue items. Condemning is refused while
+  tickets are open or ambulance trips are booked, and stops the asset's schedules.
+- Bed cleaning: IPD publishes bed events through a small registry (`BedHousekeeping`), so IPD does not import the
+  facilities module. A bed entering `cleaning` creates one open `bed_cleaning` task when the stores module is enabled;
+  marking the task done makes the bed available, and a bed cleaned on the bed board closes its task. Bed tasks cannot
+  be cancelled; area tasks are raised by hand. Turnaround is averaged over tasks done on the day (branch time zone).
+- Ambulance trips use assets of kind ambulance that are in use. Starting needs an odometer not below the vehicle's last
+  completed trip and a vehicle not on another trip; completing needs an end reading not below the start. A trip with a
+  charge service and an open visit posts the charge (origin `ambulance`) on completion. Trips are linked to the
+  patient record and timeline.
+- Two permission templates added: `biomedical_engineer` (assets) and `housekeeping_supervisor` (housekeeping).
 
 ## 13. Part D – routine choices (recommended options taken)
 
