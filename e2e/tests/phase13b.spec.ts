@@ -165,11 +165,11 @@ test.describe.serial('Phase 13B: pharmacy, stock and purchase', () => {
     for (const [i, l] of lines.entries()) {
       const n = i + 1;
       const option = await grn
-        .getByLabel(`Medicine ${n}`)
+        .getByLabel(`Article ${n}`)
         .locator('option')
         .filter({ hasText: l.med })
         .getAttribute('value');
-      await grn.getByLabel(`Medicine ${n}`).selectOption(option!);
+      await grn.getByLabel(`Article ${n}`).selectOption(option!);
       await grn.getByLabel(`Batch ${n}`).fill(l.batch);
       await grn.getByLabel(`Expiry ${n}`).fill(istDate(400));
       await grn.getByLabel(`Units ${n}`).fill(l.qty);
