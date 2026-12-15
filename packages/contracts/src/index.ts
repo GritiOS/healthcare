@@ -30,3 +30,4 @@ export * from './emergency';
 export * from './records';
 export * from './insurance';
 export * from './ot';
+export * from './stores';

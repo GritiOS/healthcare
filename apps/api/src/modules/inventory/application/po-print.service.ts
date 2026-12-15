@@ -78,7 +78,9 @@ export class PoPrintService {
           const amount = l.rateMinor * l.quantity;
           return [
             String(l.lineNo),
-            [l.medicine.name, l.medicine.strength, l.medicine.form].filter(Boolean).join(' · '),
+            l.medicine
+              ? [l.medicine.name, l.medicine.strength, l.medicine.form].filter(Boolean).join(' · ')
+              : `${l.item?.name ?? ''} (${l.item?.unit ?? ''})`,
             String(l.quantity),
             money(l.rateMinor),
             l.taxRateBp ? `${l.taxRateBp / 100}%` : '—',

@@ -59,6 +59,28 @@ import {
   UpdateVendorInput,
   vendorListSchema,
   vendorSchema,
+  closeIndentSchema,
+  createItemSchema,
+  CreateItemInput,
+  indentInputSchema,
+  IndentInput,
+  indentListQuerySchema,
+  indentListSchema,
+  indentSchema,
+  issueIndentSchema,
+  IssueIndentInput,
+  itemListQuerySchema,
+  itemListSchema,
+  itemSchema,
+  receiveTransferSchema,
+  ReceiveTransferInput,
+  transferInputSchema,
+  TransferInput,
+  transferListQuerySchema,
+  transferListSchema,
+  transferSchema,
+  updateItemSchema,
+  UpdateItemInput,
 } from '@hms/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -70,6 +92,9 @@ import { EntitlementService } from '../../../platform/entitlements';
 import { ApiContract, Errors, IfMatchVersion, ZBody, ZQuery } from '../../../platform/http';
 import { AllowWhenReadOnly } from '../../../platform/tenancy';
 import { AdjustmentsService } from '../application/adjustments.service';
+import { IndentsService } from '../application/indents.service';
+import { ItemsService } from '../application/items.service';
+import { TransfersService } from '../application/transfers.service';
 import { PoPrintService } from '../application/po-print.service';
 import { PurchasingService } from '../application/purchasing.service';
 import { StockReportsService } from '../application/stock-reports.service';
@@ -96,10 +121,44 @@ export abstract class PharmacyController {
   }
 }
 
+/**
+ * The stock and procurement core (stores, stock, purchase, receipts, returns, adjustments, reports) serves the
+ * pharmacy (R13-29) and general stores (R15-48): either entitlement opens it.
+ */
+export abstract class StockCoreController {
+  constructor(
+    protected readonly db: DatabaseService,
+    protected readonly entitlements: EntitlementService,
+  ) {}
+  protected tx<T>(fn: (db: Db, tenantId: string) => Promise<T>) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, async (db) => {
+      if (!(await this.entitlements.isFeatureEnabled(db, tenantId, 'module.pharmacy')))
+        await this.entitlements.assertFeature(db, tenantId, 'module.stores');
+      return fn(db, tenantId);
+    });
+  }
+}
+
+/** General items, indents and transfers (R15-48). */
+export abstract class GeneralStoresController {
+  constructor(
+    protected readonly db: DatabaseService,
+    protected readonly entitlements: EntitlementService,
+  ) {}
+  protected tx<T>(fn: (db: Db, tenantId: string) => Promise<T>) {
+    const tenantId = RequestContextStore.requireTenantId();
+    return this.db.tenantTransaction(tenantId, async (db) => {
+      await this.entitlements.assertFeature(db, tenantId, 'module.stores');
+      return fn(db, tenantId);
+    });
+  }
+}
+
 @ApiTags('Inventory')
 @TenantApi()
 @Controller('api/v1/stores')
-export class StoresController extends PharmacyController {
+export class StoresController extends StockCoreController {
   constructor(
     db: DatabaseService,
     entitlements: EntitlementService,
@@ -146,7 +205,7 @@ export class StoresController extends PharmacyController {
 @ApiTags('Inventory')
 @TenantApi()
 @Controller('api/v1/vendors')
-export class VendorsController extends PharmacyController {
+export class VendorsController extends StockCoreController {
   constructor(
     db: DatabaseService,
     entitlements: EntitlementService,
@@ -184,7 +243,7 @@ export class VendorsController extends PharmacyController {
 @ApiTags('Inventory')
 @TenantApi()
 @Controller('api/v1')
-export class StockController extends PharmacyController {
+export class StockController extends StockCoreController {
   constructor(
     db: DatabaseService,
     entitlements: EntitlementService,
@@ -196,7 +255,7 @@ export class StockController extends PharmacyController {
 
   @Put('reorder-levels')
   @RequirePermission('store:manage')
-  @ApiContract({ summary: 'Set the reorder level of a medicine in a store', body: setReorderLevelSchema })
+  @ApiContract({ summary: 'Set the reorder level of a medicine or general item in a store', body: setReorderLevelSchema })
   reorder(@ZBody(setReorderLevelSchema) body: SetReorderLevelInput) {
     return this.tx((db, t) => this.stores.setReorderLevel(db, t, body));
   }
@@ -263,7 +322,7 @@ export class StockController extends PharmacyController {
 @ApiTags('Inventory')
 @TenantApi()
 @Controller('api/v1/purchase-orders')
-export class PurchaseOrdersController extends PharmacyController {
+export class PurchaseOrdersController extends StockCoreController {
   constructor(
     db: DatabaseService,
     entitlements: EntitlementService,
@@ -384,7 +443,7 @@ export class PurchaseOrdersController extends PharmacyController {
 @ApiTags('Inventory')
 @TenantApi()
 @Controller('api/v1')
-export class StockDocumentsController extends PharmacyController {
+export class StockDocumentsController extends StockCoreController {
   constructor(
     db: DatabaseService,
     entitlements: EntitlementService,
@@ -474,7 +533,7 @@ export class StockDocumentsController extends PharmacyController {
 @ApiTags('Inventory')
 @TenantApi()
 @Controller('api/v1/stock-reports')
-export class StockReportsController extends PharmacyController {
+export class StockReportsController extends StockCoreController {
   constructor(
     db: DatabaseService,
     entitlements: EntitlementService,
@@ -505,5 +564,198 @@ export class StockReportsController extends PharmacyController {
     );
     res.setHeader('Cache-Control', 'no-store');
     return new StreamableFile(Buffer.from(`\ufeff${this.reports.toCsv(report)}`, 'utf8'));
+  }
+}
+
+@ApiTags('General stores')
+@TenantApi()
+@Controller('api/v1/items')
+export class ItemsController extends GeneralStoresController {
+  constructor(
+    db: DatabaseService,
+    entitlements: EntitlementService,
+    private readonly items: ItemsService,
+  ) {
+    super(db, entitlements);
+  }
+
+  @Get()
+  @RequirePermission('master:view')
+  @ApiContract({ summary: 'General items', query: itemListQuerySchema, response: itemListSchema })
+  list(@ZQuery(itemListQuerySchema) q: z.infer<typeof itemListQuerySchema>) {
+    return this.tx((db) => this.items.list(db, q));
+  }
+
+  @Get(':id')
+  @RequirePermission('master:view')
+  @ApiContract({ summary: 'A general item', response: itemSchema })
+  get(@Param('id', uuid) id: string) {
+    return this.tx((db) => this.items.get(db, id));
+  }
+
+  @Post()
+  @RequirePermission('master:edit')
+  @ApiContract({ summary: 'Add a general item', body: createItemSchema, response: itemSchema, status: 201 })
+  create(@ZBody(createItemSchema) body: CreateItemInput) {
+    return this.tx((db, t) => this.items.create(db, t, body));
+  }
+
+  @Patch(':id')
+  @RequirePermission('master:edit')
+  @ApiContract({ summary: 'Edit or deactivate a general item', body: updateItemSchema, response: itemSchema })
+  update(
+    @Param('id', uuid) id: string,
+    @ZBody(updateItemSchema) body: UpdateItemInput,
+    @IfMatchVersion() version: number,
+  ) {
+    return this.tx((db, t) => this.items.update(db, t, id, version, body));
+  }
+}
+
+@ApiTags('General stores')
+@TenantApi()
+@Controller('api/v1/indents')
+export class IndentsController extends GeneralStoresController {
+  constructor(
+    db: DatabaseService,
+    entitlements: EntitlementService,
+    private readonly indents: IndentsService,
+  ) {
+    super(db, entitlements);
+  }
+
+  @Get()
+  @RequirePermission('master:view')
+  @ApiContract({
+    summary: 'Indents of a store, department or ward (those the caller can see)',
+    query: indentListQuerySchema,
+    response: indentListSchema,
+  })
+  list(@ZQuery(indentListQuerySchema) q: z.infer<typeof indentListQuerySchema>) {
+    return this.tx((db) => this.indents.list(db, q));
+  }
+
+  @Get(':id')
+  @RequirePermission('master:view')
+  @ApiContract({ summary: 'An indent with its issues', response: indentSchema })
+  get(@Param('id', uuid) id: string) {
+    return this.tx((db) => this.indents.get(db, id));
+  }
+
+  @Post()
+  @RequirePermission('indent:create')
+  @AllowWhenReadOnly()
+  @ApiContract({
+    summary: 'Ask a store for stock for a department or ward',
+    body: indentInputSchema,
+    response: indentSchema,
+    status: 201,
+  })
+  create(@ZBody(indentInputSchema) body: IndentInput) {
+    return this.tx((db, t) => this.indents.create(db, t, body));
+  }
+
+  @Post(':id/issue')
+  @HttpCode(200)
+  @RequirePermission('indent:issue')
+  @AllowWhenReadOnly()
+  @ApiContract({
+    summary: 'Issue stock against an indent (first-expiry-first-out or a chosen batch)',
+    body: issueIndentSchema,
+    response: indentSchema,
+  })
+  issue(
+    @Param('id', uuid) id: string,
+    @ZBody(issueIndentSchema) body: IssueIndentInput,
+    @IfMatchVersion() version: number,
+  ) {
+    return this.tx((db, t) => this.indents.issue(db, t, id, version, body));
+  }
+
+  @Post(':id/close')
+  @HttpCode(200)
+  @RequirePermission('indent:issue')
+  @AllowWhenReadOnly()
+  @ApiContract({
+    summary: 'Close the rest of an indent, or reject it when nothing was issued',
+    body: closeIndentSchema,
+    response: indentSchema,
+  })
+  close(
+    @Param('id', uuid) id: string,
+    @ZBody(closeIndentSchema) body: Reason,
+    @IfMatchVersion() version: number,
+  ) {
+    return this.tx((db, t) => this.indents.close(db, t, id, version, body.reason));
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @RequirePermission('indent:create')
+  @AllowWhenReadOnly()
+  @ApiContract({ summary: 'Withdraw an indent nothing was issued on', body: closeIndentSchema, response: indentSchema })
+  cancel(
+    @Param('id', uuid) id: string,
+    @ZBody(closeIndentSchema) body: Reason,
+    @IfMatchVersion() version: number,
+  ) {
+    return this.tx((db, t) => this.indents.cancel(db, t, id, version, body.reason));
+  }
+}
+
+@ApiTags('General stores')
+@TenantApi()
+@Controller('api/v1/transfers')
+export class TransfersController extends StockCoreController {
+  constructor(
+    db: DatabaseService,
+    entitlements: EntitlementService,
+    private readonly transfers: TransfersService,
+  ) {
+    super(db, entitlements);
+  }
+
+  @Get()
+  @RequirePermission('stock:view')
+  @ApiContract({ summary: 'Transfers into or out of a store', query: transferListQuerySchema, response: transferListSchema })
+  list(@ZQuery(transferListQuerySchema) q: z.infer<typeof transferListQuerySchema>) {
+    return this.tx((db) => this.transfers.list(db, q));
+  }
+
+  @Get(':id')
+  @RequirePermission('stock:view')
+  @ApiContract({ summary: 'A transfer', response: transferSchema })
+  get(@Param('id', uuid) id: string) {
+    return this.tx((db) => this.transfers.get(db, id));
+  }
+
+  @Post()
+  @RequirePermission('stock:transfer')
+  @AllowWhenReadOnly()
+  @ApiContract({
+    summary: 'Dispatch stock to another store (in transit until received)',
+    body: transferInputSchema,
+    response: transferSchema,
+    status: 201,
+  })
+  dispatch(@ZBody(transferInputSchema) body: TransferInput) {
+    return this.tx((db, t) => this.transfers.dispatch(db, t, body));
+  }
+
+  @Post(':id/receive')
+  @HttpCode(200)
+  @RequirePermission('stock:transfer')
+  @AllowWhenReadOnly()
+  @ApiContract({
+    summary: 'Receive a transfer, recording any units that did not arrive with a reason',
+    body: receiveTransferSchema,
+    response: transferSchema,
+  })
+  receive(
+    @Param('id', uuid) id: string,
+    @ZBody(receiveTransferSchema) body: ReceiveTransferInput,
+    @IfMatchVersion() version: number,
+  ) {
+    return this.tx((db, t) => this.transfers.receive(db, t, id, version, body));
   }
 }

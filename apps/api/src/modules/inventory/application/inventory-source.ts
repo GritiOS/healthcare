@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { MedicineRef } from '@hms/contracts';
+import type { ItemRef, MedicineRef } from '@hms/contracts';
 import { sql } from 'drizzle-orm';
 import { RequestContextStore } from '../../../platform/context';
 import type { Db } from '../../../platform/database';
@@ -16,6 +16,51 @@ export interface MedicineInfo extends MedicineRef {
   genericName: string;
   sacHsn: string | null;
   isActive: boolean;
+}
+
+export interface ItemInfo extends ItemRef {
+  batchTracked: boolean;
+  isActive: boolean;
+  hsnCode: string | null;
+}
+
+/** Names of the medicines and general items of a set of stock rows (ADJ-10). */
+export class Articles {
+  constructor(
+    readonly medicines: Map<string, MedicineInfo>,
+    readonly items: Map<string, ItemInfo>,
+  ) {}
+
+  of(a: { medicineId?: string | null; itemId?: string | null }): {
+    medicine: MedicineRef | null;
+    item: ItemRef | null;
+  } {
+    if (a.medicineId) {
+      const m = this.medicines.get(a.medicineId);
+      return {
+        medicine: {
+          id: a.medicineId,
+          name: m?.name ?? '',
+          strength: m?.strength ?? null,
+          form: m?.form ?? '',
+          schedule: m?.schedule ?? 'none',
+        },
+        item: null,
+      };
+    }
+    const i = this.items.get(a.itemId ?? '');
+    return {
+      medicine: null,
+      item: { id: a.itemId ?? '', code: i?.code ?? '', name: i?.name ?? '', unit: i?.unit ?? '' },
+    };
+  }
+
+  name(a: { medicineId?: string | null; itemId?: string | null }): string {
+    const x = this.of(a);
+    return x.medicine
+      ? `${x.medicine.name}${x.medicine.strength ? ` ${x.medicine.strength}` : ''}`
+      : (x.item?.name ?? '');
+  }
 }
 
 /** Read-only look-ups outside the inventory module (medicines, staff names, branch time zone). */
@@ -55,6 +100,59 @@ export class InventorySource {
     );
   }
 
+  async items(db: Db, ids: (string | null | undefined)[]): Promise<Map<string, ItemInfo>> {
+    const { list, param } = uuids(ids);
+    if (!list.length) return new Map();
+    const r = await db.execute<{
+      id: string;
+      code: string;
+      name: string;
+      unit: string;
+      batch_tracked: boolean;
+      is_active: boolean;
+      hsn_code: string | null;
+    }>(sql`SELECT id, code, name, unit, batch_tracked, is_active, hsn_code FROM app.items
+            WHERE id = ANY(${param}::uuid[])`);
+    return new Map(
+      r.rows.map((i) => [
+        i.id,
+        {
+          id: i.id,
+          code: i.code,
+          name: i.name,
+          unit: i.unit,
+          batchTracked: i.batch_tracked,
+          isActive: i.is_active,
+          hsnCode: i.hsn_code,
+        },
+      ]),
+    );
+  }
+
+  async articles(
+    db: Db,
+    rows: { medicineId?: string | null; itemId?: string | null }[],
+  ): Promise<Articles> {
+    return new Articles(
+      await this.medicines(
+        db,
+        rows.map((r) => r.medicineId),
+      ),
+      await this.items(
+        db,
+        rows.map((r) => r.itemId),
+      ),
+    );
+  }
+
+  /** General items whose code or name matches, for stock search. */
+  async searchItems(db: Db, search: string): Promise<string[]> {
+    const r = await db.execute<{ id: string }>(
+      sql`SELECT id FROM app.items WHERE name ILIKE ${`%${search}%`} OR code ILIKE ${`%${search}%`} LIMIT 500`,
+    );
+    return r.rows.map((x) => x.id);
+  }
+
   /** Medicines whose generic or brand name matches, for stock search. */
   async searchMedicines(db: Db, search: string): Promise<string[]> {
     const r = await db.execute<{ id: string }>(
@@ -72,6 +170,29 @@ export class InventorySource {
            WHERE m.id = ANY(${param}::uuid[])`,
     );
     return new Map(r.rows.map((x) => [x.id, x.name]));
+  }
+
+  async departments(db: Db, ids: (string | null)[]): Promise<Map<string, { name: string; branchId: string }>> {
+    const { list, param } = uuids(ids);
+    if (!list.length) return new Map();
+    const r = await db.execute<{ id: string; name: string; branch_id: string }>(
+      sql`SELECT id, name, branch_id FROM app.departments WHERE id = ANY(${param}::uuid[])`,
+    );
+    return new Map(r.rows.map((x) => [x.id, { name: x.name, branchId: x.branch_id }]));
+  }
+
+  async wards(
+    db: Db,
+    ids: (string | null)[],
+  ): Promise<Map<string, { name: string; branchId: string; departmentId: string | null }>> {
+    const { list, param } = uuids(ids);
+    if (!list.length) return new Map();
+    const r = await db.execute<{ id: string; name: string; branch_id: string; department_id: string | null }>(
+      sql`SELECT id, name, branch_id, department_id FROM app.wards WHERE id = ANY(${param}::uuid[])`,
+    );
+    return new Map(
+      r.rows.map((x) => [x.id, { name: x.name, branchId: x.branch_id, departmentId: x.department_id }]),
+    );
   }
 
   async branch(db: Db, id: string): Promise<{ hospitalId: string; name: string } | null> {

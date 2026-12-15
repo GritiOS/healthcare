@@ -1,6 +1,6 @@
 # Phase 15 – Hospital Operations
 
-Status: **15A approved; 15B built, awaiting approval** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
+Status: **15A and 15B approved; 15C in progress** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
 theatre), T (Inventory & purchase), BE (Housekeeping & biomedical maintenance, ADJ-14), BD (Ambulance), U (HR &
 payroll); BA (Blood bank) see P15-2
 

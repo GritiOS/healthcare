@@ -16,13 +16,16 @@ import { Errors } from '../../../platform/http';
 import { reorderLevels, StoreRow, stores, VendorRow, vendors } from '../infrastructure/schema';
 import { actorId, InventorySource } from './inventory-source';
 
-const toStore = (r: StoreRow): Store => ({
+const toStore = (r: StoreRow, departments: Map<string, { name: string }>): Store => ({
   id: r.id,
   hospitalId: r.hospitalId,
   branchId: r.branchId,
   code: r.code,
   name: r.name,
   kind: r.kind,
+  department: r.departmentId
+    ? { id: r.departmentId, name: departments.get(r.departmentId)?.name ?? '' }
+    : null,
   isActive: r.isActive,
   version: r.version,
 });
@@ -60,6 +63,12 @@ export class StoresService {
     return !!chain && this.access.covers(permission, chain);
   }
 
+  /** A store without an access check (for naming it on a request). */
+  async find(db: Db, id: string): Promise<StoreRow | null> {
+    const [row] = await db.select().from(stores).where(eq(stores.id, id));
+    return row ?? null;
+  }
+
   /** A store the caller may act on with the permission (404 outside their scope). */
   async load(db: Db, id: string, permission: string, active = false): Promise<StoreRow> {
     const [row] = await db.select().from(stores).where(eq(stores.id, id));
@@ -69,6 +78,14 @@ export class StoresService {
     this.access.assert(permission, chain, 'Store');
     if (active && !row.isActive) throw Errors.invalidTransition('This store is inactive.');
     return row;
+  }
+
+  async describe(db: Db, rows: StoreRow[]): Promise<Store[]> {
+    const departments = await this.source.departments(
+      db,
+      rows.map((r) => r.departmentId),
+    );
+    return rows.map((r) => toStore(r, departments));
   }
 
   async names(db: Db, ids: string[]): Promise<Map<string, string>> {
@@ -87,13 +104,20 @@ export class StoresService {
       .orderBy(asc(stores.name));
     const visible: StoreRow[] = [];
     for (const r of rows) if (await this.canBranch(db, r.branchId, 'stock:view')) visible.push(r);
-    return { data: visible.map(toStore) };
+    return { data: await this.describe(db, visible) };
   }
 
   async create(db: Db, tenantId: string, input: CreateStoreInput): Promise<Store> {
     await this.assertBranch(db, input.branchId, 'store:manage');
     const branch = await this.source.branch(db, input.branchId);
     if (!branch) throw Errors.notFound('Branch');
+    if (input.departmentId) {
+      const dept = (await this.source.departments(db, [input.departmentId])).get(input.departmentId);
+      if (!dept || dept.branchId !== input.branchId)
+        throw Errors.validation([
+          { field: 'departmentId', code: 'not_found', message: 'Department not found at this branch.' },
+        ]);
+    }
     try {
       const [row] = await db
         .insert(stores)
@@ -104,6 +128,8 @@ export class StoresService {
           branchId: input.branchId,
           code: input.code,
           name: input.name,
+          kind: input.kind,
+          departmentId: input.departmentId ?? null,
           createdBy: actorId(),
           updatedBy: actorId(),
         })
@@ -114,9 +140,9 @@ export class StoresService {
         resourceType: 'store',
         resourceId: row!.id,
         branchId: input.branchId,
-        changes: { code: input.code, name: input.name },
+        changes: { code: input.code, name: input.name, kind: input.kind, departmentId: input.departmentId },
       });
-      return toStore(row!);
+      return (await this.describe(db, [row!]))[0]!;
     } catch (e) {
       if (isPgError(e, PG.UNIQUE_VIOLATION))
         throw Errors.conflict('A store with this code exists at the branch.');
@@ -147,7 +173,7 @@ export class StoresService {
       branchId: row.branchId,
       changes: input,
     });
-    return toStore(after);
+    return (await this.describe(db, [after]))[0]!;
   }
 
   // ---------------------------------------------------------------------------------------------- vendors
@@ -224,36 +250,56 @@ export class StoresService {
   // ---------------------------------------------------------------------------------------------- reorder levels
   async setReorderLevel(db: Db, tenantId: string, input: SetReorderLevelInput) {
     const store = await this.load(db, input.storeId, 'store:manage');
-    const med = (await this.source.medicines(db, [input.medicineId])).get(input.medicineId);
-    if (!med) throw Errors.notFound('Medicine');
-    await db
-      .insert(reorderLevels)
-      .values({
-        id: newId(),
-        tenantId,
-        storeId: input.storeId,
-        medicineId: input.medicineId,
-        reorderLevel: input.reorderLevel,
-        createdBy: actorId(),
-        updatedBy: actorId(),
-      })
-      .onConflictDoUpdate({
-        target: [reorderLevels.tenantId, reorderLevels.storeId, reorderLevels.medicineId],
-        set: {
-          reorderLevel: input.reorderLevel,
-          version: sql`${reorderLevels.version} + 1`,
-          updatedAt: new Date(),
-          updatedBy: actorId(),
-        },
-      });
+    if (input.medicineId) {
+      if (!(await this.source.medicines(db, [input.medicineId])).get(input.medicineId))
+        throw Errors.notFound('Medicine');
+    } else if (!(await this.source.items(db, [input.itemId])).get(input.itemId!)) throw Errors.notFound('Item');
+    const values = {
+      id: newId(),
+      tenantId,
+      storeId: input.storeId,
+      medicineId: input.medicineId ?? null,
+      itemId: input.itemId ?? null,
+      reorderLevel: input.reorderLevel,
+      createdBy: actorId(),
+      updatedBy: actorId(),
+    };
+    const set = {
+      reorderLevel: input.reorderLevel,
+      version: sql`${reorderLevels.version} + 1`,
+      updatedAt: new Date(),
+      updatedBy: actorId(),
+    };
+    if (input.medicineId)
+      await db
+        .insert(reorderLevels)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [reorderLevels.tenantId, reorderLevels.storeId, reorderLevels.medicineId],
+          set,
+        });
+    else
+      await db
+        .insert(reorderLevels)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [reorderLevels.tenantId, reorderLevels.storeId, reorderLevels.itemId],
+          targetWhere: sql`item_id IS NOT NULL`,
+          set,
+        });
     await this.audit.record(db, {
       tenantId,
       action: 'reorder_level.set',
       resourceType: 'store',
       resourceId: store.id,
       branchId: store.branchId,
-      changes: { medicineId: input.medicineId, reorderLevel: input.reorderLevel },
+      changes: { medicineId: input.medicineId, itemId: input.itemId, reorderLevel: input.reorderLevel },
     });
-    return { storeId: input.storeId, medicineId: input.medicineId, reorderLevel: input.reorderLevel };
+    return {
+      storeId: input.storeId,
+      medicineId: input.medicineId ?? null,
+      itemId: input.itemId ?? null,
+      reorderLevel: input.reorderLevel,
+    };
   }
 }

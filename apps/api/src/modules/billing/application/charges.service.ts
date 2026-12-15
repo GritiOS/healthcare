@@ -51,7 +51,7 @@ export class ChargesService {
     input: {
       serviceId: string;
       quantity: number;
-      origin: 'consultation' | 'manual' | 'order' | 'bed' | 'ot';
+      origin: 'consultation' | 'manual' | 'order' | 'bed' | 'ot' | 'ambulance';
       /** Doctor credited with the service for revenue share (R13-11). */
       doctorId?: string | null;
       /** Line text instead of the service name (bed days carry the date, R14-7). */

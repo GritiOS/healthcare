@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Batch, Movement, StockAlerts, StockItem } from '@hms/contracts';
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
 import { Db, newId } from '../../../platform/database';
 import { Errors } from '../../../platform/http';
 import {
+  articleKey,
   BatchRow,
   batches,
   MovementKind,
@@ -13,7 +14,7 @@ import {
   movements,
   reorderLevels,
 } from '../infrastructure/schema';
-import { actorId, InventorySource, MedicineInfo } from './inventory-source';
+import { actorId, Articles, InventorySource } from './inventory-source';
 import { StoresService } from './stores.service';
 
 /** Dates that decide whether a batch can be sold: expired on or after its expiry date (PH-01). */
@@ -58,31 +59,29 @@ export class StockService {
     return { today, nearUntil: until, nearExpiryDays };
   }
 
-  sellable(b: BatchRow, day: StockDay): boolean {
-    return !b.blocked && b.expiryDate > day.today && b.quantity > 0;
+  /** A batch without an expiry date (a general item) never expires. */
+  expired(b: BatchRow, day: StockDay): boolean {
+    return b.expiryDate !== null && b.expiryDate <= day.today;
   }
 
-  describe(rows: BatchRow[], meds: Map<string, MedicineInfo>, day: StockDay): Batch[] {
+  sellable(b: BatchRow, day: StockDay): boolean {
+    return !b.blocked && !this.expired(b, day) && b.quantity > 0;
+  }
+
+  describe(rows: BatchRow[], arts: Articles, day: StockDay): Batch[] {
     return rows.map((b) => {
-      const m = meds.get(b.medicineId);
       return {
         id: b.id,
         storeId: b.storeId,
-        medicine: {
-          id: b.medicineId,
-          name: m?.name ?? '',
-          strength: m?.strength ?? null,
-          form: m?.form ?? '',
-          schedule: m?.schedule ?? 'none',
-        },
+        ...arts.of(b),
         batchNo: b.batchNo,
         expiryDate: b.expiryDate,
         mrpMinor: b.mrpMinor,
         purchaseRateMinor: b.purchaseRateMinor,
         taxRateBp: b.taxRateBp,
         quantity: b.quantity,
-        expired: b.expiryDate <= day.today,
-        nearExpiry: b.expiryDate > day.today && b.expiryDate <= day.nearUntil,
+        expired: this.expired(b, day),
+        nearExpiry: b.expiryDate !== null && b.expiryDate > day.today && b.expiryDate <= day.nearUntil,
         blocked: b.blocked,
         blockReason: b.blockReason,
         version: b.version,
@@ -92,57 +91,71 @@ export class StockService {
 
   async describeRows(db: Db, tenantId: string, rows: BatchRow[], branchId: string): Promise<Batch[]> {
     const day = await this.day(db, tenantId, branchId);
-    return this.describe(
-      rows,
-      await this.source.medicines(
-        db,
-        rows.map((r) => r.medicineId),
-      ),
-      day,
-    );
+    return this.describe(rows, await this.source.articles(db, rows), day);
   }
 
-  /** Stock of a store by medicine with its batches (R13-20). */
+  /** Stock of a store by medicine or general item, with its batches (R13-20, R15-40). */
   async list(
     db: Db,
     tenantId: string,
-    q: { storeId: string; search?: string; medicineId?: string; all?: boolean },
+    q: {
+      storeId: string;
+      search?: string;
+      medicineId?: string;
+      itemId?: string;
+      articles?: 'medicines' | 'items';
+      all?: boolean;
+    },
   ): Promise<{ data: StockItem[] }> {
     const store = await this.stores.load(db, q.storeId, 'stock:view');
     const day = await this.day(db, tenantId, store.branchId);
+    const wantMeds = q.articles !== 'items' && !q.itemId;
+    const wantItems = q.articles !== 'medicines' && !q.medicineId;
     const medicineIds = q.medicineId
       ? [q.medicineId]
-      : q.search
+      : q.search && wantMeds
         ? await this.source.searchMedicines(db, q.search)
         : null;
-    if (medicineIds && !medicineIds.length) return { data: [] };
+    const itemIds = q.itemId
+      ? [q.itemId]
+      : q.search && wantItems
+        ? await this.source.searchItems(db, q.search)
+        : null;
+    const articleFilter = or(
+      wantMeds
+        ? medicineIds
+          ? medicineIds.length
+            ? inArray(batches.medicineId, medicineIds)
+            : sql`false`
+          : isNotNull(batches.medicineId)
+        : sql`false`,
+      wantItems
+        ? itemIds
+          ? itemIds.length
+            ? inArray(batches.itemId, itemIds)
+            : sql`false`
+          : isNotNull(batches.itemId)
+        : sql`false`,
+    );
     const rows = await db
       .select()
       .from(batches)
-      .where(
-        and(
-          eq(batches.storeId, store.id),
-          q.all ? undefined : gt(batches.quantity, 0),
-          medicineIds ? inArray(batches.medicineId, medicineIds) : undefined,
-        ),
-      )
-      .orderBy(asc(batches.expiryDate), asc(batches.batchNo))
+      .where(and(eq(batches.storeId, store.id), q.all ? undefined : gt(batches.quantity, 0), articleFilter))
+      .orderBy(sql`${batches.expiryDate} ASC NULLS LAST`, asc(batches.createdAt), asc(batches.batchNo))
       .limit(5000);
     const levels = await db.select().from(reorderLevels).where(eq(reorderLevels.storeId, store.id));
-    const levelOf = new Map(levels.map((l) => [l.medicineId, l.reorderLevel]));
-    const meds = await this.source.medicines(
-      db,
-      rows.map((r) => r.medicineId),
-    );
-    const described = this.describe(rows, meds, day);
-    const ids = [...new Set(rows.map((r) => r.medicineId))];
-    const data = ids
-      .map((id) => {
-        const list = described.filter((b) => b.medicine.id === id);
+    const levelOf = new Map(levels.map((l) => [articleKey(l), l.reorderLevel]));
+    const arts = await this.source.articles(db, rows);
+    const described = this.describe(rows, arts, day);
+    const keys = [...new Set(rows.map((r) => articleKey(r)))];
+    const data = keys
+      .map((key) => {
+        const idx = rows.flatMap((r, i) => (articleKey(r) === key ? [i] : []));
+        const list = idx.map((i) => described[i]!);
         const available = list.filter((b) => !b.expired && !b.blocked).reduce((s, b) => s + b.quantity, 0);
-        const level = levelOf.get(id) ?? null;
+        const level = levelOf.get(key) ?? null;
         return {
-          medicine: list[0]!.medicine,
+          ...arts.of(rows[idx[0]!]!),
           onHand: list.reduce((s, b) => s + b.quantity, 0),
           available,
           reorderLevel: level,
@@ -150,7 +163,7 @@ export class StockService {
           batches: list,
         };
       })
-      .sort((a, b) => a.medicine.name.localeCompare(b.medicine.name));
+      .sort((a, b) => (a.medicine?.name ?? a.item?.name ?? '').localeCompare(b.medicine?.name ?? b.item?.name ?? ''));
     return { data };
   }
 
@@ -233,7 +246,7 @@ export class StockService {
       resourceId: batchId,
       branchId: store.branchId,
       reason,
-      changes: { batchNo: row.batchNo, medicineId: row.medicineId },
+      changes: { batchNo: row.batchNo, medicineId: row.medicineId, itemId: row.itemId },
     });
     return (await this.describeRows(db, tenantId, [after], store.branchId))[0]!;
   }
@@ -281,6 +294,7 @@ export class StockService {
         storeId,
         batchId: p.batch.id,
         medicineId: p.batch.medicineId,
+        itemId: p.batch.itemId,
         kind: p.kind,
         quantity: p.quantity,
         balanceAfter: balance,
@@ -300,7 +314,8 @@ export class StockService {
   async allocate(
     db: Db,
     storeId: string,
-    medicineId: string,
+    /** A medicine id, or a medicine or general item. */
+    article: string | { medicineId?: string | null; itemId?: string | null },
     quantity: number,
     day: StockDay,
     taken: Map<string, number>,
@@ -311,13 +326,13 @@ export class StockService {
       .where(
         and(
           eq(batches.storeId, storeId),
-          eq(batches.medicineId, medicineId),
+          this.articleIs(article),
           gt(batches.quantity, 0),
           eq(batches.blocked, false),
-          sql`${batches.expiryDate} > ${day.today}::date`,
+          sql`(${batches.expiryDate} IS NULL OR ${batches.expiryDate} > ${day.today}::date)`,
         ),
       )
-      .orderBy(asc(batches.expiryDate), asc(batches.createdAt), asc(batches.id))
+      .orderBy(sql`${batches.expiryDate} ASC NULLS LAST`, asc(batches.createdAt), asc(batches.id))
       .for('update');
     const out: Allocation[] = [];
     let left = quantity;
@@ -335,6 +350,46 @@ export class StockService {
       return { available: quantity - left };
     }
     return out;
+  }
+
+  /** Batches of one medicine or general item. */
+  articleIs(article: string | { medicineId?: string | null; itemId?: string | null }) {
+    if (typeof article === 'string') return eq(batches.medicineId, article);
+    return article.medicineId
+      ? eq(batches.medicineId, article.medicineId)
+      : eq(batches.itemId, article.itemId ?? '00000000-0000-0000-0000-000000000000');
+  }
+
+  /** Units that can be used per medicine or item in a store (unexpired, unblocked), by article key. */
+  async availableByArticle(
+    db: Db,
+    storeId: string,
+    list: { medicineId?: string | null; itemId?: string | null }[],
+    day: StockDay,
+  ): Promise<Map<string, number>> {
+    const meds = [...new Set(list.flatMap((a) => (a.medicineId ? [a.medicineId] : [])))];
+    const its = [...new Set(list.flatMap((a) => (!a.medicineId && a.itemId ? [a.itemId] : [])))];
+    if (!meds.length && !its.length) return new Map();
+    const rows = await db
+      .select({
+        medicineId: batches.medicineId,
+        itemId: batches.itemId,
+        q: sql<string>`sum(${batches.quantity})`,
+      })
+      .from(batches)
+      .where(
+        and(
+          eq(batches.storeId, storeId),
+          or(
+            meds.length ? inArray(batches.medicineId, meds) : sql`false`,
+            its.length ? inArray(batches.itemId, its) : sql`false`,
+          ),
+          eq(batches.blocked, false),
+          sql`(${batches.expiryDate} IS NULL OR ${batches.expiryDate} > ${day.today}::date)`,
+        ),
+      )
+      .groupBy(batches.medicineId, batches.itemId);
+    return new Map(rows.map((r) => [articleKey(r), Number(r.q)]));
   }
 
   /** Units that can be sold per medicine in a store (unexpired, unblocked). */
@@ -358,7 +413,7 @@ export class StockService {
         ),
       )
       .groupBy(batches.medicineId);
-    return new Map(rows.map((r) => [r.medicineId, Number(r.q)]));
+    return new Map(rows.map((r) => [r.medicineId!, Number(r.q)]));
   }
 
   /** Near-expiry, expired and below-reorder stock (R13-27). */
@@ -378,38 +433,21 @@ export class StockService {
       .orderBy(asc(batches.expiryDate))
       .limit(2000);
     const levels = await db.select().from(reorderLevels).where(eq(reorderLevels.storeId, storeId));
-    const avail = await this.available(
-      db,
-      storeId,
-      levels.map((l) => l.medicineId),
-      day,
-    );
-    const meds = await this.source.medicines(db, [
-      ...rows.map((r) => r.medicineId),
-      ...levels.map((l) => l.medicineId),
-    ]);
-    const described = this.describe(rows, meds, day);
+    const avail = await this.availableByArticle(db, storeId, levels, day);
+    const arts = await this.source.articles(db, [...rows, ...levels]);
+    const described = this.describe(rows, arts, day);
     return {
       nearExpiryDays: day.nearExpiryDays,
       expired: described.filter((b) => b.expired),
       nearExpiry: described.filter((b) => b.nearExpiry),
       belowReorder: levels
-        .filter((l) => (avail.get(l.medicineId) ?? 0) < l.reorderLevel)
-        .map((l) => {
-          const m = meds.get(l.medicineId);
-          return {
-            medicine: {
-              id: l.medicineId,
-              name: m?.name ?? '',
-              strength: m?.strength ?? null,
-              form: m?.form ?? '',
-              schedule: m?.schedule ?? 'none',
-            },
-            available: avail.get(l.medicineId) ?? 0,
-            reorderLevel: l.reorderLevel,
-          };
-        })
-        .sort((a, b) => a.medicine.name.localeCompare(b.medicine.name)),
+        .filter((l) => (avail.get(articleKey(l)) ?? 0) < l.reorderLevel)
+        .map((l) => ({
+          ...arts.of(l),
+          available: avail.get(articleKey(l)) ?? 0,
+          reorderLevel: l.reorderLevel,
+        }))
+        .sort((a, b) => (a.medicine?.name ?? a.item?.name ?? '').localeCompare(b.medicine?.name ?? b.item?.name ?? '')),
     };
   }
 

@@ -140,7 +140,7 @@ export const chargeSchema = z.object({
   amountMinor: z.number().int(),
   taxRateBp: z.number().int(),
   taxMinor: z.number().int(),
-  origin: z.enum(['consultation', 'manual', 'order', 'bed', 'medicine', 'ot']),
+  origin: z.enum(['consultation', 'manual', 'order', 'bed', 'medicine', 'ot', 'ambulance']),
   /** Doctor the charge is attributed to for revenue share (R13-11). */
   doctor: ref.nullable(),
   status: z.enum(['unbilled', 'billed', 'cancelled']),

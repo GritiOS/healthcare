@@ -34,10 +34,10 @@ export class AdjustmentsService {
         ),
       )
       .orderBy(asc(adjustmentLines.lineNo));
-    const [meds, storeNames, names] = await Promise.all([
-      this.source.medicines(
+    const [arts, storeNames, names] = await Promise.all([
+      this.source.articles(
         db,
-        lines.map((x) => x.l.medicineId),
+        lines.map((x) => x.l),
       ),
       this.stores.names(
         db,
@@ -57,16 +57,9 @@ export class AdjustmentsService {
       lines: lines
         .filter((x) => x.l.stockAdjustmentId === r.id)
         .map(({ l, batchNo }) => {
-          const m = meds.get(l.medicineId);
           return {
             lineNo: l.lineNo,
-            medicine: {
-              id: l.medicineId,
-              name: m?.name ?? '',
-              strength: m?.strength ?? null,
-              form: m?.form ?? '',
-              schedule: m?.schedule ?? 'none',
-            },
+            ...arts.of(l),
             batchId: l.batchId,
             batchNo,
             kind: l.kind,
@@ -144,6 +137,7 @@ export class AdjustmentsService {
         lineNo: i + 1,
         batchId: l.batchId,
         medicineId: locked.get(l.batchId)!.medicineId,
+        itemId: locked.get(l.batchId)!.itemId,
         kind: l.kind,
         quantity: l.quantity,
         reason: l.reason,

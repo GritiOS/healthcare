@@ -1,7 +1,7 @@
 import { bigint, boolean, date, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { standardColumns } from '../../../platform/database';
 
-/** Phase 13B stock core and procurement core (migration 0012). */
+/** Phase 13B stock core and procurement core (migration 0012); general items from Phase 15C (migration 0018). */
 const app = pgSchema('app');
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const money = (name: string) => bigint(name, { mode: 'number' });
@@ -13,7 +13,8 @@ export const stores = app.table('stores', {
   branchId: uuid('branch_id').notNull(),
   code: text('code').notNull(),
   name: text('name').notNull(),
-  kind: text('kind').$type<'pharmacy'>().notNull().default('pharmacy'),
+  kind: text('kind').$type<'pharmacy' | 'central' | 'department' | 'ot'>().notNull().default('pharmacy'),
+  departmentId: uuid('department_id'),
   isActive: boolean('is_active').notNull().default(true),
   ...standardColumns(),
 });
@@ -37,7 +38,8 @@ export type VendorRow = typeof vendors.$inferSelect;
 export const reorderLevels = app.table('stock_reorder_levels', {
   ...base(),
   storeId: uuid('store_id').notNull(),
-  medicineId: uuid('medicine_id').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
   reorderLevel: integer('reorder_level').notNull(),
   ...standardColumns(),
 });
@@ -45,9 +47,10 @@ export const reorderLevels = app.table('stock_reorder_levels', {
 export const batches = app.table('stock_batches', {
   ...base(),
   storeId: uuid('store_id').notNull(),
-  medicineId: uuid('medicine_id').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
   batchNo: text('batch_no').notNull(),
-  expiryDate: date('expiry_date').notNull(),
+  expiryDate: date('expiry_date'),
   mrpMinor: money('mrp_minor').notNull(),
   purchaseRateMinor: money('purchase_rate_minor').notNull(),
   taxRateBp: integer('tax_rate_bp').notNull(),
@@ -70,7 +73,10 @@ export type MovementKind =
   | 'ward_issue'
   | 'ward_return'
   | 'ot_issue'
-  | 'ot_return';
+  | 'ot_return'
+  | 'indent_issue'
+  | 'transfer_out'
+  | 'transfer_in';
 export type MovementRef =
   | 'goods_receipt'
   | 'bill'
@@ -80,12 +86,15 @@ export type MovementRef =
   | 'ward_supply'
   | 'ward_return'
   | 'ot_supply'
-  | 'ot_return';
+  | 'ot_return'
+  | 'indent_issue'
+  | 'stock_transfer';
 export const movements = app.table('stock_movements', {
   ...base(),
   storeId: uuid('store_id').notNull(),
   batchId: uuid('batch_id').notNull(),
-  medicineId: uuid('medicine_id').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
   kind: text('kind').$type<MovementKind>().notNull(),
   quantity: integer('quantity').notNull(),
   balanceAfter: integer('balance_after').notNull(),
@@ -99,7 +108,9 @@ export type MovementRow = typeof movements.$inferSelect;
 
 export interface PoLine {
   lineNo: number;
-  medicineId: string;
+  /** Exactly one of medicineId and itemId (Phase 15C). */
+  medicineId?: string | null;
+  itemId?: string | null;
   quantity: number;
   rateMinor: number;
   taxRateBp: number;
@@ -155,7 +166,8 @@ export const goodsReceiptLines = app.table('goods_receipt_lines', {
   goodsReceiptId: uuid('goods_receipt_id').notNull(),
   lineNo: integer('line_no').notNull(),
   poLineNo: integer('po_line_no'),
-  medicineId: uuid('medicine_id').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
   batchId: uuid('batch_id').notNull(),
   quantity: integer('quantity').notNull(),
   freeQuantity: integer('free_quantity').notNull().default(0),
@@ -190,7 +202,8 @@ export const purchaseReturnLines = app.table('purchase_return_lines', {
   purchaseReturnId: uuid('purchase_return_id').notNull(),
   lineNo: integer('line_no').notNull(),
   batchId: uuid('batch_id').notNull(),
-  medicineId: uuid('medicine_id').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
   quantity: integer('quantity').notNull(),
   rateMinor: money('rate_minor').notNull(),
   taxRateBp: integer('tax_rate_bp').notNull(),
@@ -217,9 +230,113 @@ export const adjustmentLines = app.table('stock_adjustment_lines', {
   stockAdjustmentId: uuid('stock_adjustment_id').notNull(),
   lineNo: integer('line_no').notNull(),
   batchId: uuid('batch_id').notNull(),
-  medicineId: uuid('medicine_id').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
   kind: text('kind').$type<'count' | 'damage' | 'expiry'>().notNull(),
   quantity: integer('quantity').notNull(),
   reason: text('reason').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+/** A stock row names exactly one medicine or one general item (ADJ-10). */
+export interface ArticleKey {
+  medicineId: string | null;
+  itemId: string | null;
+}
+export const articleKey = (a: { medicineId?: string | null; itemId?: string | null }): string =>
+  a.medicineId ? `m:${a.medicineId}` : `i:${a.itemId}`;
+
+export const items = app.table('items', {
+  ...base(),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  unit: text('unit').notNull(),
+  category: text('category'),
+  hsnCode: text('hsn_code'),
+  taxCodeId: uuid('tax_code_id'),
+  batchTracked: boolean('batch_tracked').notNull().default(false),
+  isActive: boolean('is_active').notNull().default(true),
+  ...standardColumns(),
+});
+export type ItemRow = typeof items.$inferSelect;
+
+// ------------------------------------------------------------------------------------------------ indents (R15-42)
+export type IndentStatus = 'submitted' | 'partly_issued' | 'issued' | 'closed' | 'rejected' | 'cancelled';
+export const indents = app.table('indents', {
+  ...base(),
+  number: text('number').notNull(),
+  hospitalId: uuid('hospital_id').notNull(),
+  branchId: uuid('branch_id').notNull(),
+  storeId: uuid('store_id').notNull(),
+  departmentId: uuid('department_id'),
+  wardId: uuid('ward_id'),
+  note: text('note'),
+  status: text('status').$type<IndentStatus>().notNull().default('submitted'),
+  requestedAt: ts('requested_at').notNull().defaultNow(),
+  requestedBy: uuid('requested_by').notNull(),
+  closedAt: ts('closed_at'),
+  closedBy: uuid('closed_by'),
+  closeReason: text('close_reason'),
+  ...standardColumns(),
+});
+export type IndentRow = typeof indents.$inferSelect;
+
+export const indentLines = app.table('indent_lines', {
+  ...base(),
+  indentId: uuid('indent_id').notNull(),
+  lineNo: integer('line_no').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
+  quantity: integer('quantity').notNull(),
+  issuedQuantity: integer('issued_quantity').notNull().default(0),
+});
+export type IndentLineRow = typeof indentLines.$inferSelect;
+
+export const indentIssues = app.table('indent_issues', {
+  ...base(),
+  indentId: uuid('indent_id').notNull(),
+  issuedAt: ts('issued_at').notNull().defaultNow(),
+  issuedBy: uuid('issued_by').notNull(),
+});
+
+export const indentIssueLines = app.table('indent_issue_lines', {
+  ...base(),
+  indentIssueId: uuid('indent_issue_id').notNull(),
+  indentLineId: uuid('indent_line_id').notNull(),
+  batchId: uuid('batch_id').notNull(),
+  quantity: integer('quantity').notNull(),
+  valueMinor: money('value_minor').notNull(),
+});
+
+// ------------------------------------------------------------------------------------------------ transfers (R15-43)
+export const transfers = app.table('stock_transfers', {
+  ...base(),
+  number: text('number').notNull(),
+  hospitalId: uuid('hospital_id').notNull(),
+  branchId: uuid('branch_id').notNull(),
+  fromStoreId: uuid('from_store_id').notNull(),
+  toStoreId: uuid('to_store_id').notNull(),
+  note: text('note'),
+  status: text('status').$type<'in_transit' | 'received'>().notNull().default('in_transit'),
+  dispatchedAt: ts('dispatched_at').notNull().defaultNow(),
+  dispatchedBy: uuid('dispatched_by').notNull(),
+  receivedAt: ts('received_at'),
+  receivedBy: uuid('received_by'),
+  ...standardColumns(),
+});
+export type TransferRow = typeof transfers.$inferSelect;
+
+export const transferLines = app.table('stock_transfer_lines', {
+  ...base(),
+  transferId: uuid('transfer_id').notNull(),
+  lineNo: integer('line_no').notNull(),
+  medicineId: uuid('medicine_id'),
+  itemId: uuid('item_id'),
+  fromBatchId: uuid('from_batch_id').notNull(),
+  quantity: integer('quantity').notNull(),
+  toBatchId: uuid('to_batch_id'),
+  receivedQuantity: integer('received_quantity'),
+  discrepancyQuantity: integer('discrepancy_quantity'),
+  discrepancyReason: text('discrepancy_reason'),
+});
+export type TransferLineRow = typeof transferLines.$inferSelect;

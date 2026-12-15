@@ -2,7 +2,7 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
-## 2026-12-13 – Phase 15B: Operation theatre
+## 2026-12-13 – Phase 15B: Operation theatre (approved 2026-12-15)
 
 ### Added
 - Migration `0017_ot`: theatres, anaesthesia types, pre-operative checklist items, package rules, surgeries with

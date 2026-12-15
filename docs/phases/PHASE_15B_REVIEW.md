@@ -5,7 +5,7 @@ Date: 2026-12-13 · Design: [PHASE_15_HOSPITAL_OPERATIONS.md](PHASE_15_HOSPITAL_
 
 ## 1. Result
 
-Part 15B is complete and ready for product-owner review. All acceptance criteria AC-B1 to AC-B8 pass. Part 15C
+Part 15B is complete; approved by the product owner on 2026-12-15. All acceptance criteria AC-B1 to AC-B8 pass. Part 15C
 (stores, assets and support services) starts only after approval.
 
 | Check | Result |

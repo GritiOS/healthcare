@@ -74,10 +74,10 @@ export class PurchasingService {
 
   async describeOrders(db: Db, rows: PurchaseOrderRow[]): Promise<PurchaseOrder[]> {
     if (!rows.length) return [];
-    const [meds, storeNames, vendorRows, names, got] = await Promise.all([
-      this.source.medicines(
+    const [arts, storeNames, vendorRows, names, got] = await Promise.all([
+      this.source.articles(
         db,
-        rows.flatMap((r) => r.lines.map((l) => l.medicineId)),
+        rows.flatMap((r) => r.lines),
       ),
       this.stores.names(
         db,
@@ -106,16 +106,9 @@ export class PurchasingService {
       expectedDate: r.expectedDate,
       note: r.note,
       lines: r.lines.map((l) => {
-        const m = meds.get(l.medicineId);
         return {
           lineNo: l.lineNo,
-          medicine: {
-            id: l.medicineId,
-            name: m?.name ?? '',
-            strength: m?.strength ?? null,
-            form: m?.form ?? '',
-            schedule: m?.schedule ?? 'none',
-          },
+          ...arts.of(l),
           quantity: l.quantity,
           rateMinor: l.rateMinor,
           taxRateBp: l.taxRateBp,
@@ -134,19 +127,22 @@ export class PurchasingService {
   }
 
   private async checkLines(db: Db, lines: PurchaseOrderInput['lines']): Promise<PoLine[]> {
-    const meds = await this.source.medicines(
-      db,
-      lines.map((l) => l.medicineId),
-    );
+    const arts = await this.source.articles(db, lines);
     return lines.map((l, i) => {
-      const m = meds.get(l.medicineId);
-      if (!m || !m.isActive)
+      const active = l.medicineId
+        ? arts.medicines.get(l.medicineId)?.isActive
+        : arts.items.get(l.itemId!)?.isActive;
+      if (!active)
         throw Errors.validation([
-          { field: `lines.${i}.medicineId`, code: 'not_found', message: 'Choose an active medicine.' },
+          {
+            field: `lines.${i}.${l.medicineId ? 'medicineId' : 'itemId'}`,
+            code: 'not_found',
+            message: l.medicineId ? 'Choose an active medicine.' : 'Choose an active item.',
+          },
         ]);
       return {
         lineNo: i + 1,
-        medicineId: l.medicineId,
+        ...(l.medicineId ? { medicineId: l.medicineId } : { itemId: l.itemId! }),
         quantity: l.quantity,
         rateMinor: l.rateMinor,
         taxRateBp: l.taxRateBp,
@@ -345,10 +341,10 @@ export class PurchasingService {
       .where(inArray(goodsReceiptLines.goodsReceiptId, ids))
       .orderBy(asc(goodsReceiptLines.lineNo));
     const poIds = rows.flatMap((r) => (r.purchaseOrderId ? [r.purchaseOrderId] : []));
-    const [meds, storeNames, vendorRows, names, pos] = await Promise.all([
-      this.source.medicines(
+    const [arts, storeNames, vendorRows, names, pos] = await Promise.all([
+      this.source.articles(
         db,
-        lines.map((x) => x.l.medicineId),
+        lines.map((x) => x.l),
       ),
       this.stores.names(
         db,
@@ -384,17 +380,10 @@ export class PurchasingService {
       lines: lines
         .filter((x) => x.l.goodsReceiptId === r.id)
         .map(({ l, batchNo, expiryDate }) => {
-          const m = meds.get(l.medicineId);
           return {
             lineNo: l.lineNo,
             poLineNo: l.poLineNo,
-            medicine: {
-              id: l.medicineId,
-              name: m?.name ?? '',
-              strength: m?.strength ?? null,
-              form: m?.form ?? '',
-              schedule: m?.schedule ?? 'none',
-            },
+            ...arts.of(l),
             batchId: l.batchId,
             batchNo,
             expiryDate,
@@ -460,29 +449,43 @@ export class PurchasingService {
       const got = (await this.received(db, [po.id])).get(po.id) ?? new Map<number, number>();
       left = new Map(po.lines.map((l) => [l.lineNo, l.quantity - (got.get(l.lineNo) ?? 0)]));
     }
-    const meds = await this.source.medicines(
-      db,
-      input.lines.map((l) => l.medicineId),
-    );
+    const arts = await this.source.articles(db, input.lines);
     input.lines.forEach((l, i) => {
       const f = (k: string) => `lines.${i}.${k}`;
-      const m = meds.get(l.medicineId);
-      if (!m || !m.isActive)
-        throw Errors.validation([
-          { field: f('medicineId'), code: 'not_found', message: 'Choose an active medicine.' },
-        ]);
-      if (l.expiryDate <= day.today)
+      if (l.medicineId) {
+        if (!arts.medicines.get(l.medicineId)?.isActive)
+          throw Errors.validation([
+            { field: f('medicineId'), code: 'not_found', message: 'Choose an active medicine.' },
+          ]);
+      } else {
+        const item = arts.items.get(l.itemId!);
+        if (!item?.isActive)
+          throw Errors.validation([{ field: f('itemId'), code: 'not_found', message: 'Choose an active item.' }]);
+        if (item.batchTracked && !l.batchNo)
+          throw Errors.validation([
+            { field: f('batchNo'), code: 'required', message: 'This item is batch-tracked: enter the batch.' },
+          ]);
+        if (!item.batchTracked && (l.batchNo || l.expiryDate))
+          throw Errors.validation([
+            {
+              field: f('batchNo'),
+              code: 'not_batch_tracked',
+              message: 'This item is not batch-tracked: leave the batch and expiry empty.',
+            },
+          ]);
+      }
+      if (l.expiryDate && l.expiryDate <= day.today)
         throw Errors.validation([
           { field: f('expiryDate'), code: 'expired', message: 'This batch has expired.' },
         ]);
       if (po) {
         const pl = po.lines.find((x) => x.lineNo === l.poLineNo);
-        if (!pl || pl.medicineId !== l.medicineId)
+        if (!pl || (pl.medicineId ?? null) !== (l.medicineId ?? null) || (pl.itemId ?? null) !== (l.itemId ?? null))
           throw Errors.validation([
             {
               field: f('poLineNo'),
               code: 'po_line',
-              message: 'Match the line to a purchase order line of this medicine.',
+              message: 'Match the line to a purchase order line of the same medicine or item.',
             },
           ]);
         const rest = left.get(pl.lineNo)!;
@@ -537,7 +540,9 @@ export class PurchasingService {
     }
     const batchRows: BatchRow[] = [];
     for (const [i, p] of priced.entries()) {
-      const b = await this.batchFor(db, tenantId, store.id, p.l, i);
+      // A general item that is not batch-tracked gets one batch per receipt line, numbered by the receipt.
+      const batchNo = p.l.batchNo ?? `${number}/${i + 1}`;
+      const b = await this.batchFor(db, tenantId, store.id, { ...p.l, batchNo }, i);
       batchRows.push(b);
     }
     const locked = await this.stock.lock(
@@ -551,13 +556,14 @@ export class PurchasingService {
         goodsReceiptId: grn.id,
         lineNo: i + 1,
         poLineNo: p.l.poLineNo ?? null,
-        medicineId: p.l.medicineId,
+        medicineId: p.l.medicineId ?? null,
+        itemId: p.l.itemId ?? null,
         batchId: batchRows[i]!.id,
         quantity: p.l.quantity,
         freeQuantity: p.l.freeQuantity,
         rateMinor: p.l.rateMinor,
         taxRateBp: p.l.taxRateBp,
-        mrpMinor: p.l.mrpMinor,
+        mrpMinor: p.l.mrpMinor ?? 0,
         amountMinor: p.amount,
         taxMinor: p.tax,
       })),
@@ -604,7 +610,7 @@ export class PurchasingService {
     db: Db,
     tenantId: string,
     storeId: string,
-    l: GoodsReceiptInput['lines'][number],
+    l: GoodsReceiptInput['lines'][number] & { batchNo: string },
     i: number,
   ): Promise<BatchRow> {
     const [found] = await db
@@ -613,21 +619,23 @@ export class PurchasingService {
       .where(
         and(
           eq(batches.storeId, storeId),
-          eq(batches.medicineId, l.medicineId),
+          this.stock.articleIs(l),
           sql`upper(${batches.batchNo}) = upper(${l.batchNo})`,
         ),
       );
     if (found) {
       if (
-        found.expiryDate !== l.expiryDate ||
-        found.mrpMinor !== l.mrpMinor ||
+        found.expiryDate !== (l.expiryDate ?? null) ||
+        found.mrpMinor !== (l.mrpMinor ?? 0) ||
         found.taxRateBp !== l.taxRateBp
       )
         throw Errors.validation([
           {
             field: `lines.${i}.batchNo`,
             code: 'batch_differs',
-            message: `Batch ${found.batchNo} is in stock with expiry ${found.expiryDate}, MRP ₹${rupees(found.mrpMinor)} and tax ${found.taxRateBp / 100}%. Check the batch details.`,
+            message: l.medicineId
+              ? `Batch ${found.batchNo} is in stock with expiry ${found.expiryDate}, MRP ₹${rupees(found.mrpMinor)} and tax ${found.taxRateBp / 100}%. Check the batch details.`
+              : `Batch ${found.batchNo} is in stock with expiry ${found.expiryDate ?? 'none'} and tax ${found.taxRateBp / 100}%. Check the batch details.`,
           },
         ]);
       return found;
@@ -638,10 +646,11 @@ export class PurchasingService {
         id: newId(),
         tenantId,
         storeId,
-        medicineId: l.medicineId,
+        medicineId: l.medicineId ?? null,
+        itemId: l.itemId ?? null,
         batchNo: l.batchNo,
-        expiryDate: l.expiryDate,
-        mrpMinor: l.mrpMinor,
+        expiryDate: l.expiryDate ?? null,
+        mrpMinor: l.mrpMinor ?? 0,
         purchaseRateMinor: l.rateMinor,
         taxRateBp: l.taxRateBp,
         createdBy: actorId(),
@@ -666,10 +675,10 @@ export class PurchasingService {
       )
       .orderBy(asc(purchaseReturnLines.lineNo));
     const grnIds = rows.flatMap((r) => (r.goodsReceiptId ? [r.goodsReceiptId] : []));
-    const [meds, storeNames, vendorRows, names, grns] = await Promise.all([
-      this.source.medicines(
+    const [arts, storeNames, vendorRows, names, grns] = await Promise.all([
+      this.source.articles(
         db,
-        lines.map((x) => x.l.medicineId),
+        lines.map((x) => x.l),
       ),
       this.stores.names(
         db,
@@ -703,16 +712,9 @@ export class PurchasingService {
       lines: lines
         .filter((x) => x.l.purchaseReturnId === r.id)
         .map(({ l, batchNo }) => {
-          const m = meds.get(l.medicineId);
           return {
             lineNo: l.lineNo,
-            medicine: {
-              id: l.medicineId,
-              name: m?.name ?? '',
-              strength: m?.strength ?? null,
-              form: m?.form ?? '',
-              schedule: m?.schedule ?? 'none',
-            },
+            ...arts.of(l),
             batchId: l.batchId,
             batchNo,
             quantity: l.quantity,
@@ -811,6 +813,7 @@ export class PurchasingService {
         lineNo: i + 1,
         batchId: p.b.id,
         medicineId: p.b.medicineId,
+        itemId: p.b.itemId,
         quantity: p.l.quantity,
         rateMinor: p.b.purchaseRateMinor,
         taxRateBp: p.b.taxRateBp,

@@ -12,30 +12,62 @@ const code = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z0-9][A-Z0-9-]{1,19}$/, 'Use 2–20 letters, digits or hyphens.');
-const medicineRef = z.object({
+export const medicineRefSchema = z.object({
   id: z.string(),
   name: z.string(),
   strength: z.string().nullable(),
   form: z.string(),
   schedule: z.string(),
 });
+const medicineRef = medicineRefSchema;
 export type MedicineRef = z.infer<typeof medicineRef>;
+/** A general (non-pharmacy) item (Phase 15C, R15-40). */
+export const itemRefSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  unit: z.string(),
+});
+const itemRef = itemRefSchema;
+export type ItemRef = z.infer<typeof itemRef>;
+/** Every stock row names exactly one medicine or one general item (ADJ-10). */
+const article = { medicine: medicineRef.nullable(), item: itemRef.nullable() };
+/** Input naming exactly one medicine or one general item. */
+const articleInput = { medicineId: z.uuid().optional(), itemId: z.uuid().optional() };
+const oneArticle = (v: { medicineId?: string; itemId?: string }) => !!v.medicineId !== !!v.itemId;
+const oneArticleError = { message: 'Choose a medicine or an item.', path: ['medicineId'] };
 
 // ------------------------------------------------------------------------------------------------ stores
+/** R15-41: pharmacy stores (Phase 13B), central stores, department stores and OT stores. */
+export const STORE_KINDS = ['pharmacy', 'central', 'department', 'ot'] as const;
+export type StoreKind = (typeof STORE_KINDS)[number];
 export const storeSchema = z.object({
   id: z.string(),
   hospitalId: z.string(),
   branchId: z.string(),
   code: z.string(),
   name: z.string(),
-  kind: z.enum(['pharmacy']),
+  kind: z.enum(STORE_KINDS),
+  /** The department a department store belongs to. */
+  department: ref.nullable(),
   isActive: z.boolean(),
   version: z.number().int(),
 });
 export type Store = z.infer<typeof storeSchema>;
 export const storeListQuerySchema = z.object({ branchId: z.uuid().optional() });
 export const storeListSchema = z.object({ data: z.array(storeSchema) });
-export const createStoreSchema = z.object({ branchId: z.uuid(), code, name: text(120) });
+export const createStoreSchema = z
+  .object({
+    branchId: z.uuid(),
+    code,
+    name: text(120),
+    kind: z.enum(STORE_KINDS).default('pharmacy'),
+    departmentId: z.uuid().optional(),
+  })
+  .refine((v) => (v.kind === 'department') === !!v.departmentId, {
+    path: ['departmentId'],
+    message: 'A department store needs its department; other stores have none.',
+  });
 export type CreateStoreInput = z.infer<typeof createStoreSchema>;
 export const updateStoreSchema = z
   .object({ name: text(120), isActive: z.boolean() })
@@ -94,9 +126,10 @@ export type UpdateVendorInput = z.infer<typeof updateVendorSchema>;
 export const batchSchema = z.object({
   id: z.string(),
   storeId: z.string(),
-  medicine: medicineRef,
+  ...article,
   batchNo: z.string(),
-  expiryDate: z.string(),
+  /** Empty for general items without an expiry. */
+  expiryDate: z.string().nullable(),
   mrpMinor: money,
   purchaseRateMinor: money,
   taxRateBp: z.number().int(),
@@ -112,11 +145,14 @@ export const stockQuerySchema = z.object({
   storeId: z.uuid(),
   search: z.string().trim().max(100).optional(),
   medicineId: z.uuid().optional(),
+  itemId: z.uuid().optional(),
+  /** Only medicines or only general items. */
+  articles: z.enum(['medicines', 'items']).optional(),
   /** Include batches with no stock left. */
   all: z.coerce.boolean().default(false),
 });
 export const stockItemSchema = z.object({
-  medicine: medicineRef,
+  ...article,
   onHand: z.number().int(),
   /** Units that can be sold: not expired, not blocked. */
   available: z.number().int(),
@@ -127,11 +163,13 @@ export const stockItemSchema = z.object({
 export type StockItem = z.infer<typeof stockItemSchema>;
 export const stockListSchema = z.object({ data: z.array(stockItemSchema) });
 export const blockBatchSchema = z.object({ reason: reasonSchema });
-export const setReorderLevelSchema = z.object({
-  storeId: z.uuid(),
-  medicineId: z.uuid(),
-  reorderLevel: z.number().int().min(0).max(1_000_000),
-});
+export const setReorderLevelSchema = z
+  .object({
+    storeId: z.uuid(),
+    ...articleInput,
+    reorderLevel: z.number().int().min(0).max(1_000_000),
+  })
+  .refine(oneArticle, oneArticleError);
 export type SetReorderLevelInput = z.infer<typeof setReorderLevelSchema>;
 
 export const MOVEMENT_KINDS = [
@@ -145,6 +183,9 @@ export const MOVEMENT_KINDS = [
   'ward_return',
   'ot_issue',
   'ot_return',
+  'indent_issue',
+  'transfer_out',
+  'transfer_in',
 ] as const;
 export const movementSchema = z.object({
   id: z.string(),
@@ -170,13 +211,15 @@ export const PURCHASE_ORDER_STATUSES = [
   'closed',
   'cancelled',
 ] as const;
-export const purchaseOrderLineInputSchema = z.object({
-  medicineId: z.uuid(),
-  quantity: z.number().int().min(1).max(1_000_000),
-  /** Expected purchase rate per unit before tax. */
-  rateMinor: z.number().int().min(0),
-  taxRateBp: z.number().int().min(0).max(10000).default(0),
-});
+export const purchaseOrderLineInputSchema = z
+  .object({
+    ...articleInput,
+    quantity: z.number().int().min(1).max(1_000_000),
+    /** Expected purchase rate per unit before tax. */
+    rateMinor: z.number().int().min(0),
+    taxRateBp: z.number().int().min(0).max(10000).default(0),
+  })
+  .refine(oneArticle, oneArticleError);
 export const purchaseOrderInputSchema = z.object({
   storeId: z.uuid(),
   vendorId: z.uuid(),
@@ -199,7 +242,7 @@ export const purchaseOrderSchema = z.object({
   lines: z.array(
     z.object({
       lineNo: z.number().int(),
-      medicine: medicineRef,
+      ...article,
       quantity: z.number().int(),
       rateMinor: money,
       taxRateBp: z.number().int(),
@@ -226,21 +269,32 @@ export const cancelPurchaseOrderSchema = z.object({ reason: reasonSchema });
 // ------------------------------------------------------------------------------------------------ goods receipts
 export const goodsReceiptLineInputSchema = z
   .object({
-    medicineId: z.uuid(),
+    ...articleInput,
     poLineNo: z.number().int().min(1).optional(),
-    batchNo: text(40),
-    expiryDate: isoDate,
+    /** Required for medicines and batch-tracked items; other items are numbered by the receipt. */
+    batchNo: text(40).optional(),
+    /** Required for medicines; optional for batch-tracked items. */
+    expiryDate: isoDate.optional(),
     quantity: z.number().int().min(1).max(1_000_000),
     freeQuantity: z.number().int().min(0).max(1_000_000).default(0),
     /** Purchase rate per unit before tax. */
     rateMinor: z.number().int().min(0),
     taxRateBp: z.number().int().min(0).max(10000),
-    /** Maximum retail price per unit, tax included. */
-    mrpMinor: z.number().int().min(1),
+    /** Maximum retail price per unit, tax included (medicines only). */
+    mrpMinor: z.number().int().min(1).optional(),
   })
-  .refine((l) => l.rateMinor <= l.mrpMinor, {
+  .refine(oneArticle, oneArticleError)
+  .refine((l) => !l.medicineId || (!!l.batchNo && !!l.expiryDate && l.mrpMinor !== undefined), {
+    path: ['batchNo'],
+    message: 'A medicine needs its batch number, expiry date and MRP.',
+  })
+  .refine((l) => !l.medicineId || l.mrpMinor === undefined || l.rateMinor <= l.mrpMinor, {
     path: ['rateMinor'],
     message: 'The purchase rate is above the MRP.',
+  })
+  .refine((l) => !l.itemId || l.mrpMinor === undefined, {
+    path: ['mrpMinor'],
+    message: 'General items have no MRP.',
   });
 export const goodsReceiptInputSchema = z.object({
   storeId: z.uuid(),
@@ -266,10 +320,10 @@ export const goodsReceiptSchema = z.object({
     z.object({
       lineNo: z.number().int(),
       poLineNo: z.number().int().nullable(),
-      medicine: medicineRef,
+      ...article,
       batchId: z.string(),
       batchNo: z.string(),
-      expiryDate: z.string(),
+      expiryDate: z.string().nullable(),
       quantity: z.number().int(),
       freeQuantity: z.number().int(),
       rateMinor: money,
@@ -316,7 +370,7 @@ export const purchaseReturnSchema = z.object({
   lines: z.array(
     z.object({
       lineNo: z.number().int(),
-      medicine: medicineRef,
+      ...article,
       batchId: z.string(),
       batchNo: z.string(),
       quantity: z.number().int(),
@@ -371,7 +425,7 @@ export const stockAdjustmentSchema = z.object({
   lines: z.array(
     z.object({
       lineNo: z.number().int(),
-      medicine: medicineRef,
+      ...article,
       batchId: z.string(),
       batchNo: z.string(),
       kind: z.enum(ADJUSTMENT_KINDS),
@@ -391,7 +445,7 @@ export const stockAlertsSchema = z.object({
   expired: z.array(batchSchema),
   nearExpiry: z.array(batchSchema),
   belowReorder: z.array(
-    z.object({ medicine: medicineRef, available: z.number().int(), reorderLevel: z.number().int() }),
+    z.object({ ...article, available: z.number().int(), reorderLevel: z.number().int() }),
   ),
 });
 export type StockAlerts = z.infer<typeof stockAlertsSchema>;
@@ -403,6 +457,8 @@ export const STOCK_REPORTS = [
   'sales',
   'purchases',
   'h1_register',
+  'consumption',
+  'in_transit',
 ] as const;
 export type StockReportKind = (typeof STOCK_REPORTS)[number];
 export const stockReportQuerySchema = z.object({

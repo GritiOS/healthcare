@@ -33,6 +33,11 @@ const NUMBERING_DEFAULTS: [
   ['claim', 'insurance claims', '{HOSPITAL}/CL/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
   ['surgery', 'surgeries', '{HOSPITAL}/OT/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
   ['ot_supply', 'OT consumable issues', '{HOSPITAL}/OTS/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['indent', 'store indents', '{HOSPITAL}/IND/{FY}/{SEQ:6}', 'financial_year', 'hospital'],
+  ['stock_transfer', 'stock transfers', '{HOSPITAL}/STR/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['asset', 'assets', '{HOSPITAL}/AST/{SEQ:5}', 'never', 'hospital'],
+  ['asset_ticket', 'breakdown tickets', '{HOSPITAL}/BRK/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['ambulance_trip', 'ambulance trips', '{HOSPITAL}/AMB/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
 ];
 
 export const settingScopeTypeSchema = z.enum(['organization', 'hospital', 'branch']);

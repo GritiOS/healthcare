@@ -12,8 +12,13 @@ type Spec = { title: string; columns: Column[]; totals?: string[]; query: SQL; d
 
 const c = (key: string, label: string, type: Column['type'] = 'text'): Column => ({ key, label, type });
 const MED = sql`coalesce(m.brand_name || ' (' || m.generic_name || ')', m.generic_name)`;
+/** A medicine's name, or a general item's name and unit (R15-40). */
+const ART = sql`coalesce(${MED}, it.name || ' (' || it.unit || ')')`;
 
-/** Stock reports (R13-28): on hand, ledger, expiry, reorder, sales and purchase registers and the H1 register. */
+/**
+ * Stock reports (R13-28): on hand, ledger, expiry, reorder, sales and purchase registers and the H1 register; from
+ * Phase 15C general items too, consumption by department (indent issues) and stock in transit (R15-42, R15-43).
+ */
 @Injectable()
 export class StockReportsService {
   constructor(
@@ -37,7 +42,7 @@ export class StockReportsService {
         title: 'Stock on hand',
         dated: false,
         columns: [
-          c('medicine', 'Medicine'),
+          c('medicine', 'Medicine or item'),
           c('batch', 'Batch'),
           c('expiry', 'Expiry', 'date'),
           c('quantity', 'Quantity', 'number'),
@@ -46,31 +51,32 @@ export class StockReportsService {
           c('status', 'Status'),
         ],
         totals: ['quantity', 'purchase_value', 'mrp_value'],
-        query: sql`SELECT ${MED} AS medicine, b.batch_no AS batch, b.expiry_date::text AS expiry, b.quantity,
+        query: sql`SELECT ${ART} AS medicine, b.batch_no AS batch, b.expiry_date::text AS expiry, b.quantity,
                           b.quantity * b.purchase_rate_minor AS purchase_value, b.quantity * b.mrp_minor AS mrp_value,
                           CASE WHEN b.blocked THEN 'Blocked' WHEN b.expiry_date <= ${day.today}::date THEN 'Expired'
                                WHEN b.expiry_date <= ${day.nearUntil}::date THEN 'Near expiry' ELSE '' END AS status
-                     FROM app.stock_batches b JOIN app.medicines m ON m.id = b.medicine_id
+                     FROM app.stock_batches b LEFT JOIN app.medicines m ON m.id = b.medicine_id
+                     LEFT JOIN app.items it ON it.id = b.item_id
                     WHERE b.store_id = ${s} AND b.quantity > 0
-                    ORDER BY 1, b.expiry_date, b.batch_no`,
+                    ORDER BY 1, b.expiry_date NULLS LAST, b.batch_no`,
       },
       ledger: {
         title: 'Stock ledger',
         dated: true,
         columns: [
           c('at', 'Date and time'),
-          c('medicine', 'Medicine'),
+          c('medicine', 'Medicine or item'),
           c('batch', 'Batch'),
           c('kind', 'Movement'),
           c('quantity', 'Quantity', 'number'),
           c('balance', 'Balance', 'number'),
           c('reference', 'Reference'),
         ],
-        query: sql`SELECT to_char(${local(sql`x.created_at`)}, 'YYYY-MM-DD HH24:MI') AS at, ${MED} AS medicine,
+        query: sql`SELECT to_char(${local(sql`x.created_at`)}, 'YYYY-MM-DD HH24:MI') AS at, ${ART} AS medicine,
                           b.batch_no AS batch, replace(x.kind, '_', ' ') AS kind, x.quantity, x.balance_after AS balance,
                           x.ref_number AS reference
                      FROM app.stock_movements x JOIN app.stock_batches b ON b.id = x.batch_id
-                     JOIN app.medicines m ON m.id = x.medicine_id
+                     LEFT JOIN app.medicines m ON m.id = x.medicine_id LEFT JOIN app.items it ON it.id = x.item_id
                     WHERE x.store_id = ${s} AND ${inRange(sql`x.created_at`)}
                     ORDER BY x.created_at, x.id`,
       },
@@ -78,7 +84,7 @@ export class StockReportsService {
         title: 'Expiry',
         dated: false,
         columns: [
-          c('medicine', 'Medicine'),
+          c('medicine', 'Medicine or item'),
           c('batch', 'Batch'),
           c('expiry', 'Expiry', 'date'),
           c('quantity', 'Quantity', 'number'),
@@ -86,10 +92,11 @@ export class StockReportsService {
           c('status', 'Status'),
         ],
         totals: ['quantity', 'mrp_value'],
-        query: sql`SELECT ${MED} AS medicine, b.batch_no AS batch, b.expiry_date::text AS expiry, b.quantity,
+        query: sql`SELECT ${ART} AS medicine, b.batch_no AS batch, b.expiry_date::text AS expiry, b.quantity,
                           b.quantity * b.mrp_minor AS mrp_value,
                           CASE WHEN b.expiry_date <= ${day.today}::date THEN 'Expired' ELSE 'Near expiry' END AS status
-                     FROM app.stock_batches b JOIN app.medicines m ON m.id = b.medicine_id
+                     FROM app.stock_batches b LEFT JOIN app.medicines m ON m.id = b.medicine_id
+                     LEFT JOIN app.items it ON it.id = b.item_id
                     WHERE b.store_id = ${s} AND b.quantity > 0 AND b.expiry_date <= ${to}::date
                     ORDER BY b.expiry_date, 1`,
       },
@@ -97,17 +104,20 @@ export class StockReportsService {
         title: 'Reorder',
         dated: false,
         columns: [
-          c('medicine', 'Medicine'),
+          c('medicine', 'Medicine or item'),
           c('available', 'Available', 'number'),
           c('reorder_level', 'Reorder level', 'number'),
           c('short', 'Short by', 'number'),
         ],
-        query: sql`SELECT ${MED} AS medicine, coalesce(a.q, 0) AS available, r.reorder_level,
+        query: sql`SELECT ${ART} AS medicine, coalesce(a.q, 0) AS available, r.reorder_level,
                           r.reorder_level - coalesce(a.q, 0) AS short
-                     FROM app.stock_reorder_levels r JOIN app.medicines m ON m.id = r.medicine_id
-                     LEFT JOIN (SELECT medicine_id, sum(quantity) AS q FROM app.stock_batches
-                                 WHERE store_id = ${s} AND NOT blocked AND expiry_date > ${day.today}::date
-                                 GROUP BY medicine_id) a ON a.medicine_id = r.medicine_id
+                     FROM app.stock_reorder_levels r LEFT JOIN app.medicines m ON m.id = r.medicine_id
+                     LEFT JOIN app.items it ON it.id = r.item_id
+                     LEFT JOIN (SELECT coalesce(medicine_id, item_id) AS article, sum(quantity) AS q
+                                  FROM app.stock_batches
+                                 WHERE store_id = ${s} AND NOT blocked
+                                   AND (expiry_date IS NULL OR expiry_date > ${day.today}::date)
+                                 GROUP BY 1) a ON a.article = coalesce(r.medicine_id, r.item_id)
                     WHERE r.store_id = ${s} AND coalesce(a.q, 0) < r.reorder_level
                     ORDER BY 1`,
       },
@@ -147,7 +157,7 @@ export class StockReportsService {
           c('receipt', 'Goods receipt'),
           c('vendor', 'Vendor'),
           c('invoice', 'Vendor invoice'),
-          c('medicine', 'Medicine'),
+          c('medicine', 'Medicine or item'),
           c('batch', 'Batch'),
           c('quantity', 'Quantity', 'number'),
           c('free', 'Free', 'number'),
@@ -157,12 +167,12 @@ export class StockReportsService {
         ],
         totals: ['quantity', 'free', 'amount', 'tax', 'total'],
         query: sql`SELECT ${local(sql`g.received_at`)}::date::text AS date, g.number AS receipt, v.name AS vendor,
-                          g.vendor_invoice_no AS invoice, ${MED} AS medicine, b.batch_no AS batch, l.quantity,
+                          g.vendor_invoice_no AS invoice, ${ART} AS medicine, b.batch_no AS batch, l.quantity,
                           l.free_quantity AS free, l.amount_minor AS amount, l.tax_minor AS tax,
                           l.amount_minor + l.tax_minor AS total
                      FROM app.goods_receipt_lines l JOIN app.goods_receipts g ON g.id = l.goods_receipt_id
                      JOIN app.vendors v ON v.id = g.vendor_id JOIN app.stock_batches b ON b.id = l.batch_id
-                     JOIN app.medicines m ON m.id = l.medicine_id
+                     LEFT JOIN app.medicines m ON m.id = l.medicine_id LEFT JOIN app.items it ON it.id = l.item_id
                     WHERE g.store_id = ${s} AND ${inRange(sql`g.received_at`)}
                     ORDER BY g.received_at, g.number, l.line_no`,
       },
@@ -193,6 +203,49 @@ export class StockReportsService {
                     WHERE bl.store_id = ${s} AND l.schedule = 'H1' AND bl.status <> 'cancelled'
                       AND ${inRange(sql`bl.issued_at`)}
                     ORDER BY bl.issued_at, bl.number, l.line_no`,
+      },
+      consumption: {
+        title: 'Consumption by department',
+        dated: true,
+        columns: [
+          c('department', 'Department or ward'),
+          c('medicine', 'Medicine or item'),
+          c('quantity', 'Quantity', 'number'),
+          c('value', 'Value at purchase rate', 'money'),
+        ],
+        totals: ['quantity', 'value'],
+        query: sql`SELECT coalesce(d.name, w.name) AS department, ${ART} AS medicine, sum(il.quantity) AS quantity,
+                          sum(il.value_minor) AS value
+                     FROM app.indent_issue_lines il JOIN app.indent_issues ii ON ii.id = il.indent_issue_id
+                     JOIN app.indents i ON i.id = ii.indent_id JOIN app.indent_lines ln ON ln.id = il.indent_line_id
+                     LEFT JOIN app.departments d ON d.id = i.department_id LEFT JOIN app.wards w ON w.id = i.ward_id
+                     LEFT JOIN app.medicines m ON m.id = ln.medicine_id LEFT JOIN app.items it ON it.id = ln.item_id
+                    WHERE i.store_id = ${s} AND ${inRange(sql`ii.issued_at`)}
+                    GROUP BY 1, 2 ORDER BY 1, 2`,
+      },
+      in_transit: {
+        title: 'Stock in transit',
+        dated: false,
+        columns: [
+          c('transfer', 'Transfer'),
+          c('dispatched', 'Dispatched', 'date'),
+          c('from_store', 'From'),
+          c('to_store', 'To'),
+          c('medicine', 'Medicine or item'),
+          c('batch', 'Batch'),
+          c('quantity', 'Quantity', 'number'),
+          c('value', 'Value at purchase rate', 'money'),
+        ],
+        totals: ['quantity', 'value'],
+        query: sql`SELECT t.number AS transfer, ${local(sql`t.dispatched_at`)}::date::text AS dispatched,
+                          fs.name AS from_store, ts.name AS to_store, ${ART} AS medicine, b.batch_no AS batch,
+                          l.quantity, l.quantity * b.purchase_rate_minor AS value
+                     FROM app.stock_transfer_lines l JOIN app.stock_transfers t ON t.id = l.transfer_id
+                     JOIN app.stores fs ON fs.id = t.from_store_id JOIN app.stores ts ON ts.id = t.to_store_id
+                     JOIN app.stock_batches b ON b.id = l.from_batch_id
+                     LEFT JOIN app.medicines m ON m.id = l.medicine_id LEFT JOIN app.items it ON it.id = l.item_id
+                    WHERE t.status = 'in_transit' AND (t.from_store_id = ${s} OR t.to_store_id = ${s})
+                    ORDER BY t.dispatched_at, t.number, l.line_no`,
       },
     };
     const spec = specs[kind];
