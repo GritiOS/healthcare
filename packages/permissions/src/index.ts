@@ -130,6 +130,16 @@ export const TENANT_PERMISSIONS = {
   'housekeeping:manage': 'Raise, assign, start, complete and cancel housekeeping tasks',
   'ambulance:view': 'Ambulance trips',
   'ambulance:manage': 'Book, start, complete and cancel ambulance trips; charge them to a visit',
+  'hr:self': "See one's own employee record, roster, attendance, leave and payslips; request leave",
+  'hr:configure': 'Shifts, leave types and pay components',
+  'employee:view': 'Employee records and credentials (bank details masked)',
+  'employee:manage': 'Add and edit employees and their credentials; record leaving',
+  'roster:manage': 'Plan shift rosters',
+  'attendance:manage': 'Record and import attendance; adjust leave balances',
+  'leave:approve': 'Approve or reject leave requests; cancel approved leave',
+  'payroll:view': 'Pay structures, payroll runs and payslips',
+  'payroll:manage': 'Set pay structures; prepare and recalculate payroll runs with adjustments',
+  'payroll:approve': 'Approve or cancel payroll runs',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -163,8 +173,10 @@ export const ALL_TENANT_PERMISSIONS = Object.keys(TENANT_PERMISSIONS) as TenantP
 export const isPermission = (value: string): value is Permission => value in PERMISSIONS;
 export const isTenantPermission = (value: string): value is TenantPermission => value in TENANT_PERMISSIONS;
 
-/** Read-only subset granted during approved platform support access (AR-10). */
-export const SUPPORT_ACCESS_PERMISSIONS = ALL_TENANT_PERMISSIONS.filter((p) => p.endsWith(':view'));
+/** Read-only subset granted during approved platform support access (AR-10); never pay (HR-03). */
+export const SUPPORT_ACCESS_PERMISSIONS = ALL_TENANT_PERMISSIONS.filter(
+  (p) => p.endsWith(':view') && p !== 'payroll:view',
+);
 
 export interface RoleTemplate {
   name: string;
@@ -181,6 +193,7 @@ const BASE_VIEW: TenantPermission[] = [
   'department:view',
   'settings:view',
   'master:view',
+  'hr:self',
 ];
 
 /**
@@ -268,6 +281,11 @@ export const ROLE_TEMPLATES = {
       'housekeeping:manage',
       'ambulance:view',
       'ambulance:manage',
+      'employee:view',
+      'employee:manage',
+      'roster:manage',
+      'attendance:manage',
+      'leave:approve',
     ],
   },
   department_head: {
@@ -292,6 +310,9 @@ export const ROLE_TEMPLATES = {
       'indent:create',
       'asset:view',
       'asset:report',
+      'employee:view',
+      'roster:manage',
+      'leave:approve',
     ],
   },
   receptionist: {
@@ -650,6 +671,8 @@ export const ROLE_TEMPLATES = {
       'asset:report',
       'housekeeping:view',
       'housekeeping:manage',
+      'roster:manage',
+      'leave:approve',
     ],
   },
   medical_records_officer: {
@@ -673,9 +696,24 @@ export const ROLE_TEMPLATES = {
   },
   hr_manager: {
     name: 'HR Manager',
-    description: 'Staff administration.',
+    description:
+      'Staff administration: employees, credentials, rosters, attendance, leave and payroll preparation.',
     defaultScope: 'organization',
-    permissions: [...BASE_VIEW, 'user:view', 'user:create', 'user:edit', 'role:view'],
+    permissions: [
+      ...BASE_VIEW,
+      'user:view',
+      'user:create',
+      'user:edit',
+      'role:view',
+      'hr:configure',
+      'employee:view',
+      'employee:manage',
+      'roster:manage',
+      'attendance:manage',
+      'leave:approve',
+      'payroll:view',
+      'payroll:manage',
+    ],
   },
 } as const satisfies Record<string, RoleTemplate>;
 

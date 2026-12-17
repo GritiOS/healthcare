@@ -635,6 +635,8 @@ export const DOCUMENT_TYPES = [
   'asset',
   'asset_ticket',
   'ambulance_trip',
+  'employee',
+  'payroll_run',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 const KNOWN_TOKENS = ['SEQ', 'YYYY', 'YY', 'MM', 'FY', 'HOSPITAL', 'BRANCH'];

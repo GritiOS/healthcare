@@ -35,6 +35,7 @@ describe('role templates', () => {
   it('support access is read-only', () => {
     expect(SUPPORT_ACCESS_PERMISSIONS.length).toBeGreaterThan(0);
     expect(SUPPORT_ACCESS_PERMISSIONS.every((p) => p.endsWith(':view'))).toBe(true);
+    expect(SUPPORT_ACCESS_PERMISSIONS).not.toContain('payroll:view');
   });
   it('includes the roles of the Phase 04 list, Hospital Owner and the Phase 12 to 15 roles', () => {
     expect(Object.keys(ROLE_TEMPLATES).sort()).toEqual(

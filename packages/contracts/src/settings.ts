@@ -38,6 +38,8 @@ const NUMBERING_DEFAULTS: [
   ['asset', 'assets', '{HOSPITAL}/AST/{SEQ:5}', 'never', 'hospital'],
   ['asset_ticket', 'breakdown tickets', '{HOSPITAL}/BRK/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
   ['ambulance_trip', 'ambulance trips', '{HOSPITAL}/AMB/{FY}/{SEQ:5}', 'financial_year', 'hospital'],
+  ['employee', 'employee numbers', 'EMP{SEQ:5}', 'never', 'organization'],
+  ['payroll_run', 'payroll runs', '{BRANCH}/PAY/{FY}/{SEQ:3}', 'financial_year', 'branch'],
 ];
 
 export const settingScopeTypeSchema = z.enum(['organization', 'hospital', 'branch']);
@@ -353,6 +355,27 @@ export const SETTING_DEFINITIONS = [
     scopes: ['organization', 'hospital', 'branch'],
     schema: z.string().trim().max(300),
     defaultValue: '',
+  }),
+  define({
+    key: 'hr.credentialAlertDays',
+    description: 'Staff registrations and licences expiring within this many days are alerted by email.',
+    scopes: ['organization', 'hospital'],
+    schema: z.number().int().min(1).max(365),
+    defaultValue: 30,
+  }),
+  define({
+    key: 'hr.alertEmail',
+    description: 'HR mailbox that receives credential expiry alerts (empty: only the employee is alerted).',
+    scopes: ['organization', 'hospital'],
+    schema: z.union([z.literal(''), z.email().max(254)]),
+    defaultValue: '',
+  }),
+  define({
+    key: 'payroll.unmarkedDays',
+    description: 'How payroll counts a day with no attendance entry and no leave: paid or loss of pay.',
+    scopes: ['organization', 'hospital', 'branch'],
+    schema: z.enum(['paid', 'loss_of_pay']),
+    defaultValue: 'paid',
   }),
   ...NUMBERING_DEFAULTS.map(([type, label, template, reset, series]) =>
     define({
