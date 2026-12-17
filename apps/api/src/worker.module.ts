@@ -4,6 +4,7 @@ import { AppointmentsModule } from './modules/appointments';
 import { BillingModule } from './modules/billing';
 import { OpdModule } from './modules/opd';
 import { IpdModule } from './modules/ipd';
+import { HrModule } from './modules/hr';
 import { SubscriptionsModule } from './modules/subscriptions';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { ConfigModule, Env } from './platform/config';
@@ -37,6 +38,7 @@ export class WorkerModule {
         BillingModule,
         OpdModule,
         IpdModule,
+        HrModule,
       ],
       providers: [OutboxRelay, MaintenanceJobs, NotificationJobs],
     };

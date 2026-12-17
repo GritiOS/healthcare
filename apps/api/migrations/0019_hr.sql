@@ -210,7 +210,9 @@ CREATE TABLE app.leave_requests (
   version         integer NOT NULL DEFAULT 1,
   CONSTRAINT ck_leave_requests_range CHECK (to_date >= from_date AND to_date - from_date <= 366
     AND (NOT half_day OR from_date = to_date)),
-  CONSTRAINT ck_leave_requests_decision CHECK ((status IN ('approved', 'rejected')) = (decided_at IS NOT NULL)
+  -- A cancelled request keeps the approval it may have had; a pending one has none.
+  CONSTRAINT ck_leave_requests_decision CHECK ((status <> 'pending' OR decided_at IS NULL)
+    AND (status NOT IN ('approved', 'rejected') OR decided_at IS NOT NULL)
     AND (status <> 'rejected' OR decision_note IS NOT NULL)),
   CONSTRAINT fk_leave_requests_employee FOREIGN KEY (tenant_id, employee_id) REFERENCES app.employees (tenant_id, id),
   CONSTRAINT fk_leave_requests_type FOREIGN KEY (tenant_id, leave_type_id) REFERENCES app.leave_types (tenant_id, id)
