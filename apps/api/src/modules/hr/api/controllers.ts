@@ -1,4 +1,15 @@
-import { Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Res, StreamableFile } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   attendanceDayQuerySchema,
@@ -167,6 +178,7 @@ export class EmployeesController extends HrController {
   }
 
   @Post(':id/leaving')
+  @HttpCode(200)
   @RequirePermission('employee:manage')
   @ApiContract({
     summary: 'Record that an employee left (the login is not suspended)',
@@ -182,6 +194,7 @@ export class EmployeesController extends HrController {
   }
 
   @Post(':id/link')
+  @HttpCode(200)
   @RequirePermission('employee:manage')
   @ApiContract({
     summary: 'Link a staff login to an employee who had none',
@@ -435,6 +448,7 @@ export class AttendanceController extends HrController {
   }
 
   @Post('import')
+  @HttpCode(200)
   @RequirePermission('attendance:manage')
   @AllowWhenReadOnly()
   @ApiContract({
@@ -550,6 +564,7 @@ export class LeaveRequestsController extends HrController {
   }
 
   @Post(':id/approve')
+  @HttpCode(200)
   @RequirePermission('leave:approve')
   @AllowWhenReadOnly()
   @ApiContract({
@@ -566,6 +581,7 @@ export class LeaveRequestsController extends HrController {
   }
 
   @Post(':id/reject')
+  @HttpCode(200)
   @RequirePermission('leave:approve')
   @AllowWhenReadOnly()
   @ApiContract({ summary: 'Reject a leave request', body: leaveRejectSchema, response: leaveRequestSchema })
@@ -578,6 +594,7 @@ export class LeaveRequestsController extends HrController {
   }
 
   @Post(':id/cancel')
+  @HttpCode(200)
   @RequirePermission('leave:approve')
   @AllowWhenReadOnly()
   @ApiContract({
@@ -688,6 +705,7 @@ export class PayrollRunsController extends HrController {
   }
 
   @Post(':id/recalculate')
+  @HttpCode(200)
   @RequirePermission('payroll:manage')
   @ApiContract({ summary: 'Work out a draft run again', response: payrollRunDetailSchema })
   recalculate(@Param('id', uuid) id: string, @IfMatchVersion() version: number) {
@@ -695,6 +713,7 @@ export class PayrollRunsController extends HrController {
   }
 
   @Post(':id/approve')
+  @HttpCode(200)
   @RequirePermission('payroll:approve')
   @ApiContract({
     summary: 'Approve a run: payslips become final and the month closes (HR-02)',
@@ -705,6 +724,7 @@ export class PayrollRunsController extends HrController {
   }
 
   @Post(':id/cancel')
+  @HttpCode(200)
   @RequirePermission('payroll:manage')
   @ApiContract({ summary: 'Cancel a draft run', body: payrollCancelSchema, response: payrollRunDetailSchema })
   cancel(
@@ -745,6 +765,7 @@ export class PayrollAdjustmentsController extends HrController {
   }
 
   @Post(':id/remove')
+  @HttpCode(200)
   @RequirePermission('payroll:manage')
   @ApiContract({
     summary: 'Remove an adjustment from a draft run (If-Match: the run version)',
@@ -860,6 +881,7 @@ export class MyHrController extends HrController {
   }
 
   @Post('leave-requests/:id/cancel')
+  @HttpCode(200)
   @RequirePermission('hr:self')
   @AllowWhenReadOnly()
   @ApiContract({ summary: 'Cancel my leave request', response: leaveRequestSchema })
