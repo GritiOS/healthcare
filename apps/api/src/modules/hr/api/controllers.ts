@@ -33,6 +33,7 @@ import {
   leaveAdjustmentInputSchema,
   leaveBalanceQuerySchema,
   leaveBalancesSchema,
+  leaveCancelSchema,
   leaveDecisionSchema,
   leaveRejectSchema,
   leaveRequestInputSchema,
@@ -539,7 +540,7 @@ export class LeaveRequestsController extends HrController {
   }
 
   @Get()
-  @RequirePermission('leave:approve')
+  @RequirePermission('hr:self')
   @AllowWhenReadOnly()
   @ApiContract({
     summary: 'Leave requests the caller may decide (R15-64)',
@@ -565,10 +566,10 @@ export class LeaveRequestsController extends HrController {
 
   @Post(':id/approve')
   @HttpCode(200)
-  @RequirePermission('leave:approve')
+  @RequirePermission('hr:self')
   @AllowWhenReadOnly()
   @ApiContract({
-    summary: 'Approve a leave request',
+    summary: 'Approve a leave request: a leave approver over the employee, or their reporting manager (M6)',
     body: leaveDecisionSchema,
     response: leaveRequestSchema,
   })
@@ -582,7 +583,7 @@ export class LeaveRequestsController extends HrController {
 
   @Post(':id/reject')
   @HttpCode(200)
-  @RequirePermission('leave:approve')
+  @RequirePermission('hr:self')
   @AllowWhenReadOnly()
   @ApiContract({ summary: 'Reject a leave request', body: leaveRejectSchema, response: leaveRequestSchema })
   reject(
@@ -595,16 +596,16 @@ export class LeaveRequestsController extends HrController {
 
   @Post(':id/cancel')
   @HttpCode(200)
-  @RequirePermission('leave:approve')
+  @RequirePermission('hr:self')
   @AllowWhenReadOnly()
   @ApiContract({
     summary: 'Cancel a pending or approved request (not in an approved payroll month)',
-    body: leaveDecisionSchema,
+    body: leaveCancelSchema,
     response: leaveRequestSchema,
   })
   cancel(
     @Param('id', uuid) id: string,
-    @ZBody(leaveDecisionSchema) body: In<typeof leaveDecisionSchema>,
+    @ZBody(leaveCancelSchema) body: In<typeof leaveCancelSchema>,
     @IfMatchVersion() version: number,
   ) {
     return this.tx((db, t) => this.leave.cancel(db, t, id, version, body.note));

@@ -287,6 +287,13 @@ export function PayrollRunPage({ id }: { id: string }) {
             adjustments in a later run.
           </Alert>
         )}
+        {q.data.withoutPayslip.length > 0 && (
+          <Alert tone="info">
+            No payslip in this run for{' '}
+            {q.data.withoutPayslip.map((e) => `${e.name} (${e.number})`).join(', ')}: they have no pay set, or
+            another branch's run pays them for this month.
+          </Alert>
+        )}
         <Card title="Summary">
           <DescriptionList
             items={[

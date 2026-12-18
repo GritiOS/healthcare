@@ -99,6 +99,20 @@ export class HrSource {
     });
   }
 
+  /** Today in the organization's time zone (m2: dates such as credential expiry are not judged in UTC). */
+  async orgToday(db: Db, tenantId: string): Promise<string> {
+    return this.today(db, await this.setting<string>(db, tenantId, 'general.timeZone'));
+  }
+
+  /** Branch holidays of the Phase 06 holiday master between two dates (Q-2: paid days off). */
+  async holidays(db: Db, branchId: string, from: string, to: string): Promise<Set<string>> {
+    const r = await db.execute<{ date: string }>(
+      sql`SELECT date::text AS date FROM app.holidays
+           WHERE branch_id = ${branchId}::uuid AND date BETWEEN ${from}::date AND ${to}::date`,
+    );
+    return new Set(r.rows.map((h) => h.date));
+  }
+
   async today(db: Db, tz: string): Promise<string> {
     const r = await db.execute<{ today: string }>(
       sql`SELECT (now() AT TIME ZONE ${tz})::date::text AS today`,

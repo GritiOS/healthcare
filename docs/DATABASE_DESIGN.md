@@ -425,6 +425,28 @@ Overlapping bookings (OT-02) are refused in the service under advisory locks; th
 The feature is `feature.module.stores` (enabled by default); the stock core opens with it or
 `feature.module.pharmacy`. No table has a `DELETE` grant.
 
+### 6.19 HR (Phase 15D — implemented in `migrations/0019_hr.sql` and `0020_hr_leave_proration.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.employees` | Numbered `numbering.employee`; one record per person (HR-01): a staff user is linked by `membership_id` (unique) and keeps no name or contact of their own; staff without a login hold full name, phone and email. Branch, optional department, designation, employment type, joining and leaving dates with reason, reporting manager (no loops), bank account as AES-256-GCM ciphertext plus its last four digits (HR-03), IFSC, bank name, emergency contact |
+| `app.employee_credentials` | Registrations, licences and certifications: number, authority, issue and expiry dates, active flag, `alerted_for` (the expiry date last alerted) |
+| `app.shifts` | Per branch: code (unique per branch, case-insensitive), name, start and end (an end at or before the start crosses midnight), late grace minutes, active flag |
+| `app.roster_entries` | The plan: one row per employee and day, a shift or a weekly off; replaced or removed freely |
+| `app.attendance` | One entry per employee and day: status (`present`, `absent`, `half_day`, `leave`, `weekly_off`, `holiday`), rostered shift, in and out instants, late and overtime minutes, source (`manual`, `import`), note |
+| `app.leave_types` | Organization leave types: code, name, yearly days (0 keeps no balance), carry-forward limit, paid flag, `prorated` (0020: the allowance by whole months in the year of joining or leaving), active flag |
+| `app.leave_adjustments` | Insert-only opening balances and corrections per employee, type and year |
+| `app.leave_requests` | From, to, half day, days (calendar days less rostered weekly offs and branch holidays), reason; `pending` then `approved`, `rejected` or `cancelled`; rejected and cancelled requests are final |
+| `app.pay_components` | Earnings and deductions: a fixed monthly amount or a percentage of fixed components, prorated flag, order, active flag; nothing statutory is shipped (P15-1) |
+| `app.employee_pay` | Pay structure: an amount (fixed) or a rate in basis points (percentage) per employee and component |
+| `app.payroll_runs` | Numbered `numbering.payroll_run`; one live run per branch and month; `draft`, then `approved` (final, HR-02) or `cancelled` with a reason; totals |
+| `app.payroll_adjustments` | Arrears and recoveries on a draft run, kept through recalculation |
+| `app.payslips` · `app.payslip_lines` | A snapshot of the employee and of each component or adjustment; replaced while the run is a draft and frozen with it (trigger `payroll_draft_only`); one live payslip per employee and month across runs (service rule, M5) |
+
+The feature is `feature.module.hr` (enabled by default). Payslips, their lines, payroll adjustments and leave
+adjustments have no `UPDATE` grant; roster entries may be deleted, and payslips, their lines and payroll adjustments
+only while their run is a draft.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -444,3 +466,7 @@ The feature is `feature.module.stores` (enabled by default); the stock core open
 | 14A | §6.13 | **Implemented** (`0013_ipd.sql`) |
 | 14B | §6.14 | **Implemented** (`0014_nursing.sql`) |
 | 14C | §6.15 | **Implemented** (`0015_emergency_records.sql`) |
+| 15A | §6.16 | **Implemented** (`0016_insurance.sql`) |
+| 15B | §6.17 | **Implemented** (`0017_ot.sql`) |
+| 15C | §6.18 | **Implemented** (`0018_stores.sql`) |
+| 15D | §6.19 | **Implemented** (`0019_hr.sql`, `0020_hr_leave_proration.sql`) |

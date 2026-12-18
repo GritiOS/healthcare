@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HrJobs } from '../../src/modules/hr';
 import { DatabaseService } from '../../src/platform/database';
+import { PdfService } from '../../src/platform/pdf';
+import { STATUTORY_NOTE } from '../../src/modules/hr/application/payroll.service';
 import {
   addUser,
   Agent,
@@ -8,6 +10,7 @@ import {
   ifMatch,
   registerTenant,
   RegisteredTenant,
+  setLimit,
   tenantInput,
   TestApp,
   withAdmin,
@@ -58,6 +61,14 @@ const [tue, wed, thu, fri, sat, sun, nextMon] = [1, 2, 3, 4, 5, 6, 7].map((i) =>
   string,
 ];
 const leftOn = `${prev.year}-${pad(prev.month)}-10`;
+// A branch holiday in the second week (Q-2), and the days around it.
+const [week2Tue, holiday, week2Thu, week2Fri, week2Sat] = [1, 2, 3, 4, 5].map((i) => shift(nextMon, i)) as [
+  string,
+  string,
+  string,
+  string,
+  string,
+];
 const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 const word = () =>
@@ -120,6 +131,10 @@ beforeAll(async () => {
   nurse = await user('nurse', 'department', m.nursing.id);
   head = (await user('department_head', 'department', m.nursing.id)).agent;
   reception = await user('receptionist', 'branch', tenant.branchId);
+  await create(api(), `/api/v1/branches/${tenant.branchId}/holidays`, {
+    date: holiday,
+    name: 'Local festival',
+  });
 });
 
 afterAll(async () => {
@@ -295,12 +310,12 @@ describe('AC-D1 employees with and without login (HR-01, HR-03)', () => {
         (e: Json) => e.id,
       ),
     ).toEqual([m.e4.id]);
-    // A department head sees the staff of their department, never another department's. (Employees without a
-    // department are checked at the branch, which view permissions of its departments cover: PHASE_15D_REVIEW m12.)
+    // A head of department sees the staff of their department only: not another department's, and not the staff
+    // without a department, who belong to the branch (Q-4).
     const mine = ((await get(head, '/api/v1/employees', { status: 'all' })).data as Json[]).map((e) => e.id);
-    expect(mine).toEqual(expect.arrayContaining([m.e1.id, m.e4.id]));
-    expect(mine).not.toContain(m.e6.id);
+    expect(mine.sort()).toEqual([m.e1.id, m.e4.id].sort());
     expect((await head.get(`/api/v1/employees/${m.e6.id}`)).status).toBe(404);
+    expect((await head.get(`/api/v1/employees/${m.e5.id}`)).status).toBe(404);
     expect((await reception.agent.get('/api/v1/employees')).status).toBe(403);
     expect((await head.post('/api/v1/employees').send({ fullName: 'X Y' })).status).toBe(403);
   });
@@ -506,6 +521,17 @@ describe('AC-D3 shifts and rosters (R15-62)', () => {
     const own = await get(nurse.agent, '/api/v1/me/hr/roster', { from: mon, to: sun });
     expect(own.entries).toHaveLength(7);
   });
+
+  it("lets a head of department open their department's roster and the branch's shifts (M9)", async () => {
+    expect((await get(head, '/api/v1/shifts', { branchId: tenant.branchId })).data).toHaveLength(3);
+    const roster = await get(head, '/api/v1/rosters', { branchId: tenant.branchId, from: mon, to: sun });
+    expect(roster.employees.map((e: Json) => e.id).sort()).toEqual([m.e1.id, m.e4.id].sort());
+    expect(roster.entries.some((e: Json) => e.employeeId === m.e1.id && e.date === tue)).toBe(true);
+    expect(
+      (await reception.agent.get('/api/v1/rosters').query({ branchId: tenant.branchId, from: mon, to: sun }))
+        .status,
+    ).toBe(403);
+  });
 });
 
 describe('AC-D4 attendance by hand and by import (R15-63)', () => {
@@ -579,6 +605,7 @@ describe('AC-D4 attendance by hand and by import (R15-63)', () => {
         `${m.e1.number},${fri},P,9.30,17:00`,
         `${m.e2.number},${shift(leftOn, 1)},P,09:00,17:00`,
         `${m.e1.number},${dmy(wed)},A,,`,
+        `${m.e1.number},${prev.year}-02-30,P,09:00,17:00`,
       ]),
     });
     expect(bad.status).toBe(422);
@@ -588,6 +615,8 @@ describe('AC-D4 attendance by hand and by import (R15-63)', () => {
       ['csv.line5', 'time'],
       ['csv.line6', 'not_employed'],
       ['csv.line7', 'duplicate'],
+      // 30 February does not exist (m3).
+      ['csv.line8', 'date'],
     ]);
     const day = await get(hr.agent, '/api/v1/attendance/day', { branchId: tenant.branchId, date: wed });
     expect(day.data.find((r: Json) => r.employee.id === m.e1.id).entry).toBeNull();
@@ -628,15 +657,17 @@ describe('AC-D4 attendance by hand and by import (R15-63)', () => {
       month: prev.month,
     });
     const counts = month.data.find((r: Json) => r.employee.id === m.e1.id).counts;
+    // The branch holiday counts as a paid day off (Q-2).
     expect(counts).toMatchObject({
       present: 3,
       halfDay: 1,
       absent: 1,
       weeklyOff: 1,
+      holiday: 1,
       lateDays: 0,
       overtimeMinutes: 95,
     });
-    expect(counts.unmarked).toBe(daysInMonth - 6);
+    expect(counts.unmarked).toBe(daysInMonth - 7);
     const own = await get(nurse.agent, '/api/v1/me/hr/attendance', { year: prev.year, month: prev.month });
     expect(own.counts).toEqual(counts);
     expect(own.data).toHaveLength(5);
@@ -657,6 +688,14 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       yearlyDays: 0,
       isPaid: false,
     });
+    // Q-3: a prorated type gives people joining or leaving a share of the year.
+    m.el = await create(hr.agent, '/api/v1/leave-types', {
+      code: 'EL',
+      name: 'Earned leave',
+      yearlyDays: 15,
+      prorated: true,
+    });
+    expect([m.cl.prorated, m.el.prorated]).toEqual([false, true]);
     expect(
       (await hr.agent.post('/api/v1/leave-types').send({ code: 'cl', name: 'Again', yearlyDays: 1 })).status,
     ).toBe(409);
@@ -664,12 +703,16 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       (await hr.agent.post('/api/v1/leave-types').send({ code: 'SL', name: 'Sick', yearlyDays: 1.3 })).status,
     ).toBe(422);
     expect(
-      (await reception.agent.post('/api/v1/leave-types').send({ code: 'EL', name: 'Earned', yearlyDays: 15 }))
-        .status,
+      (
+        await reception.agent
+          .post('/api/v1/leave-types')
+          .send({ code: 'ML', name: 'Maternity', yearlyDays: 180 })
+      ).status,
     ).toBe(403);
     // Every staff member reads the leave types.
     expect((await get(reception.agent, '/api/v1/leave-types')).data.map((x: Json) => x.code).sort()).toEqual([
       'CL',
+      'EL',
       'LWP',
     ]);
   });
@@ -680,8 +723,8 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
     m.thuLeave = await ok(await own({ leaveTypeId: m.cl.id, from: thu, to: thu }), 201, 'own leave');
     expect(m.thuLeave).toMatchObject({ status: 'pending', days: 1, employee: { id: m.e1.id } });
     expect((await own({ leaveTypeId: m.cl.id, from: thu, to: fri })).body.code).toBe('overlap');
-    // 12 days asked while 11 remain beside the pending request.
-    const tooMuch = await own({ leaveTypeId: m.cl.id, from: nextMon, to: shift(nextMon, 11) });
+    // 12 working days asked (13 days less the branch holiday) while 11 remain beside the pending request.
+    const tooMuch = await own({ leaveTypeId: m.cl.id, from: nextMon, to: shift(nextMon, 12) });
     expect(tooMuch.status).toBe(409);
     expect(tooMuch.body.code).toBe('insufficient_balance');
     expect(
@@ -689,6 +732,12 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
     ).toBe('year');
     // Sunday is rostered as a weekly off.
     expect((await own({ leaveTypeId: m.cl.id, from: sun, to: sun })).body.errors[0].code).toBe('no_days');
+    // Leave for Wednesday, which the biometric import marked absent (M1).
+    m.wedLeave = await ok(
+      await own({ leaveTypeId: m.cl.id, from: wed, to: wed, reason: 'Fever' }),
+      201,
+      'wednesday',
+    );
     m.lwpLeave = await ok(await own({ leaveTypeId: m.lwp.id, from: nextMon, to: nextMon }), 201, 'unpaid');
     m.satLeave = await ok(
       await own({ leaveTypeId: m.cl.id, from: sat, to: sat, halfDay: true }),
@@ -697,7 +746,7 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
     );
     expect(m.satLeave.days).toBe(0.5);
     m.giveBack = await ok(
-      await own({ leaveTypeId: m.cl.id, from: shift(nextMon, 3), to: shift(nextMon, 3) }),
+      await own({ leaveTypeId: m.cl.id, from: week2Fri, to: week2Fri }),
       201,
       'give back',
     );
@@ -707,26 +756,53 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       m.giveBack.version,
     );
     expect(back.status).toBe('cancelled');
+    // The branch holiday is not a leave day (Q-2).
+    const around = await ok(
+      await own({ leaveTypeId: m.cl.id, from: holiday, to: week2Fri }),
+      201,
+      'around the holiday',
+    );
+    expect(around.days).toBe(2);
+    await act(nurse.agent, `/api/v1/me/hr/leave-requests/${around.id}/cancel`, around.version);
   });
 
-  it('is decided by leave approvers over the employee; nobody decides their own leave', async () => {
-    expect(
-      (await nurse.agent.get('/api/v1/leave-requests').query({ branchId: tenant.branchId })).status,
-    ).toBe(403);
+  it('is decided by leave approvers and reporting managers; nobody decides their own leave', async () => {
+    // Every staff member may list, but sees only the requests they may decide (M6).
+    expect((await get(nurse.agent, '/api/v1/leave-requests', { branchId: tenant.branchId })).data).toEqual(
+      [],
+    );
     const waiting = (
       await get(head, '/api/v1/leave-requests', { branchId: tenant.branchId, status: 'pending' })
     ).data as Json[];
-    expect(waiting.map((r) => r.id).sort()).toEqual([m.thuLeave.id, m.lwpLeave.id, m.satLeave.id].sort());
+    expect(waiting.map((r) => r.id).sort()).toEqual(
+      [m.thuLeave.id, m.wedLeave.id, m.lwpLeave.id, m.satLeave.id].sort(),
+    );
     m.thuLeave = await act(head, `/api/v1/leave-requests/${m.thuLeave.id}/approve`, m.thuLeave.version, {
       note: 'Approved by the head of nursing',
     });
     expect(m.thuLeave).toMatchObject({ status: 'approved', decisionNote: 'Approved by the head of nursing' });
+    m.wedLeave = await act(head, `/api/v1/leave-requests/${m.wedLeave.id}/approve`, m.wedLeave.version);
     m.lwpLeave = await act(head, `/api/v1/leave-requests/${m.lwpLeave.id}/approve`, m.lwpLeave.version);
     m.satLeave = await act(head, `/api/v1/leave-requests/${m.satLeave.id}/approve`, m.satLeave.version);
+    // An approver gives the reason for cancelling (m10).
+    expect(
+      (
+        await head
+          .post(`/api/v1/leave-requests/${m.satLeave.id}/cancel`)
+          .set(ifMatch(m.satLeave.version))
+          .send({})
+      ).status,
+    ).toBe(422);
     m.satLeave = await act(head, `/api/v1/leave-requests/${m.satLeave.id}/cancel`, m.satLeave.version, {
       note: 'Came to work',
     });
     expect(m.satLeave.status).toBe('cancelled');
+    // Leave that has started is given back only through an approver (M7).
+    const started = await nurse.agent
+      .post(`/api/v1/me/hr/leave-requests/${m.thuLeave.id}/cancel`)
+      .set(ifMatch(m.thuLeave.version))
+      .send({});
+    expect(started.status).toBe(409);
 
     // The HR manager's own request goes to someone else.
     const mine = await ok(
@@ -736,11 +812,10 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       201,
       'hr own leave',
     );
-    const self = await hr.agent
-      .post(`/api/v1/leave-requests/${mine.id}/approve`)
-      .set(ifMatch(mine.version))
-      .send({});
-    expect(self.status).toBe(409);
+    expect(
+      (await hr.agent.post(`/api/v1/leave-requests/${mine.id}/approve`).set(ifMatch(mine.version)).send({}))
+        .status,
+    ).toBe(409);
     expect(
       (await api().post(`/api/v1/leave-requests/${mine.id}/reject`).set(ifMatch(mine.version)).send({}))
         .status,
@@ -750,9 +825,44 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
     });
     expect(rejected).toMatchObject({ status: 'rejected', decisionNote: 'Audit week' });
     expect(
-      (await api().post(`/api/v1/leave-requests/${mine.id}/cancel`).set(ifMatch(rejected.version)).send({}))
-        .status,
+      (
+        await api()
+          .post(`/api/v1/leave-requests/${mine.id}/cancel`)
+          .set(ifMatch(rejected.version))
+          .send({ note: 'Closed anyway' })
+      ).status,
     ).toBe(409);
+
+    // A reporting manager without leave:approve decides their team's leave, and nobody else's (M6).
+    m.e4 = await patch(hr.agent, `/api/v1/employees/${m.e4.id}`, m.e4.version, { reportsTo: m.e3.id });
+    const loop = await hr.agent
+      .patch(`/api/v1/employees/${m.e3.id}`)
+      .set(ifMatch(m.e3.version))
+      .send({ reportsTo: m.e4.id });
+    expect(loop.body.errors[0].code).toBe('loop');
+    const teamLeave = await create(hr.agent, '/api/v1/leave-requests', {
+      employeeId: m.e4.id,
+      leaveTypeId: m.lwp.id,
+      from: week2Sat,
+      to: week2Sat,
+      reason: 'Paper form',
+    });
+    const team = (
+      await get(reception.agent, '/api/v1/leave-requests', { branchId: tenant.branchId, status: 'pending' })
+    ).data as Json[];
+    expect(team.map((r) => r.id)).toEqual([teamLeave.id]);
+    expect(
+      (await act(reception.agent, `/api/v1/leave-requests/${teamLeave.id}/approve`, teamLeave.version))
+        .status,
+    ).toBe('approved');
+    expect(
+      (
+        await reception.agent
+          .post(`/api/v1/leave-requests/${m.wedLeave.id}/cancel`)
+          .set(ifMatch(m.wedLeave.version))
+          .send({ note: 'Not my team' })
+      ).status,
+    ).toBe(404);
     // A head of department cannot decide leave outside their department.
     const clerk = await create(hr.agent, '/api/v1/leave-requests', {
       employeeId: m.e3.id,
@@ -767,7 +877,7 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
     ).toBe(404);
   });
 
-  it('keeps calendar-year balances with adjustments and carry-forward', async () => {
+  it('keeps calendar-year balances with adjustments, proration and carry-forward', async () => {
     const balances = async (employeeId: string, year: number) =>
       (await get(hr.agent, `/api/v1/employees/${employeeId}/leave-balances`, { year })).data as Json[];
     const of = (list: Json[], code: string) => list.find((b) => b.leaveType.code === code)!;
@@ -776,11 +886,13 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       tracked: true,
       entitled: 12,
       carried: 0,
-      taken: 1,
+      taken: 2,
       pending: 0,
-      balance: 11,
+      balance: 10,
     });
     expect(of(b, 'LWP')).toMatchObject({ tracked: false, taken: 1, balance: 0 });
+    // Joined at the start of last month: the months from then to December, in half days (Q-3).
+    expect(of(b, 'EL').entitled).toBe(Math.floor(((15 * (13 - prev.month)) / 12) * 2) / 2);
     await create(hr.agent, `/api/v1/employees/${m.e1.id}/leave-adjustments`, {
       leaveTypeId: m.cl.id,
       year: prev.year,
@@ -788,7 +900,7 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       reason: 'Opening balance from the register',
     });
     b = await balances(m.e1.id, prev.year);
-    expect(of(b, 'CL')).toMatchObject({ adjusted: 2, balance: 13 });
+    expect(of(b, 'CL')).toMatchObject({ adjusted: 2, balance: 12 });
     const untracked = await hr.agent
       .post(`/api/v1/employees/${m.e1.id}/leave-adjustments`)
       .send({ leaveTypeId: m.lwp.id, year: prev.year, days: 1, reason: 'No balance kept' });
@@ -801,7 +913,7 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       ).status,
     ).toBe(403);
     const own = await get(nurse.agent, '/api/v1/me/hr/leave', { year: prev.year });
-    expect(of(own.balances.data, 'CL').balance).toBe(13);
+    expect(of(own.balances.data, 'CL').balance).toBe(12);
     expect((own.requests as Json[]).map((r) => r.id)).toContain(m.thuLeave.id);
 
     // Two years of service: 12 a year, at most 5 carried. Fourteen days taken last year leave 3 to carry.
@@ -820,6 +932,30 @@ describe('AC-D5 leave types, requests, approval, balances (R15-64)', () => {
       carried: 3,
       taken: 0,
       balance: 15,
+    });
+  });
+
+  it('counts approved leave over an absence, and a leave day nobody approved as loss of pay (M1, M2)', async () => {
+    await create(hr.agent, '/api/v1/attendance', {
+      employeeId: m.e1.id,
+      date: week2Tue,
+      status: 'leave',
+      note: 'Said so on the phone',
+    });
+    const month = await get(hr.agent, '/api/v1/attendance/month', {
+      branchId: tenant.branchId,
+      departmentId: m.nursing.id,
+      year: prev.year,
+      month: prev.month,
+    });
+    // Wednesday's absence is covered by its approved leave; Thursday, the unpaid Monday and that Tuesday are leave.
+    expect(month.data.find((r: Json) => r.employee.id === m.e1.id).counts).toMatchObject({
+      present: 3,
+      halfDay: 1,
+      absent: 0,
+      leave: 4,
+      weeklyOff: 1,
+      holiday: 1,
     });
   });
 });
@@ -885,6 +1021,8 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
     );
     expect(e1).toMatchObject({ grossMinor: 4_200_000, deductionsMinor: 20_000, netMinor: 4_180_000 });
     await ok(await put(m.e2.id, [{ componentId: m.basic.id, amountMinor: 1_500_000 }]), 200, 'pay e2');
+    m.e7 = await employee({ fullName: 'Suresh Babu', designation: 'Driver' });
+    await ok(await put(m.e7.id, [{ componentId: m.basic.id, amountMinor: 1_000_000 }]), 200, 'pay e7');
     expect((await put(m.e4.id, [{ componentId: m.basic.id, rateBp: 100 }])).status).toBe(422);
     expect(
       (
@@ -922,9 +1060,9 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
       year: prev.year,
       month: prev.month,
     });
-    expect(m.run.run).toMatchObject({ status: 'draft', employees: 2 });
+    expect(m.run.run).toMatchObject({ status: 'draft', employees: 3 });
     expect(m.run.run.number).toMatch(/\/PAY\//);
-    // Wednesday absent, Friday a half day, the Monday after on unpaid leave; Thursday's casual leave is paid.
+    // Half of Friday, the unpaid Monday and the leave day nobody approved; the approved leave and the holiday are paid.
     const lop = 2.5;
     const basic = Math.round((3_000_000 * (daysInMonth - lop)) / daysInMonth);
     const hra = Math.round((basic * 4000) / 10_000);
@@ -951,7 +1089,14 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
       lopDays: daysInMonth - 10,
       netMinor: Math.round((1_500_000 * 10) / daysInMonth),
     });
-    expect(m.run.run.netMinor).toBe(slipOf(m.run, m.e1.id).netMinor + slipOf(m.run, m.e2.id).netMinor);
+    expect(slipOf(m.run, m.e7.id)).toMatchObject({ paidDays: daysInMonth, lopDays: 0, netMinor: 1_000_000 });
+    expect(m.run.run.netMinor).toBe(
+      slipOf(m.run, m.e1.id).netMinor + slipOf(m.run, m.e2.id).netMinor + slipOf(m.run, m.e7.id).netMinor,
+    );
+    // Staff without pay set get no payslip, and the run lists them (m9).
+    expect(m.run.withoutPayslip.map((e: Json) => e.id).sort()).toEqual(
+      [m.e3.id, m.e4.id, m.e5.id, m.e6.id].sort(),
+    );
 
     const again = await hr.agent
       .post('/api/v1/payroll-runs')
@@ -1013,7 +1158,7 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
     expect(slipOf(m.run, m.e1.id).netMinor).toBe(net);
   });
 
-  it('is approved by someone other than its preparer, never with a negative net pay', async () => {
+  it('is approved once the month is over, by someone other than its preparer, from current figures', async () => {
     // The HR manager prepares payroll; approval needs payroll:approve (owner and admin).
     expect(
       (
@@ -1023,6 +1168,22 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
           .send({})
       ).status,
     ).toBe(403);
+    // Q-1 (M3): this month can be worked out as a draft, but approved only when it is over.
+    const current = await create(hr.agent, '/api/v1/payroll-runs', {
+      branchId: tenant.branchId,
+      year: Y,
+      month: ist.getUTCMonth() + 1,
+    });
+    const early = await api()
+      .post(`/api/v1/payroll-runs/${current.run.id}/approve`)
+      .set(ifMatch(current.run.version))
+      .send({});
+    expect(early.status).toBe(409);
+    expect(early.body.code).toBe('month_not_over');
+    await act(hr.agent, `/api/v1/payroll-runs/${current.run.id}/cancel`, current.run.version, {
+      reason: 'Too early',
+    });
+    // Never with a negative net pay.
     m.run = await act(
       hr.agent,
       `/api/v1/payroll-runs/${m.run.run.id}/adjustments`,
@@ -1047,9 +1208,17 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
       `/api/v1/payroll-adjustments/${m.run.adjustments[0].id}/remove`,
       m.run.run.version,
     );
+    // M4: approval works out the payslips again, so an absence marked after the draft is paid as such.
+    await create(hr.agent, '/api/v1/attendance', { employeeId: m.e1.id, date: week2Sat, status: 'absent' });
     m.run = await act(api(), `/api/v1/payroll-runs/${m.run.run.id}/approve`, m.run.run.version);
     expect(m.run.run).toMatchObject({ status: 'approved', approvedBy: 'Owner Person' });
     expect(m.run.run.approvedAt).toBeTruthy();
+    const basic = Math.round((3_000_000 * (daysInMonth - 3.5)) / daysInMonth);
+    expect(slipOf(m.run, m.e1.id)).toMatchObject({
+      lopDays: 3.5,
+      netMinor: basic + Math.round((basic * 4000) / 10_000) - 20_000,
+      status: 'approved',
+    });
   });
 
   it('is final once approved, and closes the month for attendance and leave (HR-02)', async () => {
@@ -1089,22 +1258,21 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
       (
         await hr.agent
           .post('/api/v1/attendance')
-          .send({ employeeId: m.e1.id, date: shift(nextMon, 2), status: 'present' })
+          .send({ employeeId: m.e1.id, date: week2Thu, status: 'present' })
       ).body.code,
     ).toBe('payroll_locked');
     expect(
       (
-        await hr.agent.post('/api/v1/attendance/import').send({
-          branchId: tenant.branchId,
-          csv: `employee,date,status\n${m.e1.number},${shift(nextMon, 2)},P`,
-        })
+        await hr.agent
+          .post('/api/v1/attendance/import')
+          .send({ branchId: tenant.branchId, csv: `employee,date,status\n${m.e1.number},${week2Thu},P` })
       ).body.code,
     ).toBe('payroll_locked');
     expect(
       (
         await nurse.agent
           .post('/api/v1/me/hr/leave-requests')
-          .send({ leaveTypeId: m.cl.id, from: shift(nextMon, 4), to: shift(nextMon, 4), reason: 'Too late' })
+          .send({ leaveTypeId: m.cl.id, from: week2Fri, to: week2Fri, reason: 'Too late' })
       ).body.code,
     ).toBe('payroll_locked');
     const slipId = slipOf(m.run, m.e1.id).id;
@@ -1129,12 +1297,54 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
     expect(slip.lines).toHaveLength(3);
     expect((await nurse.agent.get(`/api/v1/me/hr/payslips/${slipOf(m.run, m.e2.id).id}`)).status).toBe(404);
     expect((await nurse.agent.get(`/api/v1/payslips/${mine[0].id}`)).status).toBe(403);
-    const pdf = await nurse.agent.get(`/api/v1/me/hr/payslips/${mine[0].id}/pdf`).buffer(true);
-    expect(pdf.status).toBe(200);
-    expect(pdf.headers['content-type']).toContain('application/pdf');
-    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    // The PDF says that nothing statutory is computed (P15-1, M8).
+    const texts: string[] = [];
+    const pdfService = t.app.get(PdfService);
+    const render = pdfService.render.bind(pdfService);
+    const spy = vi.spyOn(pdfService, 'render').mockImplementation((size, info, draw) =>
+      render(size, info, (w) => {
+        const text = w.text.bind(w);
+        w.text = (value, opts) => {
+          texts.push(value);
+          return text(value, opts);
+        };
+        draw(w);
+      }),
+    );
+    try {
+      const pdf = await nurse.agent.get(`/api/v1/me/hr/payslips/${mine[0].id}/pdf`).buffer(true);
+      expect(pdf.status).toBe(200);
+      expect(pdf.headers['content-type']).toContain('application/pdf');
+      expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(texts).toContain(STATUTORY_NOTE);
     const staff = await hr.agent.get(`/api/v1/payslips/${slipOf(m.run, m.e2.id).id}/pdf`).buffer(true);
     expect(staff.status).toBe(200);
+  });
+
+  it('pays an employee once a month after a transfer between branches (M5)', async () => {
+    await setLimit(tenant.id, 'branches', 5);
+    const second = await create(api(), '/api/v1/branches', {
+      hospitalId: tenant.hospitalId,
+      code: 'MAIN-2',
+      name: 'Second Branch',
+      type: 'clinic',
+    });
+    m.e7 = await patch(hr.agent, `/api/v1/employees/${m.e7.id}`, m.e7.version, { branchId: second.id });
+    const there = await create(hr.agent, '/api/v1/payroll-runs', {
+      branchId: second.id,
+      year: prev.year,
+      month: prev.month,
+    });
+    expect(there.run.employees).toBe(0);
+    expect(there.withoutPayslip.map((e: Json) => e.id)).toEqual([m.e7.id]);
+    // Last month is final for them, though the second branch has approved nothing.
+    const late = await hr.agent
+      .post('/api/v1/attendance')
+      .send({ employeeId: m.e7.id, date: mon, status: 'present' });
+    expect(late.body.code).toBe('payroll_locked');
   });
 
   it('cancels a draft run with a reason; the month can then be run again', async () => {
@@ -1155,6 +1365,7 @@ describe('AC-D6 payroll components, run, approval, payslip (R15-65, HR-02, HR-03
       reason: 'Started too early',
     });
     expect(cancelled.run).toMatchObject({ status: 'cancelled', cancelReason: 'Started too early' });
+    expect(cancelled.withoutPayslip).toEqual([]);
     await create(hr.agent, '/api/v1/payroll-runs', {
       branchId: tenant.branchId,
       year: prev2.year,
@@ -1192,14 +1403,23 @@ describe('AC-D7 permissions, isolation, entitlement, self-service (R15-66)', () 
         .status,
     ).toBe(404);
     expect(
-      (await o.post(`/api/v1/leave-requests/${m.thuLeave.id}/cancel`).set(ifMatch(1)).send({})).status,
+      (
+        await o
+          .post(`/api/v1/leave-requests/${m.thuLeave.id}/cancel`)
+          .set(ifMatch(1))
+          .send({ note: 'Not ours' })
+      ).status,
     ).toBe(404);
     expect((await get(o, '/api/v1/employees', { status: 'all' })).data).toEqual([]);
     expect((await get(o, '/api/v1/leave-types')).data).toEqual([]);
     expect(await get(o, '/api/v1/me/hr/employee')).toEqual({ employee: null, credentials: [] });
   });
 
-  it('turns HR off by entitlement, self-service included', async () => {
+  it('turns HR off by entitlement: screens, self-service and credential alerts', async () => {
+    // A renewal that is due for an alert (m7).
+    m.expiring = await patch(hr.agent, `/api/v1/employee-credentials/${m.expiring.id}`, m.expiring.version, {
+      expiresOn: shift(today, 28),
+    });
     await withAdmin((c) =>
       c.query(
         `INSERT INTO platform.entitlement_overrides (id, tenant_id, key, value, reason, approved_by)
@@ -1220,6 +1440,7 @@ describe('AC-D7 permissions, isolation, entitlement, self-service (R15-66)', () 
         expect(res.status, path).toBe(403);
         expect(res.body.type).toMatch(/entitlement/);
       }
+      expect(await tx((db) => t.app.get(HrJobs).alertTenant(db, tenant.id))).toBe(0);
     } finally {
       await withAdmin((c) =>
         c.query(
@@ -1229,17 +1450,6 @@ describe('AC-D7 permissions, isolation, entitlement, self-service (R15-66)', () 
       );
     }
     expect((await hr.agent.get('/api/v1/employees')).status).toBe(200);
+    expect(await tx((db) => t.app.get(HrJobs).alertTenant(db, tenant.id))).toBe(1);
   });
-});
-
-describe('Known defects (PHASE_15D_REVIEW.md §4.2), to be tested with their fixes', () => {
-  it.todo('M1: approved leave covers a day already marked absent: no loss of pay, the balance used once');
-  it.todo('M2: an attendance entry of leave without an approved request is loss of pay');
-  it.todo('M3: a payroll run is approved only after its month has ended');
-  it.todo('M4: approval works out the payslips again, or refuses payslips older than their inputs');
-  it.todo('M5: an employee is paid once a month across branches after a transfer');
-  it.todo("M6: a reporting manager without leave:approve decides their team's leave");
-  it.todo('M7: an employee gives back approved leave only before it starts');
-  it.todo('M8: the payslip PDF says that statutory deductions are not computed');
-  it.todo('M9: department-scoped roster planners list the shifts and open the roster of their department');
 });

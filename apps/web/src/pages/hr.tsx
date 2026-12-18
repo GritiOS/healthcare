@@ -1362,7 +1362,13 @@ function LeaveTypesCard() {
           columns={[
             { header: 'Code', cell: (t) => <span className="font-mono">{t.code}</span> },
             { header: 'Name', cell: (t) => t.name },
-            { header: 'Days a year', cell: (t) => (t.yearlyDays > 0 ? t.yearlyDays : 'No balance kept') },
+            {
+              header: 'Days a year',
+              cell: (t) =>
+                t.yearlyDays > 0
+                  ? `${t.yearlyDays}${t.prorated ? ' (prorated when joining or leaving)' : ''}`
+                  : 'No balance kept',
+            },
             {
               header: 'Carried forward up to',
               cell: (t) => (t.yearlyDays > 0 ? days(t.carryForwardMax) : '—'),
@@ -1411,6 +1417,7 @@ function LeaveTypeDialog({
     yearlyDays: String(type?.yearlyDays ?? ''),
     carryForwardMax: String(type?.carryForwardMax ?? 0),
     isPaid: type?.isPaid ?? true,
+    prorated: type?.prorated ?? false,
     isActive: type?.isActive ?? true,
   });
   const set = (patch: Partial<typeof v>) => setV((x) => ({ ...x, ...patch }));
@@ -1427,6 +1434,7 @@ function LeaveTypeDialog({
           yearlyDays: Number(v.yearlyDays || 0),
           carryForwardMax: Number(v.carryForwardMax || 0),
           isPaid: v.isPaid,
+          prorated: v.prorated,
         };
         if (type)
           await api.patch(`/api/v1/leave-types/${type.id}`, { ...body, isActive: v.isActive }, type.version);
@@ -1472,6 +1480,14 @@ function LeaveTypeDialog({
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={v.isPaid} onChange={(e) => set({ isPaid: e.target.checked })} />
             Paid leave
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={v.prorated}
+              onChange={(e) => set({ prorated: e.target.checked })}
+            />
+            Prorate in the year someone joins or leaves
           </label>
           {type && (
             <label className="flex items-center gap-2 text-sm">
@@ -2369,7 +2385,18 @@ export function LeavePage() {
   );
 }
 
-function LeaveRequests({ branchId, status }: { branchId: string; status: string }) {
+/** Requests the caller may decide: as a leave approver over the employee, or as their reporting manager (M6). */
+export function LeaveRequests({
+  branchId,
+  status,
+  title = 'Leave requests',
+  hideWhenEmpty = false,
+}: {
+  branchId: string;
+  status: string;
+  title?: string;
+  hideWhenEmpty?: boolean;
+}) {
   const api = useApi();
   const qc = useQueryClient();
   const [acting, setActing] = useState<{ kind: 'reject' | 'cancel'; request: LeaveRequest } | null>(null);
@@ -2381,6 +2408,7 @@ function LeaveRequests({ branchId, status }: { branchId: string; status: string 
       api.get<{ data: LeaveRequest[] }>('/api/v1/leave-requests', { branchId, status: status || undefined }),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['leave-requests'] });
+  if (hideWhenEmpty && !q.data?.data.length) return null;
   const approve = async (r: LeaveRequest) => {
     setBusy(r.id);
     setError('');
@@ -2394,7 +2422,7 @@ function LeaveRequests({ branchId, status }: { branchId: string; status: string 
     }
   };
   return (
-    <Card title="Leave requests">
+    <Card title={title}>
       {error && (
         <div className="mb-4">
           <Alert>{error}</Alert>

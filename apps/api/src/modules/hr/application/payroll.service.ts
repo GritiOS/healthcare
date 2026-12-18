@@ -8,7 +8,7 @@ import type {
   PutPayStructureInput,
   UpdatePayComponentInput,
 } from '@hms/contracts';
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
 import { AccessService } from '../../../platform/authorization';
 import { Db, isPgError, newId, PG } from '../../../platform/database';
@@ -34,6 +34,10 @@ import {
 import { AttendanceService } from './attendance.service';
 import { EmployeesService } from './employees.service';
 import { actorId, HrSource, iso, monthBounds, uniq } from './hr-source';
+
+/** P15-1: payslips say that nothing statutory is computed (M8). */
+export const STATUTORY_NOTE =
+  'Statutory deductions (PF, ESI, professional tax, TDS) are not computed by this system; only the pay components set up by the hospital are applied.';
 
 const money = (minor: number) =>
   `₹${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -501,7 +505,30 @@ export class PayrollService {
     const payBy = new Map<string, EmployeePayRow[]>();
     for (const l of pay)
       if (all.get(l.componentId)?.isActive) payBy.set(l.employeeId, [...(payBy.get(l.employeeId) ?? []), l]);
-    const paid = people.filter((p) => payBy.has(p.id));
+    // One live payslip per employee and month: someone moved from another branch is paid by the run holding them (M5).
+    const elsewhere = new Set(
+      people.length
+        ? (
+            await db
+              .select({ employeeId: payslips.employeeId })
+              .from(payslips)
+              .innerJoin(payrollRuns, eq(payrollRuns.id, payslips.runId))
+              .where(
+                and(
+                  inArray(
+                    payslips.employeeId,
+                    people.map((p) => p.id),
+                  ),
+                  eq(payrollRuns.year, run.year),
+                  eq(payrollRuns.month, run.month),
+                  ne(payrollRuns.id, run.id),
+                  ne(payrollRuns.status, 'cancelled'),
+                ),
+              )
+          ).map((r) => r.employeeId)
+        : [],
+    );
+    const paid = people.filter((p) => payBy.has(p.id) && !elsewhere.has(p.id));
     const adjustments = await db
       .select()
       .from(payrollAdjustments)
@@ -618,9 +645,17 @@ export class PayrollService {
   }
 
   async approve(db: Db, tenantId: string, id: string, version: number) {
-    const run = await this.loadRun(db, id, 'payroll:approve', true);
-    if (run.version !== version) throw Errors.versionMismatch();
-    if (run.status !== 'draft') throw Errors.invalidTransition('Only a draft run can be approved.');
+    const draft = await this.loadRun(db, id, 'payroll:approve', true);
+    if (draft.version !== version) throw Errors.versionMismatch();
+    if (draft.status !== 'draft') throw Errors.invalidTransition('Only a draft run can be approved.');
+    // Q-1 (approved 2026-12-18, M3): a month is paid once it is over in the branch's time zone.
+    const today = await this.source.today(db, await this.source.timeZone(db, tenantId, draft.branchId));
+    if (monthBounds(draft.year, draft.month).last >= today)
+      throw Errors.conflict('Payroll for a month is approved once the month is over.', {
+        code: 'month_not_over',
+      });
+    // M4: the payslips are worked out again from the current attendance, leave and pay before they become final.
+    const run = await this.compute(db, tenantId, draft);
     if (!run.employees) throw Errors.invalidTransition('There are no payslips in this run.');
     const [negative] = await db
       .select({ number: payslips.employeeNumber })
@@ -827,7 +862,29 @@ export class PayrollService {
       run: (await this.describeRuns(db, [run]))[0]!,
       payslips: await this.describeSlips(db, slips, [run]),
       adjustments: await this.describeAdjustments(db, adjustments),
+      withoutPayslip: await this.withoutPayslip(db, run, slips),
     };
+  }
+
+  /** Employees working at the run's branch in its month who have no payslip in it (m9). */
+  private async withoutPayslip(db: Db, run: PayrollRunRow, slips: PayslipRow[]) {
+    if (run.status === 'cancelled') return [];
+    const { first, last } = monthBounds(run.year, run.month);
+    const active = await db
+      .select()
+      .from(employees)
+      .where(
+        and(
+          eq(employees.branchId, run.branchId),
+          lte(employees.joinedOn, last),
+          or(isNull(employees.leftOn), gte(employees.leftOn, first)),
+        ),
+      )
+      .orderBy(asc(employees.number));
+    const slipped = new Set(slips.map((s) => s.employeeId));
+    const missing = active.filter((e) => !slipped.has(e.id));
+    const names = await this.employees.names(db, missing);
+    return missing.map((e) => ({ id: e.id, number: e.number, name: names.get(e.id) ?? '' }));
   }
 
   private async slipWithRun(db: Db, id: string) {
@@ -940,6 +997,7 @@ export class PayrollService {
       w.rule();
       w.text(`Net pay ${money(slip.netMinor)}`, { align: 'right', bold: true, size: 12 });
       w.space(1);
+      w.text(STATUTORY_NOTE, { muted: true });
       w.text(`Run ${slip.runNumber}. This payslip is computer generated.`, { muted: true });
     });
     return {

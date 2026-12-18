@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-18 · Current phase: **15 – Hospital operations (15A and 15B approved; 15C awaiting approval; 15D in progress, review 2026-12-18: not ready)**
+Last updated: 2026-12-18 · Current phase: **16 – Analytics, enterprise, integrations & production readiness (next; Phase 15 approved 2026-12-18)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -23,7 +23,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
 | 14 | IPD, nursing & emergency | Done | Approved 2026-12-13 · [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) · [14C review](phases/PHASE_14C_REVIEW.md) |
-| 15 | Hospital operations | In progress (15A approved 2026-12-13; 15B approved 2026-12-15; 15C awaiting approval; 15D backend, screens and tests built, not ready for approval) | [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) · [15D review](phases/PHASE_15D_REVIEW.md) |
+| 15 | Hospital operations | Done | Approved: 15A 2026-12-13, 15B 2026-12-15, 15C and 15D 2026-12-18 (product owner's standing approval to complete the roadmap) · [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) · [15D review](phases/PHASE_15D_REVIEW.md) |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
 
 ## Modules and shared services
@@ -35,7 +35,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | Audit | Done (Phases 03–04) | Write, viewer, hash-chain sealing and verification; PHI read logging for patient records and documents (Phase 07) |
 | Outbox + relay, event handler registry | Done (Phase 03) | |
 | Numbering service | Done (Phases 03, 06) | `numbering.<type>` formats per document type (branch → hospital → organization), series per organization, hospital or branch |
-| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11, 12, 13A, 13B, 14A, 14B) | 58 keys (8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11; 1 numbering format and 3 laboratory and report keys in Phase 12; 3 numbering formats and the discount limit in Phase 13A; 5 numbering formats and 3 pharmacy and purchase keys in Phase 13B; check-out time and discharge clearances in Phase 14A; 1 numbering format and the late-entry window in Phase 14B) |
+| Settings service and API | Done (Phases 03, 06, 08, 09, 10, 11, 12, 13A, 13B, 14A, 14B, 15A–15D) | 72 keys (2 numbering formats and 3 HR and payroll keys in Phase 15D, 9 in Phases 15A–15C; 8 numbering formats in Phase 06; 13 appointment, queue, notification and booking keys in Phase 08; 3 OPD keys in Phase 09; 2 clinical keys in Phase 10; 1 numbering format and 4 diagnosis, prescription and print keys in Phase 11; 1 numbering format and 3 laboratory and report keys in Phase 12; 3 numbering formats and the discount limit in Phase 13A; 5 numbering formats and 3 pharmacy and purchase keys in Phase 13B; check-out time and discharge clearances in Phase 14A; 1 numbering format and the late-entry window in Phase 14B) |
 | Entitlement and usage engine | Done (Phase 05) | Override → plan version + add-ons → default; usage gauges registered by owning modules |
 | Subscription lifecycle, SaaS invoices, manual payments | Done (Phase 05) | Hourly worker job; payment-gateway interface ready, online gateway not chosen |
 | A SaaS Administration – tenant directory, platform staff, support access, plans, subscriptions, billing | Done (Phases 03–05) | Prices to be entered (D-11) |
@@ -66,6 +66,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | T Inventory & purchase (general stores) – general items, central and department stores, purchase and receipt of items, indents with issues and consumption by department, transfers between stores with shortages recorded | Done (Phase 15C) | Rate contracts and vendor quotations not built; barcode scanning in Phase 16 |
 | BE Housekeeping & biomedical – asset register, preventive and calibration schedules, breakdown tickets, work records, housekeeping tasks from bed cleaning and by hand with turnaround | Done (Phase 15C) | No laundry or linen tracking; no AMC contract documents |
 | BD Ambulance – vehicles as assets, trips with odometer, optional charge on the visit | Done (Phase 15C) | No GPS or dispatch integration |
+| U HR & payroll – employees on the one person record with credentials and expiry alerts, shifts and rosters, attendance by hand and by biometric CSV import with late and overtime minutes, leave types with carry-forward and proration, requests approved by leave approvers or reporting managers, balances, pay components and structures, monthly payroll runs with loss of pay, arrears and maker-checker approval after the month, payslip PDFs, staff self-service (My HR) | Done (Phase 15D) | No statutory payroll (P15-1); biometric devices beyond CSV import and bank payment files in Phase 16; bug register in [BUG_REGISTER.md](BUG_REGISTER.md) |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |

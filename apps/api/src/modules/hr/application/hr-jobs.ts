@@ -3,6 +3,7 @@ import { Queue, Worker } from 'bullmq';
 import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { ENV, Env } from '../../../platform/config';
 import { DatabaseService, Db } from '../../../platform/database';
+import { EntitlementService } from '../../../platform/entitlements';
 import { NotificationRow, NotificationService, NotificationTemplates } from '../../../platform/notifications';
 import { employeeCredentials, employees } from '../infrastructure/schema';
 import { addDays, HrSource } from './hr-source';
@@ -32,6 +33,7 @@ export class HrJobs implements OnModuleInit, OnModuleDestroy {
     private readonly notifications: NotificationService,
     private readonly templates: NotificationTemplates,
     private readonly source: HrSource,
+    private readonly entitlements: EntitlementService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -41,9 +43,11 @@ export class HrJobs implements OnModuleInit, OnModuleDestroy {
 
   /** Queues alerts for one tenant; returns the credentials alerted. */
   async alertTenant(db: Db, tenantId: string): Promise<number> {
+    // Nothing is sent for an organization whose plan has HR turned off (m7).
+    if (!(await this.entitlements.isFeatureEnabled(db, tenantId, 'module.hr'))) return 0;
     const days = await this.source.setting<number>(db, tenantId, 'hr.credentialAlertDays');
     const mailbox = await this.source.setting<string>(db, tenantId, 'hr.alertEmail');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await this.source.orgToday(db, tenantId);
     const due = await db
       .select({ credential: employeeCredentials, employee: employees })
       .from(employeeCredentials)
@@ -107,7 +111,7 @@ export class HrJobs implements OnModuleInit, OnModuleDestroy {
     const name = e.membershipId
       ? ((await this.source.members(db, [e.membershipId])).get(e.membershipId)?.name ?? '')
       : (e.fullName ?? '');
-    const expired = c.expiresOn! < new Date().toISOString().slice(0, 10);
+    const expired = c.expiresOn! < (await this.source.orgToday(db, n.tenantId));
     const what = [c.title, c.number ? `(${c.number})` : null].filter(Boolean).join(' ');
     return {
       subject: `${expired ? 'Expired' : 'Expiring'}: ${c.title} of ${name}`,

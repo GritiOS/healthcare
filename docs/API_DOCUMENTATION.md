@@ -709,3 +709,37 @@ subscription states.
 Changed: stock movement kinds `indent_issue`, `transfer_out`, `transfer_in`; charge origin `ambulance`; numbering
 document types `indent`, `stock_transfer`, `asset`, `asset_ticket`, `ambulance_trip`; ambulance trips appear on the
 patient timeline and move with a patient merge.
+
+### Phase 15D
+
+HR. Every endpoint needs `feature.module.hr`. Writes marked *read-only OK* are allowed in read-only subscription
+states (self-service, rosters, attendance and leave); the employee master, HR set-up and payroll are refused. Action
+endpoints answer `200`.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · POST · PATCH | `/api/v1/employees[/{id}]` | `employee:view` · `employee:manage` | List `?branchId,departmentId,status=active\|left\|all,q`; create `{membershipId \| fullName (+phone, email), branchId, departmentId?, designation, employmentType, joinedOn, reportsTo?, bankAccount?, bankIfsc?, bankName?, emergencyContactName?, emergencyContactPhone?}`; a staff user once (`409`); PATCH `If-Match` (the name and contact of a staff user come from the login, `422`; reporting loops `422`); detail with credentials; the bank account is shown as its last four digits |
+| POST | `/api/v1/employees/{id}/leaving` · `/link` | `employee:manage` | `If-Match`; leaving `{leftOn, reason}`; link `{membershipId}` for someone without a login |
+| POST · PATCH | `/api/v1/employees/{id}/credentials` · `/employee-credentials/{id}` | `employee:manage` | `{kind, title, number?, authority?, issuedOn?, expiresOn?}`; PATCH `If-Match`, also `isActive` |
+| GET | `/api/v1/employee-credentials/expiring?branchId` | `employee:view` | Active credentials of current staff expired or expiring within `hr.credentialAlertDays` |
+| GET · POST | `/api/v1/employees/{id}/leave-balances?year` · `/leave-adjustments` | `employee:view` · `attendance:manage` | Adjustment `{leaveTypeId, year, days (± half days), reason}`; read-only OK |
+| GET · PUT | `/api/v1/employees/{id}/pay` | `payroll:view` · `payroll:manage` | `{lines: [{componentId, amountMinor \| rateBp}]}`; listed components are set, others stop |
+| GET · POST · PATCH | `/api/v1/shifts[/{id}]` | `roster:manage` (list; at the branch or one of its departments) · `hr:configure` | `{branchId, code, name, startsAt, endsAt, lateGraceMinutes?}`; PATCH `If-Match`, also `isActive` |
+| GET · PUT | `/api/v1/rosters` | `roster:manage` | GET `?branchId,departmentId?,from,to` (six weeks at most): employees the caller covers, shifts, entries; PUT `{entries: [{employeeId, date, shiftId? \| weeklyOff?}]}` (neither clears the day); read-only OK |
+| GET | `/api/v1/attendance/day?branchId,departmentId?,date` · `/month?branchId,departmentId?,year,month` | `attendance:manage` | Day: rostered shift, approved leave and entry per employee; month: counts (branch holidays are paid days off) |
+| POST · PATCH | `/api/v1/attendance[/{id}]` | `attendance:manage` | `{employeeId, date, status, inTime?, outTime?, note?}` (local HH:MM; an out time before the in time is the next day); one entry per day (`409`); not in the future; PATCH `If-Match`; `409 payroll_locked` once the month is paid for the employee; read-only OK |
+| POST | `/api/v1/attendance/import` | `attendance:manage` | `{branchId, csv}` with columns employee, date (YYYY-MM-DD or DD/MM/YYYY), status (P, A, HD, L, WO, H), in, out; every row is checked first, errors per line (`422`); a day already marked is replaced; read-only OK |
+| GET · POST · PATCH | `/api/v1/leave-types[/{id}]` | `hr:self` · `hr:configure` | `{code, name, yearlyDays, carryForwardMax?, isPaid?, prorated?}` |
+| GET | `/api/v1/leave-requests?branchId[&status,employeeId,from,to]` | `hr:self` | Requests the caller may decide: as a leave approver over the employee, or as their reporting manager |
+| POST | `/api/v1/leave-requests` | `attendance:manage` | HR enters leave `{employeeId, leaveTypeId, from, to, halfDay?, reason}`; read-only OK |
+| POST | `/api/v1/leave-requests/{id}/approve` · `/reject` · `/cancel` | `hr:self` (approver or manager) | `If-Match`; approve `{note?}`, reject and cancel `{note}`; nobody decides their own leave (`409`); read-only OK |
+| GET · POST · PATCH | `/api/v1/pay-components[/{id}]` | `payroll:view` · `hr:configure` | `{code, name, kind, calc: fixed \| percent, percentOf?, prorated?, sortOrder?}`; percentages of fixed components only; a component in use keeps its calculation (`409`) |
+| GET · POST | `/api/v1/payroll-runs?branchId[&year]` · `/payroll-runs` | `payroll:view` · `payroll:manage` | Create `{branchId, year, month}` once the month has begun; one live run per branch and month (`409`); detail with payslips, adjustments and `withoutPayslip` |
+| POST | `/api/v1/payroll-runs/{id}/recalculate` · `/adjustments` · `/cancel` | `payroll:manage` | `If-Match`; adjustment `{employeeId, kind, label, amountMinor, reason}`; cancel `{reason}`; draft runs only |
+| POST | `/api/v1/payroll-adjustments/{id}/remove` | `payroll:manage` | `If-Match` with the run's version |
+| POST | `/api/v1/payroll-runs/{id}/approve` | `payroll:approve` | `If-Match`; once the month is over (`409 month_not_over`); works out the payslips again; refused with a negative net pay (`409`); final (HR-02) |
+| GET | `/api/v1/payslips/{id}` · `/payslips/{id}/pdf` | `payroll:view` | The PDF states that no statutory deduction is computed |
+| GET · POST | `/api/v1/me/hr/employee` · `/roster?from,to` · `/attendance?year,month` · `/leave?year` · `/payslips[/{id}[/pdf]]` · `/leave-requests[/{id}/cancel]` | `hr:self` | Own record (`employee: null` without one); payslips of approved runs only; approved leave is given back only before it starts (`409`); read-only OK |
+
+Changed: numbering document types `employee` and `payroll_run`; settings `hr.credentialAlertDays`, `hr.alertEmail` and
+`payroll.unmarkedDays`; worker job `hr-credential-alerts` every six hours (not while HR is turned off).

@@ -508,3 +508,29 @@ Platform roles are never members of a tenant. Support access creates a temporary
   department or ward.
 - In read-only subscription states indents, transfers, breakdown reports, housekeeping tasks and ambulance trips
   continue; the item master, store set-up and the asset register are refused.
+
+## 28. Implementation status (Phase 15D)
+
+| Permission | Granted by default to |
+|---|---|
+| `hr:self` (own record, roster, attendance, leave and payslips; request leave; decide the leave of one's team as their reporting manager) | Every template |
+| `hr:configure` (shifts, leave types, pay components) | Hospital Owner, Hospital Admin, HR Manager |
+| `employee:view` | Hospital Owner, Hospital Admin, Branch Admin, Department Head, HR Manager |
+| `employee:manage` (employees, credentials, leaving, linking a login) | Hospital Owner, Hospital Admin, Branch Admin, HR Manager |
+| `roster:manage` | Hospital Owner, Hospital Admin, Branch Admin, Department Head, Nursing Supervisor, HR Manager |
+| `attendance:manage` (attendance and import, leave entered by HR, leave adjustments) | Hospital Owner, Hospital Admin, Branch Admin, HR Manager |
+| `leave:approve` | Hospital Owner, Hospital Admin, Branch Admin, Department Head, Nursing Supervisor, HR Manager |
+| `payroll:view` (pay structures, runs, payslips) | Hospital Owner, Hospital Admin, HR Manager |
+| `payroll:manage` (pay structures; prepare, recalculate, adjust and cancel runs) | Hospital Owner, Hospital Admin, HR Manager |
+| `payroll:approve` (approve runs; their payslips become final) | Hospital Owner, Hospital Admin |
+
+- New system role template **HR Manager** (organization scope): the HR permissions except `payroll:approve`, with
+  `user:view`, `user:create`, `user:edit` and `role:view`. HR prepares payroll and the owner or an admin approves it
+  (maker-checker).
+- An employee is checked at their department; staff without a department at their branch, where only holders at the
+  branch or above see them (Q-4). Heads of department and nursing supervisors plan and see their department's staff
+  (M9).
+- Pay is never part of support access (`payroll:view` is excluded, HR-03); an employee sees only their own payslips of
+  approved runs.
+- In read-only subscription states self-service, rosters, attendance and leave continue; the employee master, HR
+  set-up and payroll are refused.

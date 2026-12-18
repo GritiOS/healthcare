@@ -51,6 +51,7 @@ Repository-root rules for AI assistants: [`AGENTS.md`](../AGENTS.md) and [`CLAUD
 |---|---|
 | [CHANGELOG.md](CHANGELOG.md) | Every documentation or code change that alters behaviour |
 | [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Phase and module status, approvals |
+| [BUG_REGISTER.md](BUG_REGISTER.md) | Every bug found in reviews since Phase 15D, with its status |
 | [API_DOCUMENTATION.md](API_DOCUMENTATION.md) / [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Extended in every implementation phase |
 | `phases/` | Per-phase implementation instructions and review reports (from Phase 03) |
 

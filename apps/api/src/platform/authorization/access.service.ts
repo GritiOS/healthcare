@@ -15,6 +15,11 @@ export class AccessService {
     return RequestContextStore.requireAccess().covers(permission, target);
   }
 
+  /** Like `covers`, but a view permission held below the target does not reach up to it. */
+  coversWithin(permission: string, target: ScopeChain): boolean {
+    return RequestContextStore.requireAccess().coversWithin(permission, target);
+  }
+
   /** Throws 404 (not 403) so records outside the caller's scope are not revealed. */
   assert(permission: string, target: ScopeChain, what = 'Resource'): void {
     const access = RequestContextStore.requireAccess();

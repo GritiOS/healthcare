@@ -139,7 +139,7 @@ export const TENANT_PERMISSIONS = {
   'leave:approve': 'Approve or reject leave requests; cancel approved leave',
   'payroll:view': 'Pay structures, payroll runs and payslips',
   'payroll:manage': 'Set pay structures; prepare and recalculate payroll runs with adjustments',
-  'payroll:approve': 'Approve or cancel payroll runs',
+  'payroll:approve': 'Approve payroll runs (their payslips become final)',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {

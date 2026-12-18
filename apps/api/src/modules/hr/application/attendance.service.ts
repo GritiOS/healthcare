@@ -7,7 +7,7 @@ import type {
 } from '@hms/contracts';
 import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { AuditService } from '../../../platform/audit';
-import { Db, newId } from '../../../platform/database';
+import { Db, isPgError, newId, PG } from '../../../platform/database';
 import { Errors } from '../../../platform/http';
 import { csvFields, localTime, minutesBetween, zonedInstant } from '../domain/time';
 import {
@@ -17,6 +17,7 @@ import {
   leaveRequests,
   leaveTypes,
   payrollRuns,
+  payslips,
   RosterRow,
   ShiftRow,
 } from '../infrastructure/schema';
@@ -122,14 +123,36 @@ export class AttendanceService {
     return this.locked(db, branchId, Number(date.slice(0, 4)), Number(date.slice(5, 7)));
   }
 
-  /** Refuses a change in any month of the range whose payroll is approved. */
-  async assertOpen(db: Db, branchId: string, from: string, to: string) {
+  /** An approved payroll run holds the employee's payslip for the month, at whichever branch (M5). */
+  private async paidIn(db: Db, employeeId: string, year: number, month: number): Promise<boolean> {
+    const [slip] = await db
+      .select({ id: payslips.id })
+      .from(payslips)
+      .innerJoin(payrollRuns, eq(payrollRuns.id, payslips.runId))
+      .where(
+        and(
+          eq(payslips.employeeId, employeeId),
+          eq(payrollRuns.year, year),
+          eq(payrollRuns.month, month),
+          eq(payrollRuns.status, 'approved'),
+        ),
+      );
+    return !!slip;
+  }
+
+  /**
+   * Refuses a change in any month of the range that is final for the employee: the payroll of their branch is
+   * approved, or an approved run of another branch paid them (after a transfer, M5).
+   */
+  async assertOpen(db: Db, e: Pick<EmployeeRow, 'id' | 'branchId'>, from: string, to: string) {
     const months = new Set(datesBetween(from, to).map((d) => d.slice(0, 7)));
-    for (const m of months)
-      if (await this.lockedOn(db, branchId, `${m}-01`))
+    for (const m of months) {
+      const [year, month] = [Number(m.slice(0, 4)), Number(m.slice(5, 7))];
+      if ((await this.locked(db, e.branchId, year, month)) || (await this.paidIn(db, e.id, year, month)))
         throw Errors.conflict('Payroll for this month is approved; its attendance and leave are final.', {
           code: 'payroll_locked',
         });
+    }
   }
 
   async approvedLeave(db: Db, employeeIds: string[], from: string, to: string): Promise<ApprovedLeave[]> {
@@ -250,12 +273,12 @@ export class AttendanceService {
       throw Errors.validation([
         { field, code: 'future', message: 'Attendance cannot be marked for a future day.' },
       ]);
-    await this.assertOpen(db, e.branchId, date, date);
+    await this.assertOpen(db, e, date, date);
   }
 
   // ------------------------------------------------------------------------------------------------ day and month
   async day(db: Db, tenantId: string, q: { branchId: string; departmentId?: string; date: string }) {
-    await this.employees.assertBranch(db, q.branchId, 'attendance:manage');
+    await this.employees.assertBranchOrDepartment(db, q.branchId, 'attendance:manage');
     const people = await this.employees.inScope(
       db,
       { branchId: q.branchId, departmentId: q.departmentId, activeOn: { from: q.date, to: q.date } },
@@ -309,11 +332,12 @@ export class AttendanceService {
   ): Promise<Map<string, MonthSheet>> {
     const { first, last } = monthBounds(year, month);
     const ids = people.map((p) => p.id);
-    const [rows, roster, leave, unmarkedRule] = await Promise.all([
+    const [rows, roster, leave, unmarkedRule, holidays] = await Promise.all([
       this.rows(db, ids, first, last),
       this.rosters.entries(db, ids, first, last),
       this.approvedLeave(db, ids, first, last),
       this.source.setting<'paid' | 'loss_of_pay'>(db, tenantId, 'payroll.unmarkedDays', branchId),
+      this.source.holidays(db, branchId, first, last),
     ]);
     const key = (id: string, d: string) => `${id}|${d}`;
     const rowBy = new Map(rows.map((r) => [key(r.employeeId, r.workDate), r]));
@@ -344,17 +368,20 @@ export class AttendanceService {
               counts.present += 1;
               break;
             case 'absent':
-              counts.absent += 1;
-              lop += 1;
+              // Approved leave covers an absence marked before it was approved, for example by an import (M1).
+              counts.absent += 1 - leavePart;
+              counts.leave += leavePart;
+              lop += 1 - leavePart + leaveLop;
               break;
             case 'half_day':
               counts.halfDay += 1;
-              // The missing half is covered by half-day leave when there is one.
-              lop += l?.halfDay ? leaveLop : 0.5;
+              // The missing half is covered by approved leave when there is any.
+              lop += l ? leaveLop * (l.halfDay ? 1 : 0.5) : 0.5;
               break;
             case 'leave':
+              // A day marked as leave is paid only as far as approved leave covers it (M2).
               counts.leave += 1;
-              lop += l ? (l.isPaid ? 0 : 1) : 0;
+              lop += 1 - leavePart + leaveLop;
               break;
             case 'weekly_off':
               counts.weeklyOff += 1;
@@ -378,6 +405,11 @@ export class AttendanceService {
           counts.weeklyOff += 1;
           continue;
         }
+        // Q-2: a branch holiday without an entry is a paid day off.
+        if (holidays.has(d)) {
+          counts.holiday += 1;
+          continue;
+        }
         counts.unmarked += 1;
         lop += unmarkedLop;
       }
@@ -391,7 +423,7 @@ export class AttendanceService {
     tenantId: string,
     q: { branchId: string; departmentId?: string; year: number; month: number },
   ) {
-    await this.employees.assertBranch(db, q.branchId, 'attendance:manage');
+    await this.employees.assertBranchOrDepartment(db, q.branchId, 'attendance:manage');
     const { first, last } = monthBounds(q.year, q.month);
     const people = await this.employees.inScope(
       db,
@@ -421,27 +453,35 @@ export class AttendanceService {
       .select({ id: attendance.id })
       .from(attendance)
       .where(and(eq(attendance.employeeId, e.id), eq(attendance.workDate, input.date)));
-    if (existing)
-      throw Errors.conflict('Attendance for this day is already marked; change that entry instead.', {
+    const duplicate = () =>
+      Errors.conflict('Attendance for this day is already marked; change that entry instead.', {
         code: 'duplicate',
       });
+    if (existing) throw duplicate();
     const actor = actorId();
-    const [row] = await db
-      .insert(attendance)
-      .values({
-        id: newId(),
-        tenantId,
-        employeeId: e.id,
-        workDate: input.date,
-        status: input.status,
-        shiftId: shift?.id ?? null,
-        ...t,
-        source: 'manual',
-        note: input.note ?? null,
-        createdBy: actor,
-        updatedBy: actor,
-      })
-      .returning();
+    let row: AttendanceRow | undefined;
+    try {
+      [row] = await db
+        .insert(attendance)
+        .values({
+          id: newId(),
+          tenantId,
+          employeeId: e.id,
+          workDate: input.date,
+          status: input.status,
+          shiftId: shift?.id ?? null,
+          ...t,
+          source: 'manual',
+          note: input.note ?? null,
+          createdBy: actor,
+          updatedBy: actor,
+        })
+        .returning();
+    } catch (err) {
+      // Marked at the same moment by someone else (m4).
+      if (isPgError(err, PG.UNIQUE_VIOLATION)) throw duplicate();
+      throw err;
+    }
     await this.audit.record(db, {
       tenantId,
       action: 'attendance.marked',
@@ -460,7 +500,7 @@ export class AttendanceService {
       throw Errors.notFound('Attendance entry');
     });
     if (before.version !== version) throw Errors.versionMismatch();
-    await this.assertOpen(db, e.branchId, before.workDate, before.workDate);
+    await this.assertOpen(db, e, before.workDate, before.workDate);
     const tz = await this.source.timeZone(db, tenantId, e.branchId);
     const status = input.status ?? before.status;
     const keepTimes = WITH_TIMES.includes(status);
@@ -509,7 +549,7 @@ export class AttendanceService {
    * checked first and nothing is saved when any row is wrong. A row for a day already marked replaces that entry.
    */
   async import(db: Db, tenantId: string, input: { branchId: string; csv: string }) {
-    await this.employees.assertBranch(db, input.branchId, 'attendance:manage');
+    await this.employees.assertBranchOrDepartment(db, input.branchId, 'attendance:manage');
     const lines = input.csv
       .replace(/^\uFEFF/, '')
       .split(/\r?\n/)
@@ -562,7 +602,12 @@ export class AttendanceService {
       const raw = f[cDate] ?? '';
       const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw);
       const date = dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : raw;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+      // A date that does not exist (30 February) is refused here, not rolled over (m3).
+      const valid =
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) &&
+        new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
+      if (!valid) {
         err(`"${raw}" is not a date.`, 'date');
         continue;
       }
@@ -602,7 +647,13 @@ export class AttendanceService {
     }
     if (errors.length) throw Errors.validation(errors.slice(0, 50));
     const dates = parsed.map((p) => p.date).sort();
-    await this.assertOpen(db, input.branchId, dates[0]!, dates[dates.length - 1]!);
+    for (const id of new Set(parsed.map((p) => p.e.id))) {
+      const own = parsed
+        .filter((p) => p.e.id === id)
+        .map((p) => p.date)
+        .sort();
+      await this.assertOpen(db, parsed.find((p) => p.e.id === id)!.e, own[0]!, own[own.length - 1]!);
+    }
 
     const ids = [...new Set(parsed.map((p) => p.e.id))];
     const from = dates[0]!;

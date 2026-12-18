@@ -109,6 +109,7 @@ export const leaveTypes = app.table('leave_types', {
   yearlyDays: days('yearly_days').notNull(),
   carryForwardMax: days('carry_forward_max').notNull().default(0),
   isPaid: boolean('is_paid').notNull().default(true),
+  prorated: boolean('prorated').notNull().default(false),
   isActive: boolean('is_active').notNull().default(true),
   ...standardColumns(),
 });

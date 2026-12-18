@@ -10,6 +10,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lte, or, SQL, sql } from 'dri
 import { AuditService } from '../../../platform/audit';
 import { AccessService } from '../../../platform/authorization';
 import { ENV, Env } from '../../../platform/config';
+import { RequestContextStore } from '../../../platform/context';
 import { FieldCipher } from '../../../platform/crypto';
 import { Db, isPgError, newId, PG } from '../../../platform/database';
 import { Errors } from '../../../platform/http';
@@ -57,13 +58,31 @@ export class EmployeesService {
 
   async can(db: Db, e: EmployeeRow, permission: string, cache?: ChainCache): Promise<boolean> {
     const chain = await this.chain(db, e, cache);
-    return !!chain && this.access.covers(permission, chain);
+    if (!chain) return false;
+    // Q-4: staff without a department are seen by holders at their branch or above, not from its departments.
+    return e.departmentId
+      ? this.access.covers(permission, chain)
+      : this.access.coversWithin(permission, chain);
   }
 
   async assertBranch(db: Db, branchId: string, permission: string) {
     const chain = await this.access.chain(db, 'branch', branchId);
     if (!chain) throw Errors.notFound('Branch');
     this.access.assert(permission, chain, 'Branch');
+  }
+
+  /**
+   * The permission at the branch, or at one of its departments: heads of department and nursing supervisors plan
+   * and keep their own department's staff (M9). Lists are then limited to the employees the caller covers.
+   */
+  async assertBranchOrDepartment(db: Db, branchId: string, permission: string) {
+    const chain = await this.access.chain(db, 'branch', branchId);
+    if (!chain) throw Errors.notFound('Branch');
+    if (this.access.covers(permission, chain)) return;
+    const inBranch = RequestContextStore.requireAccess()
+      .refs(permission)
+      .some((r) => r.type === 'department' && r.chain.branchId === branchId);
+    if (!inBranch) this.access.assert(permission, chain, 'Branch');
   }
 
   /** The employee when the caller holds the permission at their scope; else 404 (no existence leak). */
@@ -249,6 +268,15 @@ export class EmployeesService {
       throw Errors.validation([
         { field: 'reportsTo', code: 'not_found', message: 'Choose a current employee as the manager.' },
       ]);
+    // The manager may not report to the employee, directly or through others (m6).
+    let next = m.reportsTo;
+    for (let i = 0; self && next && i < 50; i++) {
+      if (next === self)
+        throw Errors.validation([
+          { field: 'reportsTo', code: 'loop', message: 'This manager reports to the employee already.' },
+        ]);
+      next = (await this.find(db, next))?.reportsTo ?? null;
+    }
   }
 
   private bank(account: string | null | undefined) {
@@ -485,7 +513,7 @@ export class EmployeesService {
         .where(inArray(employees.id, uniq(rows.map((r) => r.employeeId)))));
     const names = await this.names(db, owners);
     const byId = new Map(owners.map((o) => [o.id, o]));
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await this.source.orgToday(db, tenantId);
     const until = addDays(today, await this.alertDays(db, tenantId));
     return rows.map((r) => {
       const owner = byId.get(r.employeeId);
@@ -595,7 +623,7 @@ export class EmployeesService {
   /** Active credentials of the branch's employees that expired or expire within the alert window. */
   async expiring(db: Db, tenantId: string, branchId: string) {
     await this.assertBranch(db, branchId, 'employee:view');
-    const until = addDays(new Date().toISOString().slice(0, 10), await this.alertDays(db, tenantId));
+    const until = addDays(await this.source.orgToday(db, tenantId), await this.alertDays(db, tenantId));
     const people = await this.inScope(db, { branchId }, 'employee:view');
     const current = people.filter((p) => !p.leftOn);
     if (!current.length) return { data: [] };

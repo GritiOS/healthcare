@@ -26,6 +26,24 @@ import { actorId, datesBetween, HrSource, iso, uniq } from './hr-source';
 import { RostersService } from './rosters.service';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+const yearOf = (date: string) => Number(date.slice(0, 4));
+const monthOf = (date: string) => Number(date.slice(5, 7));
+
+/**
+ * The allowance of a leave type for a year. Q-3: a prorated type gives the share of whole months employed in the
+ * year someone joins or leaves (the joining and leaving months count), rounded down to half days.
+ */
+export const allowanceFor = (
+  t: Pick<LeaveTypeRow, 'yearlyDays' | 'prorated'>,
+  e: Pick<EmployeeRow, 'joinedOn' | 'leftOn'>,
+  year: number,
+) => {
+  if (!t.prorated) return t.yearlyDays;
+  const start = yearOf(e.joinedOn) > year ? 13 : yearOf(e.joinedOn) === year ? monthOf(e.joinedOn) : 1;
+  const end = !e.leftOn || yearOf(e.leftOn) > year ? 12 : yearOf(e.leftOn) === year ? monthOf(e.leftOn) : 0;
+  const months = Math.max(0, end - start + 1);
+  return Math.floor(((t.yearlyDays * months) / 12) * 2) / 2;
+};
 
 /**
  * Leave (R15-64): leave types for the organization, requests with approval by a holder of `leave:approve` over the
@@ -54,6 +72,7 @@ export class LeaveService {
       yearlyDays: r.yearlyDays,
       carryForwardMax: r.carryForwardMax,
       isPaid: r.isPaid,
+      prorated: r.prorated,
       isActive: r.isActive,
       version: r.version,
     };
@@ -78,6 +97,7 @@ export class LeaveService {
           yearlyDays: input.yearlyDays,
           carryForwardMax: input.carryForwardMax ?? 0,
           isPaid: input.isPaid ?? true,
+          prorated: input.prorated ?? false,
           createdBy: actor,
           updatedBy: actor,
         })
@@ -163,10 +183,10 @@ export class LeaveService {
       if (!t.isActive && !inYear(year).length) continue;
       let carried = 0;
       for (let y = firstYear; y < year; y++) {
-        const left = t.yearlyDays + carried + adjusted(y) - taken(y);
+        const left = allowanceFor(t, e, y) + carried + adjusted(y) - taken(y);
         carried = round1(Math.min(t.carryForwardMax, Math.max(0, left)));
       }
-      const entitled = tracked ? t.yearlyDays : 0;
+      const entitled = tracked ? allowanceFor(t, e, year) : 0;
       const carry = tracked ? carried : 0;
       data.push({
         leaveType: { id: t.id, code: t.code, name: t.name, isPaid: t.isPaid },
@@ -187,9 +207,12 @@ export class LeaveService {
     return this.balancesOf(db, e, year ?? (await this.thisYear(db, tenantId, e)));
   }
 
+  private async thisDay(db: Db, tenantId: string, e: EmployeeRow) {
+    return this.source.today(db, await this.source.timeZone(db, tenantId, e.branchId));
+  }
+
   private async thisYear(db: Db, tenantId: string, e: EmployeeRow) {
-    const today = await this.source.today(db, await this.source.timeZone(db, tenantId, e.branchId));
-    return Number(today.slice(0, 4));
+    return yearOf(await this.thisDay(db, tenantId, e));
   }
 
   async adjust(db: Db, tenantId: string, employeeId: string, input: LeaveAdjustmentInput) {
@@ -273,15 +296,24 @@ export class LeaveService {
     });
   }
 
-  /** Days of leave: calendar days less rostered weekly offs; a half day is half. */
+  /** Days of leave: calendar days less rostered weekly offs and branch holidays (Q-2); a half day is half. */
   private async countDays(db: Db, e: EmployeeRow, from: string, to: string, halfDay: boolean) {
-    const roster = await this.rosters.entries(db, [e.id], from, to);
+    const [roster, holidays] = await Promise.all([
+      this.rosters.entries(db, [e.id], from, to),
+      this.source.holidays(db, e.branchId, from, to),
+    ]);
     const offs = new Set(roster.filter((r) => r.weeklyOff).map((r) => r.workDate));
-    const working = datesBetween(from, to).filter((d) => !offs.has(d)).length;
+    const working = datesBetween(from, to).filter((d) => !offs.has(d) && !holidays.has(d)).length;
     return halfDay ? (working ? 0.5 : 0) : working;
   }
 
+  /** Requests and approvals of one employee are checked one at a time, so two cannot both pass the balance (m4). */
+  private async lockEmployee(db: Db, id: string) {
+    await db.select({ id: employees.id }).from(employees).where(eq(employees.id, id)).for('update');
+  }
+
   private async submit(db: Db, tenantId: string, e: EmployeeRow, input: OwnLeaveRequestInput, self: boolean) {
+    await this.lockEmployee(db, e.id);
     const field = (f: string, code: string, message: string) =>
       Errors.validation([{ field: f, code, message }]);
     if (input.from.slice(0, 4) !== input.to.slice(0, 4))
@@ -291,8 +323,8 @@ export class LeaveService {
     const [type] = await db.select().from(leaveTypes).where(eq(leaveTypes.id, input.leaveTypeId));
     if (!type || !type.isActive) throw field('leaveTypeId', 'not_found', 'Choose an active leave type.');
     const days = await this.countDays(db, e, input.from, input.to, input.halfDay);
-    if (!days) throw field('to', 'no_days', 'These days are all weekly offs.');
-    await this.attendance.assertOpen(db, e.branchId, input.from, input.to);
+    if (!days) throw field('to', 'no_days', 'These days are all weekly offs or holidays.');
+    await this.attendance.assertOpen(db, e, input.from, input.to);
     const [overlap] = await db
       .select({ id: leaveRequests.id })
       .from(leaveRequests)
@@ -386,7 +418,8 @@ export class LeaveService {
     if (row.version !== version) throw Errors.versionMismatch();
     if (own) throw Errors.invalidTransition('You cannot approve your own leave.');
     if (row.status !== 'pending') throw Errors.invalidTransition('Only a pending request can be approved.');
-    await this.attendance.assertOpen(db, e.branchId, row.fromDate, row.toDate);
+    await this.lockEmployee(db, e.id);
+    await this.attendance.assertOpen(db, e, row.fromDate, row.toDate);
     const [type] = await db.select().from(leaveTypes).where(eq(leaveTypes.id, row.leaveTypeId));
     await this.assertBalance(db, e, type!, Number(row.fromDate.slice(0, 4)), row.days, false);
     return this.decide(db, tenantId, row, e, 'approved', note ?? null);
@@ -437,7 +470,7 @@ export class LeaveService {
   private async cancelRow(db: Db, tenantId: string, row: LeaveRequestRow, e: EmployeeRow, reason?: string) {
     if (row.status !== 'pending' && row.status !== 'approved')
       throw Errors.invalidTransition('This request is already closed.');
-    if (row.status === 'approved') await this.attendance.assertOpen(db, e.branchId, row.fromDate, row.toDate);
+    if (row.status === 'approved') await this.attendance.assertOpen(db, e, row.fromDate, row.toDate);
     const [after] = await db
       .update(leaveRequests)
       .set({ status: 'cancelled', updatedAt: new Date(), updatedBy: actorId(), version: row.version + 1 })
@@ -455,8 +488,8 @@ export class LeaveService {
     return (await this.describe(db, [after!]))[0]!;
   }
 
-  /** An approver cancels a request (for example leave cut short). */
-  async cancel(db: Db, tenantId: string, id: string, version: number, note?: string) {
+  /** An approver cancels a request (for example leave cut short), with the reason (m10). */
+  async cancel(db: Db, tenantId: string, id: string, version: number, note: string) {
     const { row, e } = await this.loadForDecision(db, id);
     if (row.version !== version) throw Errors.versionMismatch();
     return this.cancelRow(db, tenantId, row, e, note);
@@ -467,6 +500,9 @@ export class LeaveService {
     const [row] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, id)).for('update');
     if (!row || row.employeeId !== me.id) throw Errors.notFound('Leave request');
     if (row.version !== version) throw Errors.versionMismatch();
+    // M7: approved leave is given back only before it starts; after that an approver cancels it with a reason.
+    if (row.status === 'approved' && row.fromDate <= (await this.thisDay(db, tenantId, me)))
+      throw Errors.invalidTransition('Leave that has started can be cancelled only by an approver.');
     return this.cancelRow(db, tenantId, row, me);
   }
 

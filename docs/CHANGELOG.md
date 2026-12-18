@@ -2,6 +2,48 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-18 – Phase 15D: HR (approved)
+
+### Added
+- Migration `0019_hr`: employees on the one person record (HR-01) with credentials, shifts, roster entries,
+  attendance, leave types, leave adjustments and requests, pay components, pay structures, payroll runs with
+  adjustments, payslips and payslip lines; entitlement `feature.module.hr` enabled by default. Migration
+  `0020_hr_leave_proration`: a leave type may prorate its allowance (Q-3).
+- Employees with and without a login, a login linked later, leaving; registrations and licences with expiry alerts to
+  the employee and the HR mailbox (`hr.credentialAlertDays`, `hr.alertEmail`) (R15-60, R15-61).
+- Shifts per branch, crossing midnight; rosters per employee and day (R15-62).
+- Attendance by hand and by CSV import from biometric exports, with late and overtime minutes from the roster
+  (R15-63).
+- Leave types with a yearly allowance, carry-forward and optional proration; requests by staff and by HR; approval by
+  leave approvers or the reporting manager; balances (R15-64).
+- Payroll from the hospital's own pay components: monthly runs per branch with loss of pay, arrears and recoveries,
+  approval by someone other than the preparer once the month is over, payslip PDFs; no statutory deduction is
+  computed (R15-65, P15-1).
+- Staff self-service "My HR": own record, roster, attendance, leave, the team's leave for reporting managers, and the
+  payslips of approved runs (R15-66).
+- Screens Employees, HR set-up, Rosters, Attendance, Leave, Payroll and My HR; browser test `phase15d.spec.ts`;
+  integration tests `hr.e2e.test.ts` and unit tests of time zones, CSV lines, pay amounts and shift lengths.
+- Settings `hr.credentialAlertDays`, `hr.alertEmail`, `payroll.unmarkedDays`; numbering `employee`, `payroll_run`.
+- Permissions `hr:self`, `hr:configure`, `employee:view`, `employee:manage`, `roster:manage`, `attendance:manage`,
+  `leave:approve`, `payroll:view`, `payroll:manage`, `payroll:approve`; role template HR Manager.
+- `docs/BUG_REGISTER.md`: every bug found since the Phase 15D review, with its status.
+
+### Changed
+- HR action endpoints answer `200`, as their contract documents (they answered `201`).
+- `AccessService.coversWithin`: a scope check without the upward reach of view permissions (Q-4).
+
+### Fixed (PHASE_15D_REVIEW.md)
+- M1 approved leave covers an absence marked before it; M2 a leave day without approved leave is loss of pay; M3
+  payroll is approved once the month is over; M4 approval works out the payslips again; M5 one payslip per employee
+  and month across branches, and the month stays closed after a transfer; M6 reporting managers decide their team's
+  leave; M7 approved leave is given back by the employee only before it starts; M8 payslips state that no statutory
+  deduction is computed; M9 heads of department and nursing supervisors open their department's roster.
+- m1 branch holidays are paid days off and not leave days; m2 dates in the organization's time zone; m3 impossible
+  import dates refused; m4 concurrent marking and balance checks; m5 permission description; m6 reporting loops; m7
+  no alerts while HR is off; m9 runs list staff without a payslip; m10 a reason to cancel approved leave; m12 staff
+  without a department are seen from their branch only.
+- The staff web app built again (`DOC_LABELS`); the isolation test covers the new tables; OpenAPI regenerated.
+
 ## 2026-12-15 – Phase 15C: Stores, assets and support services (awaiting approval)
 
 ### Added

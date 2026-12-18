@@ -51,7 +51,7 @@ export class RostersService {
   }
 
   async listShifts(db: Db, branchId: string) {
-    await this.employees.assertBranch(db, branchId, 'roster:manage');
+    await this.employees.assertBranchOrDepartment(db, branchId, 'roster:manage');
     return this.shifts(db, branchId);
   }
 
@@ -152,7 +152,7 @@ export class RostersService {
   }
 
   async roster(db: Db, q: { branchId: string; departmentId?: string; from: string; to: string }) {
-    await this.employees.assertBranch(db, q.branchId, 'roster:manage');
+    await this.employees.assertBranchOrDepartment(db, q.branchId, 'roster:manage');
     const people = await this.employees.inScope(
       db,
       { branchId: q.branchId, departmentId: q.departmentId, activeOn: { from: q.from, to: q.to } },

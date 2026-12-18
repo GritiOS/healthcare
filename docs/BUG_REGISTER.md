@@ -1,0 +1,60 @@
+# Bug Register
+
+Every bug found in reviews since the Phase 15D review (2026-12-18), with where it was, what it did and how it was
+closed. Details and test evidence are in the phase review reports. New findings are added here as they are found.
+
+Severity: **Blocker** stops delivery (build, tests, missing parts) · **Major** wrong pay, leave or access · **Minor**
+smaller defects and rough edges.
+
+## Summary
+
+| Severity | Found | Fixed | Open |
+|---|---|---|---|
+| Blocker | 6 | 6 | 0 |
+| Major | 9 | 9 | 0 |
+| Minor | 12 | 12 | 0 |
+| **Total** | **27** | **27** | **0** |
+
+## Phase 15D – HR ([review](phases/PHASE_15D_REVIEW.md))
+
+### Blockers
+
+| ID | Area | What was wrong | Status | Fix |
+|---|---|---|---|---|
+| B1 | Staff web app | The app did not build or type-check: the settings page had no labels for the new number types `employee` and `payroll_run`. | Fixed 2026-12-18 | Labels "Employee" and "Payroll run" added. |
+| B2 | Tests | The tenant isolation test failed on the new tables without an update grant (`leave_adjustments`, `payslips`, `payslip_lines`, `payroll_adjustments`) and stopped checking every table after them. | Fixed 2026-12-18 | The tables added to the test's list; the test passes and reaches every table. |
+| B3 | Tests | There were no Phase 15D tests. | Fixed 2026-12-18 | 33 integration tests (`hr.e2e.test.ts`) and 9 unit tests. |
+| B4 | Staff web app | There were no HR screens, no self-service pages and no browser test. | Fixed 2026-12-18 | Employees, HR set-up, Rosters, Attendance, Leave, Payroll and My HR; browser test `phase15d.spec.ts`. |
+| B5 | API reference | `openapi.json` was not regenerated: 44 HR paths were missing. | Fixed 2026-12-18 | Regenerated. |
+| B6 | Documentation | Changelog, database design, API reference, role matrix, status page and implementation notes were not updated. | Fixed 2026-12-18 | All updated. |
+
+### Major
+
+| ID | Area | What was wrong | Status | Fix |
+|---|---|---|---|---|
+| M1 | Attendance and pay | Leave approved for a day already marked absent (for example by a biometric import) still cost a day's pay, and the day was also taken from the leave balance. | Fixed 2026-12-18 | Approved leave covers an absence marked before it. |
+| M2 | Attendance and pay | A day marked as leave in attendance, with no approved request, was paid and used no balance: unlimited paid leave. | Fixed 2026-12-18 | Such a day is loss of pay. |
+| M3 | Payroll | A run could be approved before its month was over, locking the rest of the month and paying future days. | Fixed 2026-12-18 | Approval only once the month is over (decision Q-1). |
+| M4 | Payroll | Approval froze the payslips as last worked out, leaving out later attendance, leave or pay changes. | Fixed 2026-12-18 | Approval works the payslips out again. |
+| M5 | Payroll | After a branch transfer an employee could be paid twice for one month, and the month did not stay closed for them. | Fixed 2026-12-18 | One payslip per employee and month across runs; the month stays closed for whoever was paid. |
+| M6 | Leave | Reporting managers could not decide their team's leave unless they also held `leave:approve`. | Fixed 2026-12-18 | Leave routes open to all staff; the service checks approver or manager; "Leave requests of my team" in My HR. |
+| M7 | Leave | An employee could cancel approved leave after taking it and get the days back. | Fixed 2026-12-18 | Only before the leave starts; later an approver cancels it with a reason. |
+| M8 | Payslips | Payslips did not say that statutory deductions are not computed (required by P15-1). | Fixed 2026-12-18 | Statement on the PDF and on screen. |
+| M9 | Rosters | Heads of department and nursing supervisors could not list shifts or open the roster ("not found"). | Fixed 2026-12-18 | Permission accepted at a department of the branch; lists limited to the staff they cover. |
+
+### Minor
+
+| ID | Area | What was wrong | Status | Fix |
+|---|---|---|---|---|
+| m1 | Attendance and leave | Branch holidays were ignored: unmarked holidays could be loss of pay and leave over a holiday used balance. | Fixed 2026-12-18 | Holidays are paid days off and not leave days (decision Q-2). |
+| m2 | Credentials | Expiry dates were judged in UTC, wrong between midnight and 05:30 India time. | Fixed 2026-12-18 | The organization's time zone. |
+| m3 | Attendance import | Impossible dates such as 30 February rolled over and failed in the database with a server error. | Fixed 2026-12-18 | Refused as a line error. |
+| m4 | Attendance and leave | Simultaneous marking hit the database without a friendly error; two leave requests could both pass the balance check. | Fixed 2026-12-18 | Friendly `409`; balance checks one at a time per employee. |
+| m5 | Permissions | The `payroll:approve` description said it also cancels runs; cancelling needs `payroll:manage`. | Fixed 2026-12-18 | Description corrected. |
+| m6 | Employees | Reporting loops (A reports to B, B to A) were accepted. | Fixed 2026-12-18 | Refused. |
+| m7 | Credential alerts | Alerts were still sent for organizations whose plan has HR turned off. | Fixed 2026-12-18 | No alerts while HR is off. |
+| m8 | Leave | The allowance was not prorated for people joining mid-year. | Fixed 2026-12-18 | Optional proration per leave type (decision Q-3, migration `0020`). |
+| m9 | Payroll | Staff without a pay structure were left out of a run silently. | Fixed 2026-12-18 | The run lists everyone without a payslip. |
+| m10 | Leave | An approver could cancel approved leave without a reason. | Fixed 2026-12-18 | A reason is required. |
+| m11 | API | Eleven HR action endpoints answered `201` while their contract documents `200`. | Fixed 2026-12-18 | `@HttpCode(200)`. |
+| m12 | Employees | Heads of department could see the records of all staff without a department (for example the HR manager's own record). | Fixed 2026-12-18 | Only holders at the branch or above see them (decision Q-4). |

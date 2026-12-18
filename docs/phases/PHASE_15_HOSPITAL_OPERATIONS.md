@@ -1,6 +1,6 @@
 # Phase 15 – Hospital Operations
 
-Status: **15A and 15B approved; 15C awaiting approval** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
+Status: **Done — 15A approved 2026-12-13, 15B 2026-12-15, 15C and 15D 2026-12-18** · Date: 2026-12-13 · Roadmap row 15 · Modules: O (Insurance & TPA), S (Operation
 theatre), T (Inventory & purchase), BE (Housekeeping & biomedical maintenance, ADJ-14), BD (Ambulance), U (HR &
 payroll); BA (Blood bank) see P15-2
 
@@ -36,6 +36,10 @@ Four parts, each with its own review report and product-owner approval:
 | P15-3 | **Open (integration):** electronic claims (NHCX, PM-JAY TMS, TPA portals). Recommended and built by default: claims are prepared, tracked and settled in the product and submitted outside it (portal, email, courier); electronic exchange is Phase 16 with ABDM. |
 | P15-4 | **Open (legal):** surgical, anaesthesia and blood consent wording (as P14-3). The product records that the hospital's own signed form was obtained, with an optional scanned copy. |
 | P15-5 | **Open (pricing, D-11):** which plans include insurance, OT, general stores and HR. Built as entitlements (`feature.module.insurance`, `feature.module.ot`, `feature.module.stores`, `feature.module.hr`) enabled by default at platform level like the other modules; plans and overrides can turn them off. |
+| Q-1 | **Decided 2026-12-18** (product owner's standing approval; recommended option): payroll for a month is approved once the month is over in the branch's time zone; a draft can be worked out earlier (PHASE_15D_REVIEW M3). |
+| Q-2 | **Decided 2026-12-18:** branch holidays of the holiday master are paid days off and are not counted as leave days (PHASE_15D_REVIEW m1). |
+| Q-3 | **Decided 2026-12-18:** a leave type may prorate its yearly allowance by whole months in the year someone joins or leaves, chosen per leave type (PHASE_15D_REVIEW m8). |
+| Q-4 | **Decided 2026-12-18:** staff without a department are seen only by holders of `employee:view` at their branch or above (PHASE_15D_REVIEW m12). |
 
 ## 4. Part A – routine choices (recommended options taken)
 
@@ -243,6 +247,34 @@ AC-D1 employees with and without login · AC-D2 credentials and expiry alerts ·
 by hand and import · AC-D5 leave types, requests, approval, balances · AC-D6 payroll components, run, approval, payslip ·
 AC-D7 permissions, isolation, entitlement, self-service · AC-D8 browser test: employee → roster → attendance import →
 leave → payroll run → payslip.
+
+### Part D – implementation notes (routine choices taken while building)
+
+- One person record: a staff user is linked by membership and their name and contact come from the login; staff
+  without a login hold their own and can be linked to a login later. Bank account numbers are stored encrypted and
+  shown as their last four digits (HR-03).
+- Rosters are a plan, one shift or weekly off per employee and day, edited a week at a time. Heads of department and
+  nursing supervisors plan their own department; shifts belong to the branch.
+- Attendance is one entry per day, by hand or by CSV import (all rows checked before any is saved). Late minutes are
+  measured from the rostered shift start after its grace; overtime is time worked beyond the shift length on a
+  present day; an out time before the in time is the next morning.
+- Approved leave is not copied into attendance. A day without an entry counts as the leave; an absence marked before
+  the leave was approved is covered by it; a day marked as leave without approved leave is loss of pay. Branch
+  holidays without an entry are paid days off (Q-2).
+- Leave days are calendar days less rostered weekly offs and branch holidays, one calendar year per request, with
+  balances worked out on the fly: allowance (prorated for the year of joining or leaving when the type says so,
+  Q-3), carry-forward up to the type's limit, adjustments, less approved leave. Leave approvers over the employee and
+  the reporting manager decide; nobody decides their own leave; an employee gives back approved leave only before it
+  starts.
+- Loss of pay covers absences, the uncovered half of a half day, unpaid leave, leave days nobody approved, days
+  outside employment and, by setting, unmarked days. It reduces components marked prorated; percentages are taken of
+  fixed components only.
+- One live payroll run per branch and month and one live payslip per employee and month. Runs are approved once the
+  month is over (Q-1), by a holder of `payroll:approve`, after working the payslips out again; an approved run closes
+  the month's attendance and leave for the people it paid and for its branch. Payslips state that no statutory
+  deduction is computed (P15-1).
+- Credential expiry alerts go to the employee and the HR mailbox once per expiry date, judged in the organization's
+  time zone, and not while HR is turned off.
 
 ## 16. Out of scope
 

@@ -15,6 +15,7 @@ import {
   PageHeader,
   Select,
   Table,
+  useAccess,
   useApi,
 } from '@hms/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -40,7 +41,7 @@ import {
   weekdayDay,
 } from '../lib/hr';
 import { addDays, browserToday } from '../lib/time';
-import { BalanceTable, LeaveTable } from './hr';
+import { BalanceTable, LeaveRequests, LeaveTable } from './hr';
 import { DialogForm } from './ipd';
 import { PayslipView } from './payroll';
 import { usePdf } from './prescribing';
@@ -51,6 +52,7 @@ import { usePdf } from './prescribing';
  */
 export function MyHrPage() {
   const api = useApi();
+  const access = useAccess();
   const q = useQuery({
     queryKey: ['my-hr', 'employee'],
     queryFn: () => api.get<MyEmployee>('/api/v1/me/hr/employee'),
@@ -120,6 +122,17 @@ export function MyHrPage() {
           )}
         </Card>
         <MyRosterCard />
+        {/* Reporting managers decide their team's leave here; leave approvers use the Leave page (M6). */}
+        {!access.has('leave:approve') && (
+          <div className="lg:col-span-2">
+            <LeaveRequests
+              branchId={e.branch.id}
+              status="pending"
+              title="Leave requests of my team"
+              hideWhenEmpty
+            />
+          </div>
+        )}
         <div className="lg:col-span-2">
           <MyLeaveCard />
         </div>

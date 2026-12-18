@@ -358,10 +358,12 @@ const leaveTypeFields = {
   yearlyDays: days(0, 366),
   carryForwardMax: days(0, 366),
   isPaid: z.boolean(),
+  /** Q-3: the yearly allowance is prorated by whole months for the year someone joins or leaves. */
+  prorated: z.boolean(),
 };
 export const leaveTypeInputSchema = z
   .object(leaveTypeFields)
-  .partial({ carryForwardMax: true, isPaid: true });
+  .partial({ carryForwardMax: true, isPaid: true, prorated: true });
 export type LeaveTypeInput = z.infer<typeof leaveTypeInputSchema>;
 export const updateLeaveTypeSchema = z
   .object({ ...leaveTypeFields, isActive: z.boolean() })
@@ -375,6 +377,7 @@ export const leaveTypeSchema = z.object({
   yearlyDays: z.number(),
   carryForwardMax: z.number(),
   isPaid: z.boolean(),
+  prorated: z.boolean(),
   isActive: z.boolean(),
   version: z.number().int(),
 });
@@ -437,6 +440,8 @@ export const leaveRequestListQuerySchema = z.object({
 export const leaveRequestListSchema = z.object({ data: z.array(leaveRequestSchema) });
 export const leaveDecisionSchema = z.object({ note: reasonSchema.optional() });
 export const leaveRejectSchema = z.object({ note: reasonSchema });
+/** An approver cancelling a request gives the reason (m10). */
+export const leaveCancelSchema = z.object({ note: reasonSchema });
 export const leaveBalanceQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
 });
@@ -621,6 +626,8 @@ export const payrollRunDetailSchema = z.object({
   run: payrollRunSchema,
   payslips: z.array(payslipSchema),
   adjustments: z.array(payrollAdjustmentSchema),
+  /** Employees working at the branch in the month without a payslip in this run: no pay set, or paid by another run. */
+  withoutPayslip: z.array(z.object({ id: z.string(), number: z.string(), name: z.string() })),
 });
 export const payrollCancelSchema = z.object({ reason: reasonSchema });
 export const myPayslipsSchema = z.object({ data: z.array(payslipSchema.omit({ lines: true })) });

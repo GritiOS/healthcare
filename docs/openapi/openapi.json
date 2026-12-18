@@ -170095,6 +170095,9 @@
                           "isPaid": {
                             "type": "boolean"
                           },
+                          "prorated": {
+                            "type": "boolean"
+                          },
                           "isActive": {
                             "type": "boolean"
                           },
@@ -170111,6 +170114,7 @@
                           "yearlyDays",
                           "carryForwardMax",
                           "isPaid",
+                          "prorated",
                           "isActive",
                           "version"
                         ],
@@ -170163,6 +170167,9 @@
                   },
                   "isPaid": {
                     "type": "boolean"
+                  },
+                  "prorated": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -170200,6 +170207,9 @@
                     "isPaid": {
                       "type": "boolean"
                     },
+                    "prorated": {
+                      "type": "boolean"
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -170216,6 +170226,7 @@
                     "yearlyDays",
                     "carryForwardMax",
                     "isPaid",
+                    "prorated",
                     "isActive",
                     "version"
                   ],
@@ -170273,6 +170284,9 @@
                   "isPaid": {
                     "type": "boolean"
                   },
+                  "prorated": {
+                    "type": "boolean"
+                  },
                   "isActive": {
                     "type": "boolean"
                   }
@@ -170307,6 +170321,9 @@
                     "isPaid": {
                       "type": "boolean"
                     },
+                    "prorated": {
+                      "type": "boolean"
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -170323,6 +170340,7 @@
                     "yearlyDays",
                     "carryForwardMax",
                     "isPaid",
+                    "prorated",
                     "isActive",
                     "version"
                   ],
@@ -170547,7 +170565,7 @@
         "tags": [
           "HR"
         ],
-        "x-permission": "leave:approve"
+        "x-permission": "hr:self"
       },
       "post": {
         "operationId": "LeaveRequestsController_create",
@@ -170773,7 +170791,7 @@
         },
         "responses": {
           "200": {
-            "description": "Approve a leave request",
+            "description": "Approve a leave request: a leave approver over the employee, or their reporting manager (M6)",
             "content": {
               "application/json": {
                 "schema": {
@@ -170909,7 +170927,7 @@
         "tags": [
           "HR"
         ],
-        "x-permission": "leave:approve"
+        "x-permission": "hr:self"
       }
     },
     "/api/v1/leave-requests/{id}/reject": {
@@ -171083,7 +171101,7 @@
         "tags": [
           "HR"
         ],
-        "x-permission": "leave:approve"
+        "x-permission": "hr:self"
       }
     },
     "/api/v1/leave-requests/{id}/cancel": {
@@ -171111,7 +171129,10 @@
                     "minLength": 3,
                     "maxLength": 500
                   }
-                }
+                },
+                "required": [
+                  "note"
+                ]
               }
             }
           }
@@ -171254,7 +171275,7 @@
         "tags": [
           "HR"
         ],
-        "x-permission": "leave:approve"
+        "x-permission": "hr:self"
       }
     },
     "/api/v1/pay-components": {
@@ -172205,12 +172226,36 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "withoutPayslip": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "run",
                     "payslips",
-                    "adjustments"
+                    "adjustments",
+                    "withoutPayslip"
                   ],
                   "additionalProperties": false
                 }
@@ -172570,12 +172615,36 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "withoutPayslip": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "run",
                     "payslips",
-                    "adjustments"
+                    "adjustments",
+                    "withoutPayslip"
                   ],
                   "additionalProperties": false
                 }
@@ -172935,12 +173004,36 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "withoutPayslip": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "run",
                     "payslips",
-                    "adjustments"
+                    "adjustments",
+                    "withoutPayslip"
                   ],
                   "additionalProperties": false
                 }
@@ -173300,12 +173393,36 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "withoutPayslip": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "run",
                     "payslips",
-                    "adjustments"
+                    "adjustments",
+                    "withoutPayslip"
                   ],
                   "additionalProperties": false
                 }
@@ -173685,12 +173802,36 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "withoutPayslip": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "run",
                     "payslips",
-                    "adjustments"
+                    "adjustments",
+                    "withoutPayslip"
                   ],
                   "additionalProperties": false
                 }
@@ -174096,12 +174237,36 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "withoutPayslip": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "run",
                     "payslips",
-                    "adjustments"
+                    "adjustments",
+                    "withoutPayslip"
                   ],
                   "additionalProperties": false
                 }
@@ -174461,12 +174626,36 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "withoutPayslip": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "run",
                     "payslips",
-                    "adjustments"
+                    "adjustments",
+                    "withoutPayslip"
                   ],
                   "additionalProperties": false
                 }
@@ -175585,6 +175774,9 @@
                           "isPaid": {
                             "type": "boolean"
                           },
+                          "prorated": {
+                            "type": "boolean"
+                          },
                           "isActive": {
                             "type": "boolean"
                           },
@@ -175601,6 +175793,7 @@
                           "yearlyDays",
                           "carryForwardMax",
                           "isPaid",
+                          "prorated",
                           "isActive",
                           "version"
                         ],

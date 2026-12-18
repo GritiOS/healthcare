@@ -25,6 +25,11 @@ export class AccessSnapshot {
     return (this.grants.get(permission) ?? []).some((ref) => covers(ref, target, view));
   }
 
+  /** Held at the target or a scope above it, without the reach of view permissions to the ancestors of their scope. */
+  coversWithin(permission: string, target: ScopeChain): boolean {
+    return (this.grants.get(permission) ?? []).some((ref) => covers(ref, target, false));
+  }
+
   /** Held at organization scope (everywhere in the tenant). */
   isOrganizationWide(permission: string): boolean {
     return (this.grants.get(permission) ?? []).some((r) => r.type === 'organization');
