@@ -37,6 +37,9 @@ import { AdmissionPage, AdmissionsPage, BedBoardPage, IpdReportsPage, WardSetupP
 import { EmergencyBoardPage, EmergencyCasePage, TriageSetupPage } from './pages/emergency';
 import { ClaimPage, InsuranceDeskPage, PayersPage, PreauthPage } from './pages/insurance';
 import { AmbulancePage, AssetPage, AssetsPage, HousekeepingPage } from './pages/facilities';
+import { AttendancePage, EmployeePage, EmployeesPage, HrSetupPage, LeavePage, RostersPage } from './pages/hr';
+import { MyHrPage } from './pages/my-hr';
+import { PayrollPage, PayrollRunPage } from './pages/payroll';
 import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
 import { IndentsPage, ItemsPage, TransfersPage } from './pages/stores';
 import { MedicalRecordsPage, MyDeficienciesPage, RecordFilePage } from './pages/records';
@@ -153,6 +156,11 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Assets', to: '/assets', visible: access.has('asset:view') || access.has('asset:report') },
     { label: 'Housekeeping', to: '/housekeeping', visible: access.has('housekeeping:view') },
     { label: 'Ambulance', to: '/ambulance', visible: access.has('ambulance:view') },
+    { label: 'Employees', to: '/employees', visible: access.has('employee:view') },
+    { label: 'Rosters', to: '/rosters', visible: access.has('roster:manage') },
+    { label: 'Attendance', to: '/attendance', visible: access.has('attendance:manage') },
+    { label: 'Leave', to: '/leave', visible: access.has('leave:approve') || access.has('attendance:manage') },
+    { label: 'Payroll', to: '/payroll', visible: access.has('payroll:view') },
     {
       label: 'My record deficiencies',
       to: '/my-deficiencies',
@@ -160,6 +168,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     },
     { label: 'Revenue share', to: '/revenue-share', visible: access.has('revenue_share:manage') },
     { label: 'My revenue share', to: '/my-share', visible: access.has('revenue_share:view_own') },
+    { label: 'My HR', to: '/my-hr', visible: access.has('hr:self') },
     { label: 'Waitlist', to: '/waitlist', visible: access.has('appointment:view') },
     { label: 'Doctor leave', to: '/doctor-leave', visible: access.has('appointment:view') },
     { label: 'Patient messages', to: '/notifications', visible: access.has('notification:view') },
@@ -189,6 +198,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
       to: '/ot-setup',
       visible: access.has('ot:configure') || (access.has('master:edit') && access.has('ot:view')),
     },
+    { label: 'HR set-up', to: '/hr-setup', visible: access.has('hr:configure') },
     { label: 'Privacy notice', to: '/privacy-notice', visible: access.has('privacy_notice:edit') },
     { label: 'Settings', to: '/settings', visible: access.has('settings:view') },
     { label: 'Users', to: '/users', visible: access.has('user:view') },
@@ -404,6 +414,29 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/housekeeping', component: HousekeepingPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ambulance', component: AmbulancePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/employees', component: EmployeesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/employees/$id',
+    component: function EmployeeRoute() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <EmployeePage key={id} id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/hr-setup', component: HrSetupPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/rosters', component: RostersPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/attendance', component: AttendancePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/leave', component: LeavePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/payroll', component: PayrollPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/payroll/$id',
+    component: function PayrollRunRoute() {
+      const { id } = useParams({ strict: false }) as { id: string };
+      return <PayrollRunPage key={id} id={id} />;
+    },
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/my-hr', component: MyHrPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ot-setup', component: OtSetupPage }),
   createRoute({
     getParentRoute: () => rootRoute,

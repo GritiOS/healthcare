@@ -52,6 +52,12 @@ const ALLOWED_WHEN_READ_ONLY = [
   'asset:report',
   'housekeeping:manage',
   'ambulance:manage',
+  // Phase 15D: staff self-service, rosters, attendance and leave continue; the employee master, HR set-up and
+  // payroll do not.
+  'hr:self',
+  'roster:manage',
+  'attendance:manage',
+  'leave:approve',
 ];
 
 /**

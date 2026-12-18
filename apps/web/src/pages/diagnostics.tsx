@@ -103,7 +103,7 @@ function PatientCell({ item }: { item: InvestigationWorklistItem }) {
   );
 }
 
-function Tabs<T extends string>({
+export function Tabs<T extends string>({
   tabs,
   value,
   onChange,

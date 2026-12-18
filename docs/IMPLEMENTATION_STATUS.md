@@ -23,7 +23,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 12 | Laboratory & radiology | Done | Approved 2026-12-12 |
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
 | 14 | IPD, nursing & emergency | Done | Approved 2026-12-13 · [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) · [14C review](phases/PHASE_14C_REVIEW.md) |
-| 15 | Hospital operations | In progress (15A approved 2026-12-13; 15B approved 2026-12-15; 15C awaiting approval; 15D backend built, not ready for approval) | [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) · [15D review](phases/PHASE_15D_REVIEW.md) |
+| 15 | Hospital operations | In progress (15A approved 2026-12-13; 15B approved 2026-12-15; 15C awaiting approval; 15D backend and screens built, not ready for approval) | [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) · [15D review](phases/PHASE_15D_REVIEW.md) |
 | 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
 
 ## Modules and shared services
