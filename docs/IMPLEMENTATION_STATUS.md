@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-18 · Current phase: **16 – Analytics, enterprise, integrations & production readiness (next; Phase 15 approved 2026-12-18)**
+Last updated: 2026-12-18 · Current phase: **16 – Analytics, enterprise, integrations & production readiness (design approved 2026-12-18; 16A in progress)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -24,7 +24,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
 | 14 | IPD, nursing & emergency | Done | Approved 2026-12-13 · [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) · [14C review](phases/PHASE_14C_REVIEW.md) |
 | 15 | Hospital operations | Done | Approved: 15A 2026-12-13, 15B 2026-12-15, 15C and 15D 2026-12-18 (product owner's standing approval to complete the roadmap) · [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) · [15D review](phases/PHASE_15D_REVIEW.md) |
-| 16 | Analytics, enterprise, integrations & production readiness | Not started | — |
+| 16 | Analytics, enterprise, integrations & production readiness | In progress (design approved 2026-12-18; 16A next) | [design](phases/PHASE_16_ENTERPRISE_INTEGRATIONS.md) |
 
 ## Modules and shared services
 

@@ -2,6 +2,14 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-18 – Phase 16 design
+
+### Added
+- `docs/phases/PHASE_16_ENTERPRISE_INTEGRATIONS.md`: Phase 16 in six parts (16A analytics and reports, 16B
+  enterprise and security, 16C integration platform, 16D interoperability, 16E operations integrations, 16F
+  production readiness) with routine choices R16-1 to R16-65, rules, acceptance criteria and open decisions P16-1 to
+  P16-8. Approved under the product owner's standing approval of 2026-12-18.
+
 ## 2026-12-18 – Phase 15D: HR (approved)
 
 ### Added
