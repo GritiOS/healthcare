@@ -97,7 +97,8 @@ describe('AC-04 isolation in the database (app_user role)', () => {
           [b.id],
         );
         const updated =
-          // Append-only tables: the application role has no UPDATE at all.
+          // Tables the application role cannot UPDATE at all: append-only, or (payslips, their lines and payroll
+          // adjustments) replaced by delete and insert while their payroll run is a draft.
           [
             'audit.events',
             'app.bill_lines',
@@ -131,6 +132,10 @@ describe('AC-04 isolation in the database (app_user role)', () => {
             'app.indent_issues',
             'app.indent_issue_lines',
             'app.asset_work_records',
+            'app.leave_adjustments',
+            'app.payroll_adjustments',
+            'app.payslips',
+            'app.payslip_lines',
           ].includes(table)
             ? { rowCount: 0 }
             : await c.query(`UPDATE ${table} SET tenant_id = tenant_id WHERE tenant_id = $1`, [a.id]);

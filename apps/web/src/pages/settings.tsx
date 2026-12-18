@@ -169,6 +169,8 @@ const DOC_LABELS: Record<(typeof DOCUMENT_TYPES)[number], string> = {
   asset: 'Asset',
   asset_ticket: 'Breakdown ticket',
   ambulance_trip: 'Ambulance trip',
+  employee: 'Employee',
+  payroll_run: 'Payroll run',
 };
 const RESET_LABELS = {
   never: 'Never',

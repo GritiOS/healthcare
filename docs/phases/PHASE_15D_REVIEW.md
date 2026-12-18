@@ -7,12 +7,13 @@ commit: `3511a22` "Phase 15D: HR services and API" · Previous part: [PHASE_15C_
 ## 1. Result
 
 Part 15D is **not complete and not ready for product-owner approval**. The backend is built and mostly follows the
-design: database, services, API, staff self-service API and the credential alert job. Still missing or failing:
+design: database, services, API, staff self-service API and the credential alert job. At the reviewed commit, these
+were missing or failing:
 
-- the staff web app does not build;
-- one existing test fails;
-- there are no Phase 15D tests;
-- there are no HR screens and no browser test;
+- the staff web app did not build;
+- one existing test failed;
+- there were no Phase 15D tests;
+- there were no HR screens and no browser test;
 - OpenAPI and the documentation were not updated.
 
 The review also found eight backend defects (§4.2), five of which change pay or leave balances, that should be
@@ -22,7 +23,10 @@ fixed before approval.
 started before that approval was recorded (AGENTS.md rule 3). The product owner should record the 15C decision
 before deciding on 15D.
 
-| Check | Result |
+**Update 2026-12-18:** B1, B2 and B5 (§4.1) are fixed. Formatting, build, type-check, lint, all unit and
+integration tests (536 passed, 1 skipped) and the OpenAPI check now pass. The table below shows the reviewed commit.
+
+| Check | Result at `3511a22` |
 |---|---|
 | Formatting | Pass |
 | Build (5 packages, 3 web apps) | **Fail**: `@hms/web` does not compile. `src/pages/settings.tsx:143` `DOC_LABELS` has no label for the new document types `employee` and `payroll_run` (TS2739). API, admin, booking and the packages build. |
@@ -34,7 +38,8 @@ before deciding on 15D.
 | Browser end-to-end tests (Playwright) | Not run: there is no Phase 15D spec and there are no HR screens |
 | OpenAPI | **Out of date.** Regenerating it adds 44 HR paths (490 → 534), so the CI step "OpenAPI is up to date" fails. |
 
-Tests were run locally with PostgreSQL 16 and Redis 7.0; CI uses PostgreSQL 17.
+Tests were run locally with PostgreSQL 16 and Redis 7.0; CI uses PostgreSQL 17. The skipped test
+(`patients.e2e.test.ts`, encrypted files on S3) needs a local S3-compatible server and skips itself without one.
 
 ## 2. Acceptance criteria
 
@@ -65,12 +70,12 @@ Tests were run locally with PostgreSQL 16 and Redis 7.0; CI uses PostgreSQL 17.
 
 | # | Finding | What is needed |
 |---|---|---|
-| B1 | The staff web app does not build or type-check: `DOC_LABELS` in `apps/web/src/pages/settings.tsx` has no entries for `employee` and `payroll_run`. | Add the two labels. |
-| B2 | The database isolation test fails on `leave_adjustments`. | Add `app.leave_adjustments`, `app.payslips`, `app.payslip_lines` and `app.payroll_adjustments` to the test's list of tables without `UPDATE`, and re-run it. |
-| B3 | No Phase 15D tests exist. | Integration tests for each endpoint (DEVELOPMENT_STANDARDS §6): happy path, validation, permission denied, entitlement denied and not found across tenants. Unit tests for `structureAmounts`, `sheets()` (loss of pay), leave balances and carry-forward, `zonedInstant` and night shifts, and CSV parsing. |
-| B4 | No HR screens, no staff self-service pages and no browser test (R15-66, AC-D8). | Screens for employees and credentials, shifts and rosters, attendance (day, month, import), leave (types, requests, balances), payroll (components, structures, runs, payslips) and "My HR". Add `e2e/tests/phase15d.spec.ts` and the screenshots folder. |
-| B5 | `docs/openapi/openapi.json` is not regenerated (44 paths missing). | Run `pnpm --filter @hms/api openapi` and commit the result. |
-| B6 | Documentation is not updated (AGENTS.md rule 10). | CHANGELOG, DATABASE_DESIGN §6.19, API_DOCUMENTATION, ROLE_PERMISSION_MATRIX §28, IMPLEMENTATION_STATUS, and the "Part D – implementation notes" in PHASE_15 that record the routine choices taken while building. |
+| B1 | The staff web app does not build or type-check: `DOC_LABELS` in `apps/web/src/pages/settings.tsx` has no entries for `employee` and `payroll_run`. | Add the two labels. **Fixed 2026-12-18** ("Employee", "Payroll run"). |
+| B2 | The database isolation test fails on `leave_adjustments`. | Add `app.leave_adjustments`, `app.payslips`, `app.payslip_lines` and `app.payroll_adjustments` to the test's list of tables without `UPDATE`, and re-run it. **Fixed 2026-12-18**: the test passes and now reaches every table. |
+| B3 | No Phase 15D tests exist. | Integration tests for each endpoint (DEVELOPMENT_STANDARDS §6): happy path, validation, permission denied, entitlement denied and not found across tenants. Unit tests for `structureAmounts`, `sheets()` (loss of pay), leave balances and carry-forward, `zonedInstant` and night shifts, and CSV parsing. Open. |
+| B4 | No HR screens, no staff self-service pages and no browser test (R15-66, AC-D8). | Screens for employees and credentials, shifts and rosters, attendance (day, month, import), leave (types, requests, balances), payroll (components, structures, runs, payslips) and "My HR". Add `e2e/tests/phase15d.spec.ts` and the screenshots folder. Open. |
+| B5 | `docs/openapi/openapi.json` is not regenerated (44 paths missing). | Run `pnpm --filter @hms/api openapi` and commit the result. **Fixed 2026-12-18**: 534 paths (44 new, 53 operations); the only existing path changed is `/api/v1/numbering/preview`, which gains the two new document types. |
+| B6 | Documentation is not updated (AGENTS.md rule 10). | CHANGELOG, DATABASE_DESIGN §6.19, API_DOCUMENTATION, ROLE_PERMISSION_MATRIX §28, IMPLEMENTATION_STATUS, and the "Part D – implementation notes" in PHASE_15 that record the routine choices taken while building. Open. |
 
 ### 4.2 Backend defects (major)
 
@@ -143,7 +148,7 @@ Tests were run locally with PostgreSQL 16 and Redis 7.0; CI uses PostgreSQL 17.
 ## 7. Next
 
 1. Record the product owner's decision on Part 15C.
-2. Fix B1, B2 and B5, which are small, then M1–M8, after answers to Q-1 to Q-3.
+2. Fix M1–M8, after answers to Q-1 to Q-3 (B1, B2 and B5 are fixed).
 3. Add the Phase 15D tests (B3), the HR and self-service screens and the browser test (B4), and the documentation
    (B6).
 4. Re-run every check and update this report for approval.
