@@ -877,6 +877,44 @@ export class BillsService {
     return (await this.describe(db, [after]))[0]!;
   }
 
+  /**
+   * R16-33: a patient payment confirmed by the gateway's signed callback. There is no cashier and no cash desk: the
+   * receipt is issued with the mode `online` and the gateway's payment id as reference. The money was received, so a
+   * payment larger than the balance (paid at the desk meanwhile) is kept and shows as a refund due.
+   */
+  async collectOnline(
+    db: Db,
+    tenantId: string,
+    billId: string,
+    input: { amountMinor: number; reference: string },
+  ) {
+    const [row] = await db.select().from(bills).where(eq(bills.id, billId)).for('update');
+    if (!row) throw Errors.notFound('Bill');
+    if (row.status === 'cancelled') throw Errors.invalidTransition('This bill is cancelled.');
+    const payment = await this.insertPayment(db, tenantId, row, {
+      amountMinor: input.amountMinor,
+      mode: 'online',
+      reference: input.reference,
+      payer: false,
+      depositId: null,
+    });
+    await this.saveMoney(db, row, { paidMinor: row.paidMinor + input.amountMinor });
+    await this.audit.record(db, {
+      tenantId,
+      action: 'payment.received',
+      resourceType: 'payment',
+      resourceId: payment.id,
+      branchId: row.branchId,
+      changes: {
+        receipt: payment.receiptNumber,
+        bill: row.number,
+        amountMinor: input.amountMinor,
+        mode: 'online',
+      },
+    });
+    return { paymentId: payment.id, receiptNumber: payment.receiptNumber };
+  }
+
   /** Issued bills of a visit with a payer share for the coverage, oldest first, with their open payer balance. */
   async payerBills(
     db: Db,

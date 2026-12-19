@@ -2,6 +2,27 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-19 – Phase 16C: integration platform
+
+### Added
+- Migration `0023_integrations`: credentials vault (organization and platform), API clients, webhook subscriptions
+  and deliveries, payment links; payment mode `online`; notification provider ids and delivery receipts; audit actor
+  `api_client`. Entitlement `feature.module.api` (Enterprise plan). Permission `integration:manage`.
+- Credentials vault (R16-30): Razorpay, MSG91 and WhatsApp Cloud API credentials stored encrypted, write-only, with
+  a connection test (IN-10).
+- API clients and the external API `/api/ext/v1` (R16-31): scoped keys shown once and kept as hashes, expiry and
+  revocation, 120 requests a minute and the plan's monthly quota; patients, appointments, visits and bills to read,
+  appointments to book.
+- Webhooks (R16-32): eight domain events published from the audit of their actions through the outbox, signed
+  deliveries with retries for 24 hours, a delivery log, test events and redelivery; https to public addresses only.
+- Online payments (R16-33): Razorpay payment links for a bill's balance; the signed callback records the payment once
+  (IN-12).
+- SMS and WhatsApp (R16-34): MSG91 and WhatsApp Cloud API senders for the notification service with template maps
+  and delivery receipts; without credentials messages stay skipped as before.
+- Screens: Integrations (providers, API clients, webhooks with deliveries) and "Payment link" on bills.
+- Tests: `integrations.e2e.test.ts` (6, against a local stand-in of each provider), security unit tests, browser test
+  `phase16c.spec.ts`.
+
 ## 2026-12-19 – Phase 16B: enterprise and security
 
 ### Added

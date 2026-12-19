@@ -10,6 +10,8 @@ import type { Env } from './platform/config';
 export async function createHttpApp(env: Env, opts: { logger?: boolean } = {}): Promise<INestApplication> {
   installFriendlyErrors();
   const app = await NestFactory.create(AppModule.forRoot(env), {
+    // Raw request bodies for signed provider callbacks (R16-33, R16-34).
+    rawBody: true,
     bufferLogs: opts.logger !== false,
     logger: opts.logger === false ? false : undefined,
   });

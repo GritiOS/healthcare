@@ -49,6 +49,7 @@ import {
   SensitiveRecordsPage,
   SsoSettingsPage,
 } from './pages/enterprise';
+import { IntegrationsPage } from './pages/integrations';
 import { PayrollPage, PayrollRunPage } from './pages/payroll';
 import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
 import { IndentsPage, ItemsPage, TransfersPage } from './pages/stores';
@@ -247,6 +248,7 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Retention', to: '/retention', visible: access.has('retention:manage') },
     { label: 'Copy configuration', to: '/configuration-copy', visible: access.has('configuration:copy') },
     { label: 'Single sign-on', to: '/sso', visible: access.has('sso:manage') },
+    { label: 'Integrations', to: '/integrations', visible: access.has('integration:manage') },
     { label: 'Data export', to: '/data-export', visible: access.organizationWide('organization:export') },
     { label: 'Subscription', to: '/subscription', visible: access.has('subscription:view') },
     {
@@ -502,6 +504,7 @@ const routes = [
     component: ConfigurationCopyPage,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/sso', component: SsoSettingsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/integrations', component: IntegrationsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/data-export', component: DataExportPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/reports', component: ReportLibraryPage }),
   createRoute({

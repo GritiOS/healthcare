@@ -123,8 +123,9 @@ let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter += 1)}${Math.random().toString(36).slice(2, 6)}`;
 export const uniqueEmail = (prefix = 'user') => `${prefix}.${unique()}@example.test`;
 
-export async function createTestApp(): Promise<TestApp> {
-  const app = await createHttpApp(testEnv(), { logger: false });
+/** A test app; `env` overrides settings such as provider addresses pointed at local stand-ins. */
+export async function createTestApp(env: Record<string, string> = {}): Promise<TestApp> {
+  const app = await createHttpApp(testEnv(env), { logger: false });
   await app.init();
   const mail = app.get(MailService);
   const adminEmail = uniqueEmail('superadmin');

@@ -1,6 +1,8 @@
 export {
   NotificationService,
   NotificationTemplates,
+  NotificationChannels,
+  type ChannelSender,
   type EnqueueInput,
   type RenderedMessage,
   type TemplateRenderer,

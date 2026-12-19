@@ -23,6 +23,10 @@ export const notifications = app.table('notifications', {
   attempts: integer('attempts').notNull().default(0),
   lastError: text('last_error'),
   sentAt: ts('sent_at'),
+  /** R16-34: the SMS or WhatsApp provider's message id and its delivery receipt. */
+  providerMessageId: text('provider_message_id'),
+  deliveryStatus: text('delivery_status').$type<'sent' | 'delivered' | 'read' | 'failed'>(),
+  deliveredAt: ts('delivered_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });

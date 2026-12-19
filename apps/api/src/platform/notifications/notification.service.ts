@@ -35,9 +35,29 @@ export interface EnqueueInput {
   dedupeKey: string;
 }
 
-/** Channels with a connected provider. SMS and WhatsApp wait for decision D-15 (P8-1). */
-const CONNECTED: ReadonlySet<NotificationChannel> = new Set(['email']);
 const MAX_ATTEMPTS = 5;
+
+/** R16-34: a provider adapter for SMS or WhatsApp, registered by the integrations module. */
+export interface ChannelSender {
+  /** The organization (or the platform sender) can send on this channel now. */
+  ready(db: Db, tenantId: string): Promise<boolean>;
+  send(db: Db, n: NotificationRow, message: RenderedMessage): Promise<{ providerMessageId: string | null }>;
+}
+
+/** Senders for the channels other than email; a channel without one is recorded as skipped (D-15). */
+@Injectable()
+export class NotificationChannels {
+  private readonly senders = new Map<NotificationChannel, ChannelSender>();
+
+  register(channel: Exclude<NotificationChannel, 'email'>, sender: ChannelSender): void {
+    if (this.senders.has(channel)) throw new Error(`Duplicate channel sender ${channel}`);
+    this.senders.set(channel, sender);
+  }
+
+  get(channel: NotificationChannel): ChannelSender | undefined {
+    return this.senders.get(channel);
+  }
+}
 
 /** Message templates registered by the modules that own the data. */
 @Injectable()
@@ -65,6 +85,7 @@ export class NotificationService {
   constructor(
     private readonly db: DatabaseService,
     private readonly templates: NotificationTemplates,
+    private readonly channels: NotificationChannels,
     private readonly mail: MailService,
     private readonly usage: UsageService,
     private readonly entitlements: EntitlementService,
@@ -144,7 +165,8 @@ export class NotificationService {
         .update(notifications)
         .set({ ...values, updatedAt: new Date() })
         .where(eq(notifications.id, n.id));
-    if (!CONNECTED.has(n.channel)) {
+    const sender = n.channel === 'email' ? undefined : this.channels.get(n.channel);
+    if (n.channel !== 'email' && !(sender && (await sender.ready(db, n.tenantId)))) {
       await mark({ status: 'skipped', skipReason: 'channel_not_configured' });
       return 'skipped';
     }
@@ -167,13 +189,16 @@ export class NotificationService {
       await mark({ status: 'cancelled', skipReason: 'no_longer_applies' });
       return 'skipped';
     }
+    let providerMessageId: string | null = null;
     try {
-      await this.mail.send({
-        to: n.recipient,
-        subject: message.subject,
-        text: message.text,
-        attachments: message.attachments,
-      });
+      if (sender) providerMessageId = (await sender.send(db, n, message)).providerMessageId;
+      else
+        await this.mail.send({
+          to: n.recipient,
+          subject: message.subject,
+          text: message.text,
+          attachments: message.attachments,
+        });
     } catch (err) {
       const attempts = n.attempts + 1;
       const final = attempts >= MAX_ATTEMPTS;
@@ -188,8 +213,38 @@ export class NotificationService {
       });
       return 'failed';
     }
-    await mark({ status: 'sent', sentAt: new Date(), attempts: n.attempts + 1 });
+    await mark({
+      status: 'sent',
+      sentAt: new Date(),
+      attempts: n.attempts + 1,
+      ...(sender && { providerMessageId, deliveryStatus: 'sent' as const }),
+    });
     await this.usage.increment(n.tenantId, metric);
     return 'sent';
+  }
+
+  /** A provider's delivery receipt (R16-34); receipts only move forward (sent → delivered → read, or failed). */
+  async recordReceipt(
+    db: Db,
+    providerMessageId: string,
+    status: 'delivered' | 'read' | 'failed',
+  ): Promise<number> {
+    const order = sql`CASE ${notifications.deliveryStatus} WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 0 END`;
+    const next = status === 'delivered' ? 2 : status === 'read' ? 3 : 0;
+    const rows = await db
+      .update(notifications)
+      .set({
+        deliveryStatus: status,
+        ...(status !== 'failed' && { deliveredAt: new Date() }),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(notifications.providerMessageId, providerMessageId),
+          status === 'failed' ? eq(notifications.deliveryStatus, 'sent') : sql`${order} < ${next}`,
+        ),
+      )
+      .returning({ id: notifications.id });
+    return rows.length;
   }
 }

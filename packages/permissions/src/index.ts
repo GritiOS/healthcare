@@ -148,6 +148,7 @@ export const TENANT_PERMISSIONS = {
   'retention:manage': 'Archive and restore records past their retention period',
   'organization:export': "Export the organization's data (owner only)",
   'configuration:copy': 'Copy configuration between hospitals and branches',
+  'integration:manage': 'Integration credentials, API clients, webhooks and payment links',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {

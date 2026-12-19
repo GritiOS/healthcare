@@ -35,6 +35,7 @@ import { useState } from 'react';
 import { useMasterOptions, optionLabel } from '../lib/data';
 import { BranchPicker, useBranchChoice } from './appointments';
 import { usePdf } from './prescribing';
+import { PaymentLinkButton } from './integrations';
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -59,6 +60,7 @@ export const PAYMENT_MODE: Record<Payment['mode'], string> = {
   bank_transfer: 'Bank transfer',
   other: 'Other',
   deposit: 'Deposit',
+  online: 'Online',
 };
 
 /** The patient with UHID, or the walk-in customer of a pharmacy sale. */
@@ -200,6 +202,9 @@ export function VisitBillingCard({ visit }: { visit: Visit }) {
                       Collect payment
                     </Button>
                   )}
+                  {access.has('payment:collect') &&
+                    bill.status !== 'cancelled' &&
+                    bill.patientBalanceMinor > 0 && <PaymentLinkButton billId={bill.id} />}
                   {access.has('payment:collect') &&
                     bill.status !== 'cancelled' &&
                     bill.patientBalanceMinor > 0 && (

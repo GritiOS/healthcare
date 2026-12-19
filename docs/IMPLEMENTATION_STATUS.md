@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-19 · Current phase: **16 – Analytics, enterprise, integrations & production readiness (design approved 2026-12-18; 16A and 16B done 2026-12-19, 16C next)**
+Last updated: 2026-12-19 · Current phase: **16 – Analytics, enterprise, integrations & production readiness (design approved 2026-12-18; 16A, 16B and 16C done 2026-12-19, 16D next)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -24,7 +24,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
 | 14 | IPD, nursing & emergency | Done | Approved 2026-12-13 · [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) · [14C review](phases/PHASE_14C_REVIEW.md) |
 | 15 | Hospital operations | Done | Approved: 15A 2026-12-13, 15B 2026-12-15, 15C and 15D 2026-12-18 (product owner's standing approval to complete the roadmap) · [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) · [15D review](phases/PHASE_15D_REVIEW.md) |
-| 16 | Analytics, enterprise, integrations & production readiness | In progress (design approved 2026-12-18; 16A and 16B done 2026-12-19 – reviews [16A](phases/PHASE_16A_REVIEW.md), [16B](phases/PHASE_16B_REVIEW.md); 16C next) | [design](phases/PHASE_16_ENTERPRISE_INTEGRATIONS.md) |
+| 16 | Analytics, enterprise, integrations & production readiness | In progress (design approved 2026-12-18; 16A–16C done 2026-12-19 – reviews [16A](phases/PHASE_16A_REVIEW.md), [16B](phases/PHASE_16B_REVIEW.md), [16C](phases/PHASE_16C_REVIEW.md); 16D next) | [design](phases/PHASE_16_ENTERPRISE_INTEGRATIONS.md) |
 
 ## Modules and shared services
 
@@ -69,8 +69,9 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | U HR & payroll – employees on the one person record with credentials and expiry alerts, shifts and rosters, attendance by hand and by biometric CSV import with late and overtime minutes, leave types with carry-forward and proration, requests approved by leave approvers or reporting managers, balances, pay components and structures, monthly payroll runs with loss of pay, arrears and maker-checker approval after the month, payslip PDFs, staff self-service (My HR) | Done (Phase 15D) | No statutory payroll (P15-1); biometric devices beyond CSV import and bank payment files in Phase 16; bug register in [BUG_REGISTER.md](BUG_REGISTER.md) |
 | Y Reports & analytics – management dashboard per organization, hospital or branch (activity, clinical services, money and staff figures against the period before, trend, comparison, billing by department and payer, CSV), report library, scheduled email reports with a send log | Done (Phase 16A) | Aggregates only; a reporting replica is configuration (Phase 16F); custom report builder not built |
 | Enterprise – organization data export (CSV files in a ZIP, 24 hours), configuration copied between hospitals and branches with preview and log | Done (Phase 16B) | Owner-only export; services, templates, leave types and pay components are organization-wide already |
+| Z Integrations – credentials vault (encrypted, write-only, connection test), API clients with scoped keys and the external API `/api/ext/v1`, webhooks with signed deliveries, retries and a log, Razorpay payment links with signed callbacks, SMS and WhatsApp senders | Done (Phase 16C) | Built and tested against local stand-ins of each provider's published interface; each provider needs a sandbox check with real keys (P16-1, P16-2); SaaS invoice payment links not built |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
-| Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
+| Notification service | Done (Phases 08, 16C) | Email channel (attachments from Phase 11); SMS through MSG91 and WhatsApp through the Cloud API when the organization saves its credentials and maps its templates (Phase 16C), with delivery receipts; otherwise recorded as skipped; quota per plan |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |
 | Staff web app and admin console | Done (Phases 04–06) | Screens for Phases 03–06 features, self-service sign-up |
 | Hosting | Accepted (ADR-0017, 2026-12-11) | Free-tier single-VM deployment verified locally; D-18 accepted 2026-12-11: no real patient data on free tiers; production hosting plan still to choose |

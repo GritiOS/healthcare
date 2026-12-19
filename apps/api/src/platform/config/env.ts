@@ -51,6 +51,14 @@ export const envSchema = z
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_SECRET_ACCESS_KEY: z.string().optional(),
     S3_FORCE_PATH_STYLE: bool.default(false),
+    /** The API's public address, for provider callbacks (payments, delivery receipts). */
+    API_PUBLIC_URL: z.url().default('http://localhost:3000'),
+    /** Provider endpoints (Phase 16C); changed only to point tests at local stand-ins. */
+    INTEGRATION_RAZORPAY_URL: z.url().default('https://api.razorpay.com'),
+    INTEGRATION_MSG91_URL: z.url().default('https://control.msg91.com'),
+    INTEGRATION_WHATSAPP_URL: z.url().default('https://graph.facebook.com'),
+    /** Allow webhooks to http and private addresses (local, test and dev only). */
+    WEBHOOKS_ALLOW_PRIVATE: bool.default(false),
   })
   .superRefine((env, ctx) => {
     const local = (LOCAL_ENVS as readonly string[]).includes(env.APP_ENV);
@@ -69,6 +77,13 @@ export const envSchema = z
         code: 'custom',
         path: ['COOKIE_SECURE'],
         message: 'Cookies must be Secure outside local/test/dev.',
+      });
+    }
+    if (!local && env.WEBHOOKS_ALLOW_PRIVATE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEBHOOKS_ALLOW_PRIVATE'],
+        message: 'Webhooks to private addresses are allowed only in local/test/dev.',
       });
     }
     if (env.STORAGE_DRIVER === 's3') {

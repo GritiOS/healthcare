@@ -23,6 +23,15 @@ export const API_ENV: Record<string, string> = {
   AUTH_IP_LIMIT_FACTOR: '1000',
   LOG_LEVEL: 'warn',
   STORAGE_DIR: '/tmp/hms-e2e-files',
+  // Phase 16C: providers and webhook receivers are a local stand-in started by the browser test.
+  API_PUBLIC_URL: 'http://localhost:3000',
+  INTEGRATION_RAZORPAY_URL: 'http://127.0.0.1:4590',
+  INTEGRATION_MSG91_URL: 'http://127.0.0.1:4590',
+  INTEGRATION_WHATSAPP_URL: 'http://127.0.0.1:4590',
+  WEBHOOKS_ALLOW_PRIVATE: 'true',
 };
+
+/** The local stand-in for payment, SMS and WhatsApp providers and webhook receivers (Phase 16C). */
+export const PROVIDER_STUB_PORT = 4590;
 
 export const MAILPIT = 'http://localhost:8025';

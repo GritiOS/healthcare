@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AccessSnapshot } from './access-snapshot';
 
-export type ActorType = 'platform_user' | 'user' | 'patient' | 'system';
+export type ActorType = 'platform_user' | 'user' | 'patient' | 'system' | 'api_client';
 
 export interface Actor {
   type: ActorType;

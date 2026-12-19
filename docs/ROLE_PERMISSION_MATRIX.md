@@ -565,3 +565,14 @@ Platform roles are never members of a tenant. Support access creates a temporary
   treating team (the visit's doctor, the author, staff assigned at the visit's department) needs no reason.
 - With password sign-in off, members enter the organization only through its single sign-on; owners may still use a
   password so the organization is never locked out (R16-20).
+
+## 31. Implementation status (Phase 16C)
+
+| Permission | Granted by default to |
+|---|---|
+| `integration:manage` (credentials, API clients, webhooks) | Hospital Owner, Hospital Admin |
+
+- Payment links use the billing permissions: `payment:collect` to make one, `bill:view` to see them.
+- An API client acts with the permissions its scopes stand for, organization-wide, and is the actor in the audit log:
+  `patients:read` (patient view), `appointments:read` (appointment view), `visits:read` (visit view), `bills:read`
+  (bill view), `appointments:write` (appointment view and booking).

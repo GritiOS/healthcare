@@ -475,6 +475,22 @@ The feature is `feature.module.analytics` (enabled by default). `report_sends` h
 The feature `feature.module.sso` is off by default and on in the Enterprise plan. The insert-only tables have no
 `UPDATE` grant.
 
+### 6.22 Integration platform (Phase 16C — implemented in `migrations/0023_integrations.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.integration_credentials` | One row per organization and provider (`razorpay`, `msg91`, `whatsapp_cloud`): the secrets encrypted together with the data key (IN-10), the names of the saved secrets, non-secret settings (key id, sender, phone number id, template maps), enabled flag, a random `callback_token` for the provider's callback address, the last connection test; versioned |
+| `platform.integration_credentials` | The platform-owned sender's SMS and WhatsApp credentials (D-15) |
+| `platform.api_clients` | API clients (platform schema: a request is matched by the key's prefix before any tenant context): name, 12-character prefix, SHA-256 hash of the key, scopes, expiry, revocation, last use |
+| `app.webhook_subscriptions` | https address, events, signing secret (encrypted), description, active flag; versioned |
+| `app.webhook_deliveries` | One per subscription and event (a redelivery is a new row): payload of identifiers only (IN-11), status, attempts, next attempt (backoff 1, 2, 4 … minutes up to an hour), last HTTP status and error; failed 24 hours after the event |
+| `app.payment_links` | Razorpay links for a bill's patient balance; paid once (unique gateway payment id, IN-12) with the payment recorded |
+| `app.payments` (changed) | Mode `online` for gateway payments (no cashier, no cash desk) |
+| `app.notifications` (changed) | `provider_message_id`, `delivery_status` (`sent`, `delivered`, `read`, `failed`), `delivered_at` for SMS and WhatsApp receipts |
+| `audit.events` (changed) | Actor type `api_client` |
+
+The feature `feature.module.api` (API clients and webhooks) is off by default and on in the Enterprise plan.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -500,3 +516,4 @@ The feature `feature.module.sso` is off by default and on in the Enterprise plan
 | 15D | §6.19 | **Implemented** (`0019_hr.sql`, `0020_hr_leave_proration.sql`) |
 | 16A | §6.20 | **Implemented** (`0021_analytics.sql`) |
 | 16B | §6.21 | **Implemented** (`0022_enterprise.sql`) |
+| 16C | §6.22 | **Implemented** (`0023_integrations.sql`) |

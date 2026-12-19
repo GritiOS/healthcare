@@ -124,7 +124,8 @@ export type ReferVisitInput = z.infer<typeof referVisitSchema>;
 export const PAYMENT_MODES = ['cash', 'card', 'upi', 'bank_transfer', 'other'] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 /** Payment modes on a bill: money modes plus an applied deposit (R13-6). */
-export const BILL_PAYMENT_MODES = [...PAYMENT_MODES, 'deposit'] as const;
+/** `online`: paid through a payment gateway link (R16-33); never chosen at the desk. */
+export const BILL_PAYMENT_MODES = [...PAYMENT_MODES, 'deposit', 'online'] as const;
 export const BILL_STATUSES = ['issued', 'partially_paid', 'paid', 'credited', 'cancelled'] as const;
 export type BillStatus = (typeof BILL_STATUSES)[number];
 

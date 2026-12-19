@@ -1,7 +1,7 @@
 # Phase 16 – Analytics, Enterprise, Integrations & Production Readiness
 
 Status: **Approved 2026-12-18** (product owner's standing approval to complete the roadmap; routine choices follow the
-recommended option); **16A and 16B done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
+recommended option); **16A, 16B and 16C done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
 (ABDM), the compliance parts of AD (break-glass, retention), the enterprise parts of B and C, and the items earlier
 phases deferred to Phase 16
 
@@ -135,6 +135,22 @@ Rules: IN-10 secrets never leave the vault in a response or log. IN-11 webhook p
 clinical text. IN-12 a payment callback is accepted only with a valid signature and only once.
 AC-C1 credentials vault · AC-C2 API clients and the external API · AC-C3 webhooks and deliveries · AC-C4 online
 payments · AC-C5 SMS and WhatsApp · AC-C6 permissions, isolation, entitlement · AC-C7 browser test.
+
+### Part C – implementation notes
+
+- **Events for webhooks** come from the audit of their actions: the audit service adds an outbox event when it
+  records `patient.registered`, `appointment.booked`, `appointment.cancelled`, `encounter.finished`, `bill.issued`,
+  `payment.received`, `result.released` or `admission.discharged`, in the same transaction. One handler fans each
+  event out to the matching subscriptions; a worker job delivers due attempts every 30 seconds.
+- The catalog's one feature `feature.module.api` ("Public API and webhooks") stands for the design's `feature.api`
+  and `feature.webhooks`.
+- **External API keys** are matched by a 12-character prefix in `platform.api_clients` and compared by SHA-256 hash;
+  the client acts with the permissions its scopes stand for, so the booking rules and audit of the desk apply.
+- **Payment callbacks and receipts** are addressed by organization id and a random token in the URL; Razorpay and
+  WhatsApp callbacks are also signed and checked against the raw body. Gateway payments use the payment mode `online`;
+  a payment larger than the balance (paid at the desk meanwhile) is kept and shows as a refund due.
+- Provider addresses are configuration (`INTEGRATION_*_URL`) so tests point them at a local stand-in; webhooks to
+  http or private addresses are allowed only with `WEBHOOKS_ALLOW_PRIVATE` in local, test and dev.
 
 ## 8. Part D – routine choices, rules and acceptance criteria
 

@@ -122,7 +122,9 @@ export const payments = app.table('payments', {
   patientId: uuid('patient_id'),
   billId: uuid('bill_id').notNull(),
   amountMinor: money('amount_minor').notNull(),
-  mode: text('mode').$type<'cash' | 'card' | 'upi' | 'bank_transfer' | 'other' | 'deposit'>().notNull(),
+  mode: text('mode')
+    .$type<'cash' | 'card' | 'upi' | 'bank_transfer' | 'other' | 'deposit' | 'online'>()
+    .notNull(),
   reference: text('reference'),
   depositId: uuid('deposit_id'),
   payer: boolean('payer').notNull().default(false),

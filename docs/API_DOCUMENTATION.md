@@ -784,3 +784,27 @@ author, staff assigned at the visit's department) comes without content, templat
 adding an addendum, marking it entered in error, printing or sharing it answers `403 break_glass_required`.
 Dispensing pharmacists keep reading prescriptions. Reading an archived patient answers `403 archived` until
 archived-record access is opened, and archived patients are left out of patient search.
+
+### Phase 16C
+
+Integration platform. API clients and webhooks need `feature.module.api` (Enterprise plan); the credentials vault,
+payment links and SMS and WhatsApp are available on every plan. All management endpoints need `integration:manage`
+organization-wide.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · PUT | `/api/v1/integrations/credentials` | `integration:manage` | PUT one provider: `razorpay {keyId, keySecret?, webhookSecret?}`, `msg91 {authKey?, senderId, templates}`, `whatsapp_cloud {accessToken?, phoneNumberId, appSecret?, templates}`, `isEnabled`. Secrets are write-only (IN-10): responses carry `secretsSaved` (names) and `callbackUrl` |
+| POST | `/api/v1/integrations/credentials/{provider}/test` | `integration:manage` | A harmless call with the saved credentials; `{ok, message}` is kept on the credentials |
+| GET · POST | `/api/v1/api-clients` · `/api-clients/{id}/revoke` | `integration:manage` | `{name, scopes: patients:read \| appointments:read \| visits:read \| bills:read \| appointments:write, expiresAt?}`; the key `hms_<prefix>_<secret>` is returned once |
+| GET · POST | `/api/ext/v1/patients` · `/appointments` · `/visits` · `/bills` | API key (`Authorization: Bearer hms_…`) with the scope | Lists `?updatedSince,limit,cursor` ordered by last change; `POST /appointments` `{branchId, doctorId, patientId, startsAt, visitTypeId?, notes?}` books under the desk's rules with the client as the audit actor. 120 requests a minute per client and the plan's `limit.api_calls_monthly`; `401` for a missing, wrong, expired or revoked key; `403` without the scope or the plan feature |
+| GET · POST · PATCH | `/api/v1/webhooks[/{id}]` | `integration:manage` | `{url (https, public addresses only), events, description?}`; the signing secret is returned once; PATCH `If-Match` (`isActive` pauses) |
+| GET · POST | `/api/v1/webhooks/{id}/deliveries` · `/webhooks/{id}/test` · `/webhook-deliveries/{id}/redeliver` | `integration:manage` | Delivery log (latest 100); a `webhook.test` event now; a new delivery of the same event now |
+| GET · POST | `/api/v1/bills/{id}/payment-links` | `bill:view` · `payment:collect` | A Razorpay link for the patient balance |
+| POST | `/api/v1/integration-callbacks/razorpay/{tenantId}/{token}` | public, signed | `payment_link.paid` with `X-Razorpay-Signature` (HMAC-SHA256 of the raw body with the webhook secret); the payment is recorded once with mode `online` (IN-12) |
+| POST · GET | `/api/v1/integration-callbacks/msg91/{tenantId}/{token}` · `/whatsapp/{tenantId}/{token}` | public | MSG91 delivery reports; WhatsApp verification (`hub.verify_token` = the token) and statuses with `X-Hub-Signature-256` |
+
+Webhook events: `patient.registered`, `appointment.booked`, `appointment.cancelled`, `visit.completed`, `bill.issued`,
+`payment.received`, `result.verified`, `patient.discharged`. Each is posted as `{id, type, occurredAt, data}` where
+`data` holds identifiers only, with headers `X-HMS-Event`, `X-HMS-Delivery` and `X-HMS-Signature: t=<unix>,v1=<hex
+HMAC-SHA256 of "<t>.<body>">`. Failed deliveries are retried after 1, 2, 4 … minutes (at most an hour apart) until 24
+hours after the event; the worker job `webhook-deliveries` runs every 30 seconds.

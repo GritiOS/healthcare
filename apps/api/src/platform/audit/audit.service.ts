@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { RequestContextStore, SYSTEM_ACTOR } from '../context/request-context';
 import type { Db } from '../database/database.service';
 import { newId } from '../database/ids';
+import { OutboxService } from '../events/outbox.service';
 import { auditEvents } from './audit.schema';
 
 export type FieldChanges = Record<string, { from: unknown; to: unknown }>;
@@ -22,8 +23,25 @@ export interface AuditEntry {
  * Append-only audit writer (ADJ-03). Called inside the same transaction as the change it records, so an audit
  * event exists if and only if the change committed. Hash-chain sealing and the viewer arrive in Phase 04.
  */
+/**
+ * R16-32: audited actions that are also published as domain events for webhooks. The event carries the record's
+ * identifiers only, never clinical text (IN-11).
+ */
+const PUBLISHED: Record<string, string> = {
+  'patient.registered': 'patient.registered',
+  'appointment.booked': 'appointment.booked',
+  'appointment.cancelled': 'appointment.cancelled',
+  'encounter.finished': 'visit.completed',
+  'bill.issued': 'bill.issued',
+  'payment.received': 'payment.received',
+  'result.released': 'result.verified',
+  'admission.discharged': 'patient.discharged',
+};
+
 @Injectable()
 export class AuditService {
+  constructor(private readonly outbox: OutboxService) {}
+
   async record(db: Db, entry: AuditEntry): Promise<void> {
     const ctx = RequestContextStore.get();
     const actor = ctx?.actor ?? SYSTEM_ACTOR;
@@ -46,6 +64,15 @@ export class AuditService {
     };
     const contentHash = createHash('sha256').update(canonicalJson(row)).digest('hex');
     await db.insert(auditEvents).values({ ...row, contentHash });
+    const published = PUBLISHED[entry.action];
+    if (published && entry.tenantId && entry.resourceId)
+      await this.outbox.add(db, {
+        tenantId: entry.tenantId,
+        type: published,
+        aggregateType: entry.resourceType,
+        aggregateId: entry.resourceId,
+        payload: { [`${entry.resourceType}Id`]: entry.resourceId, branchId: entry.branchId ?? null },
+      });
   }
 }
 

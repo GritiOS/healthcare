@@ -75,3 +75,7 @@ turned up one bug in earlier work.
 No bug in earlier work was found. Two changes were needed because of the new screens, not because earlier work was
 wrong: the browser tests' sign-in helper now clicks the exact "Sign in" button, and two role tests expect the new
 Privacy Officer template and the owner-only export permission.
+
+## Found while building Phase 16C – integration platform ([review](phases/PHASE_16C_REVIEW.md))
+
+No bug in earlier work was found.
