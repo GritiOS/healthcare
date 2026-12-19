@@ -19,7 +19,7 @@ import { SensitiveRecordsService } from './application/sensitive-records.service
   imports: [SettingsModule, PatientsModule],
   controllers: [ClinicalDocumentsController, PrescriptionsController, SensitiveRecordsController],
   providers: [ClinicalSource, ClinicalDocumentsService, PrescriptionsService, SensitiveRecordsService],
-  exports: [ClinicalDocumentsService],
+  exports: [ClinicalDocumentsService, SensitiveRecordsService],
 })
 export class ClinicalModule implements OnModuleInit {
   constructor(private readonly links: PatientLinkRegistry) {}

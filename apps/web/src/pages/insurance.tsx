@@ -36,6 +36,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useMasterOptions, optionLabel } from '../lib/data';
 import { dateTimeIn } from '../lib/time';
+import { NhcxCard } from './interop';
 import { BranchPicker, useBranchChoice } from './appointments';
 import { ReasonDialog } from './common';
 import { cell, DateField } from './finance';
@@ -197,6 +198,7 @@ function PayerDialog({ payer, tpas, onClose }: { payer: Payer | null; tpas: Paye
     claimNote: payer?.claimNote ?? '',
     creditDays: String(payer?.creditDays ?? 30),
     priceCategoryId: payer?.priceCategory?.id ?? '',
+    nhcxCode: payer?.nhcxCode ?? '',
     isActive: payer?.isActive ?? true,
   });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
@@ -214,6 +216,7 @@ function PayerDialog({ payer, tpas, onClose }: { payer: Payer | null; tpas: Paye
     claimNote: orNull(v.claimNote),
     creditDays: Number(v.creditDays),
     priceCategoryId: v.priceCategoryId || null,
+    nhcxCode: orNull(v.nhcxCode),
   };
   return (
     <DialogForm
@@ -295,6 +298,13 @@ function PayerDialog({ payer, tpas, onClose }: { payer: Payer | null; tpas: Paye
           </Field>
           <Field label="Claim submission note" error={errors.claimNote}>
             {(f) => <Input {...f} value={v.claimNote} onChange={set('claimNote')} />}
+          </Field>
+          <Field
+            label="NHCX participant code"
+            error={errors.nhcxCode}
+            hint="Given by the claims exchange; needed to send claims through it"
+          >
+            {(f) => <Input {...f} value={v.nhcxCode} onChange={set('nhcxCode')} />}
           </Field>
           {payer && (
             <label className="flex items-center gap-2 text-sm">
@@ -819,6 +829,11 @@ export function PreauthPage({ id }: { id: string }) {
           <EventsTable events={a.events} />
         </Card>
         <DocumentsCard docs={a.documents} />
+        <NhcxCard
+          use="preauthorization"
+          id={a.id}
+          submitted={a.status !== 'draft' && a.status !== 'cancelled'}
+        />
       </div>
       {(dialog === 'submit' || dialog === 'query') && (
         <StepDialog
@@ -1029,6 +1044,7 @@ export function ClaimPage({ id }: { id: string }) {
           <EventsTable events={c.events} />
         </Card>
         <DocumentsCard docs={c.documents} />
+        <NhcxCard use="claim" id={c.id} submitted={c.status !== 'draft' && c.status !== 'cancelled'} />
       </div>
       {(dialog === 'submit' || dialog === 'query') && (
         <StepDialog

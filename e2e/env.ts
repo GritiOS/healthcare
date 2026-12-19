@@ -29,6 +29,10 @@ export const API_ENV: Record<string, string> = {
   INTEGRATION_MSG91_URL: 'http://127.0.0.1:4590',
   INTEGRATION_WHATSAPP_URL: 'http://127.0.0.1:4590',
   WEBHOOKS_ALLOW_PRIVATE: 'true',
+  // Phase 16D: the ABDM gateway, ABHA service and claims exchange are the same local stand-in.
+  INTEGRATION_ABDM_URL: 'http://127.0.0.1:4590',
+  INTEGRATION_ABHA_URL: 'http://127.0.0.1:4590',
+  INTEGRATION_NHCX_URL: 'http://127.0.0.1:4590/nhcx',
 };
 
 /** The local stand-in for payment, SMS and WhatsApp providers and webhook receivers (Phase 16C). */

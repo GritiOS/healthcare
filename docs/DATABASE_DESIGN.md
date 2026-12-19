@@ -491,6 +491,26 @@ The feature `feature.module.sso` is off by default and on in the Enterprise plan
 
 The feature `feature.module.api` (API clients and webhooks) is off by default and on in the Enterprise plan.
 
+### 6.23 Interoperability (Phase 16D — implemented in `migrations/0024_interop.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.lab_analyzers` | An analyzer at a branch: code, name, code map (analyzer test code → lab parameter code), in use; versioned |
+| `app.lab_analyzer_messages` | Insert-only log of HL7 result messages: control id (taken once per analyzer), sample, outcome (`entered`, `partial`, `unmatched`, `duplicate`), what was entered and what was skipped and why |
+| `app.patient_identifiers` (changed) | `verification` (`document`, `abdm`), `verified_at`, `verified_by` for ABHA numbers and addresses |
+| `app.abdm_care_contexts` | One per visit with signed records of a patient with a verified ABHA: reference (the visit number), display, HI types, link status (`pending`, `requested`, `linked`, `failed`) with the gateway request |
+| `app.abdm_consent_requests` | HIU requests by staff: patient, ABHA address, purpose, HI types, dates, expiry, gateway request and consent request ids, status |
+| `app.abdm_consents` | Consent artefacts as HIP (notified) or HIU (granted to a request): status, purpose, HI types, dates, erase time, care contexts; for HIU the open data request with its private key encrypted with the data key |
+| `app.abdm_transfers` | Insert-only log of every share sent, refused or received (IO-01) |
+| `app.abdm_received_records` | Decrypted documents received as HIU, read-only, deleted when the consent ends or its erase time passes |
+| `app.nhcx_submissions` | Claims and pre-authorizations sent through NHCX: recipient, correlation and call ids, status, the payer's answer |
+| `app.service_orders` (changed) | `study_instance_uid`, `study_linked_at` for radiology orders |
+| `app.payers` (changed) | `nhcx_code` |
+| `app.integration_credentials` (changed) | Providers `dicomweb`, `abdm`, `nhcx` |
+| `platform.api_clients` (changed) | Scope `lab_results:write` |
+
+The feature `feature.module.abdm` is on by default; ABDM stays switched off until the organization saves its credentials.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -517,3 +537,4 @@ The feature `feature.module.api` (API clients and webhooks) is off by default an
 | 16A | §6.20 | **Implemented** (`0021_analytics.sql`) |
 | 16B | §6.21 | **Implemented** (`0022_enterprise.sql`) |
 | 16C | §6.22 | **Implemented** (`0023_integrations.sql`) |
+| 16D | §6.23 | **Implemented** (`0024_interop.sql`) |

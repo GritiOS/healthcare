@@ -149,6 +149,8 @@ export const TENANT_PERMISSIONS = {
   'organization:export': "Export the organization's data (owner only)",
   'configuration:copy': 'Copy configuration between hospitals and branches',
   'integration:manage': 'Integration credentials, API clients, webhooks and payment links',
+  'abdm:view': 'ABDM care contexts, consents received and the log of records shared',
+  'abdm:request': 'Request records from other providers through ABDM and read those received',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -402,6 +404,7 @@ export const ROLE_TEMPLATES = {
       'surgery:request',
       'ot:record',
       'asset:report',
+      'abdm:request',
     ],
   },
   nurse: {
@@ -706,6 +709,7 @@ export const ROLE_TEMPLATES = {
       'mrd:manage',
       'retention:manage',
       'record:release',
+      'abdm:view',
     ],
   },
   hr_manager: {
@@ -734,7 +738,7 @@ export const ROLE_TEMPLATES = {
     description:
       'Reviews break-glass and archived-record access, sets which records are sensitive, and reads the audit log.',
     defaultScope: 'organization',
-    permissions: [...BASE_VIEW, 'audit:view', 'privacy:review', 'sensitive_record:configure'],
+    permissions: [...BASE_VIEW, 'audit:view', 'privacy:review', 'sensitive_record:configure', 'abdm:view'],
   },
 } as const satisfies Record<string, RoleTemplate>;
 

@@ -45,6 +45,7 @@ import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
 import { ReasonDialog } from './common';
 import { usePayers } from './insurance';
 import { ArchivedRecordNotice, isArchived } from './enterprise';
+import { AbdmPanel, FhirExportButton } from './interop';
 
 type Tab =
   | 'overview'
@@ -57,6 +58,7 @@ type Tab =
   | 'summary'
   | 'documents'
   | 'consent'
+  | 'abdm'
   | 'timeline';
 const TABS: [Tab, string, string?][] = [
   ['overview', 'Overview'],
@@ -69,6 +71,7 @@ const TABS: [Tab, string, string?][] = [
   ['summary', 'Clinical summary'],
   ['documents', 'Documents'],
   ['consent', 'Privacy consent'],
+  ['abdm', 'ABDM'],
   ['timeline', 'Timeline'],
 ];
 const fieldErrors = (err: unknown) => (err instanceof ApiError ? err.fieldErrors() : {});
@@ -158,25 +161,28 @@ export function PatientRecordPage({ id }: { id: string }) {
         title={p.name}
         description={`${p.uhid} · ${patientLine(p)}${p.mobile ? ` · ${p.mobile}` : ''}`}
         actions={
-          !readOnly && (
-            <>
-              {access.has('patient:edit') && (
-                <Button variant="secondary" onClick={() => setEditing(true)}>
-                  Edit details
-                </Button>
-              )}
-              {access.has('patient:merge') && (
-                <Button variant="secondary" onClick={() => setMerging(true)}>
-                  Merge duplicate
-                </Button>
-              )}
-              {access.has('mrd:manage') && (
-                <Button variant="secondary" onClick={() => setHold(p.legalHold ? 'release' : 'place')}>
-                  {p.legalHold ? 'Release legal hold' : 'Place legal hold'}
-                </Button>
-              )}
-            </>
-          )
+          <>
+            <FhirExportButton patientId={p.id} uhid={p.uhid} />
+            {!readOnly && (
+              <>
+                {access.has('patient:edit') && (
+                  <Button variant="secondary" onClick={() => setEditing(true)}>
+                    Edit details
+                  </Button>
+                )}
+                {access.has('patient:merge') && (
+                  <Button variant="secondary" onClick={() => setMerging(true)}>
+                    Merge duplicate
+                  </Button>
+                )}
+                {access.has('mrd:manage') && (
+                  <Button variant="secondary" onClick={() => setHold(p.legalHold ? 'release' : 'place')}>
+                    {p.legalHold ? 'Release legal hold' : 'Place legal hold'}
+                  </Button>
+                )}
+              </>
+            )}
+          </>
         }
       />
       <div className="mb-4 flex flex-wrap gap-2">
@@ -226,6 +232,7 @@ export function PatientRecordPage({ id }: { id: string }) {
         {tab === 'summary' && <SummaryTab patient={p} readOnly={readOnly} />}
         {tab === 'documents' && <DocumentsTab patient={p} readOnly={readOnly} />}
         {tab === 'consent' && <ConsentTab patient={p} readOnly={readOnly} />}
+        {tab === 'abdm' && <AbdmPanel patient={p} readOnly={readOnly} />}
         {tab === 'timeline' && <TimelineTab patientId={p.id} />}
       </div>
       <Dialog open={editing} wide title="Edit patient details" onClose={() => setEditing(false)}>

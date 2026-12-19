@@ -106,14 +106,14 @@ test.describe.serial('Phase 15A: insurance, TPA and claims', () => {
     await nav(page, 'Payers');
     await page.getByRole('button', { name: 'New payer' }).click();
     let dialog = page.getByRole('dialog', { name: 'New payer' });
-    await dialog.getByLabel('Code').fill('MDA');
+    await dialog.getByLabel('Code', { exact: true }).fill('MDA');
     await dialog.getByLabel('Name').fill('Medi Assist TPA');
     await dialog.getByLabel('Kind').selectOption({ label: 'TPA' });
     await dialog.getByRole('button', { name: 'Add payer' }).click();
     await expect(dialog).toBeHidden();
     await page.getByRole('button', { name: 'New payer' }).click();
     dialog = page.getByRole('dialog', { name: 'New payer' });
-    await dialog.getByLabel('Code').fill('STAR');
+    await dialog.getByLabel('Code', { exact: true }).fill('STAR');
     await dialog.getByLabel('Name').fill('Star Health Insurance');
     await dialog.getByLabel('Kind').selectOption({ label: 'Insurer' });
     await dialog.getByLabel('Administered by (TPA)').selectOption({ label: 'Medi Assist TPA' });

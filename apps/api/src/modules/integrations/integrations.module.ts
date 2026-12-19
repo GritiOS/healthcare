@@ -37,6 +37,6 @@ import { WebhooksService } from './application/webhooks.service';
     PaymentLinksService,
     MessagingAdapters,
   ],
-  exports: [WebhooksService],
+  exports: [WebhooksService, CredentialsVault, ApiClientsService, ApiKeyGuard],
 })
 export class IntegrationsModule {}

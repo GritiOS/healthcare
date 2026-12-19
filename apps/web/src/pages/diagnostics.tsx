@@ -33,6 +33,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ReactNode, useState } from 'react';
 import { browserToday, timeIn, zonedInstant } from '../lib/time';
+import { ImagingStudyPanel, useImagingStudy } from './interop';
 import { BranchPicker, useBranchChoice } from './appointments';
 import { ReasonDialog } from './common';
 import { Grid, usePdf } from './prescribing';
@@ -895,7 +896,8 @@ function ResultEditorBody({ form, onChanged }: { form: ResultForm; onChanged: ()
               errors={errors}
             />
           ) : (
-            <RadiologyEditor
+            <RadiologyEditorWithArchive
+              orderId={form.order.id}
               def={form.definition}
               draft={rad}
               onChange={setRad}
@@ -1100,18 +1102,32 @@ const numeric = (raw: string | undefined) => {
   return Number.isFinite(n) ? n : raw;
 };
 
+function RadiologyEditorWithArchive(props: Parameters<typeof RadiologyEditor>[0] & { orderId: string }) {
+  const { orderId, ...rest } = props;
+  const study = useImagingStudy(orderId);
+  return (
+    <>
+      <ImagingStudyPanel orderId={orderId} />
+      <RadiologyEditor {...rest} hideImageLink={!!study.data?.archiveConnected} />
+    </>
+  );
+}
+
 function RadiologyEditor({
   def,
   draft,
   onChange,
   readOnly,
   errors,
+  hideImageLink = false,
 }: {
   def: RadiologyDefinition;
   draft: { sections: Record<string, string>; impression: string; imageLink: string };
   onChange: (d: { sections: Record<string, string>; impression: string; imageLink: string }) => void;
   readOnly: boolean;
   errors: Record<string, string>;
+  /** R16-43: with an image archive connected, its viewer replaces the free image link. */
+  hideImageLink?: boolean;
 }) {
   return (
     <div className="grid gap-3">
@@ -1146,17 +1162,19 @@ function RadiologyEditor({
           />
         )}
       </Field>
-      <Field label="Image link (optional, https)" error={errors['content.imageLink']}>
-        {(f) => (
-          <Input
-            {...f}
-            value={draft.imageLink}
-            disabled={readOnly}
-            placeholder="https://"
-            onChange={(e) => onChange({ ...draft, imageLink: e.target.value })}
-          />
-        )}
-      </Field>
+      {!hideImageLink && (
+        <Field label="Image link (optional, https)" error={errors['content.imageLink']}>
+          {(f) => (
+            <Input
+              {...f}
+              value={draft.imageLink}
+              disabled={readOnly}
+              placeholder="https://"
+              onChange={(e) => onChange({ ...draft, imageLink: e.target.value })}
+            />
+          )}
+        </Field>
+      )}
     </div>
   );
 }
@@ -1212,6 +1230,7 @@ export function ResultView({ result: r }: { result: InvestigationResult }) {
             <h4 className="font-semibold text-slate-800">Impression</h4>
             <p className="whitespace-pre-wrap font-medium text-slate-900">{c.impression}</p>
           </div>
+          <ImagingStudyPanel orderId={r.orderId} compact />
           {c.imageLink && (
             <a
               href={c.imageLink}

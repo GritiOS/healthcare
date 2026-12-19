@@ -26,6 +26,7 @@ const PERMISSIONS: Record<ApiScope, string[]> = {
   'visits:read': ['encounter:view'],
   'bills:read': ['bill:view'],
   'appointments:write': ['appointment:view', 'appointment:book', 'patient:view'],
+  'lab_results:write': ['lab:process'],
 };
 
 /** Marks an external API endpoint with the scope it needs. */

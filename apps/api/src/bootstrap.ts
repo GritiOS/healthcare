@@ -16,6 +16,13 @@ export async function createHttpApp(env: Env, opts: { logger?: boolean } = {}): 
     logger: opts.logger === false ? false : undefined,
   });
   if (opts.logger !== false) app.useLogger(app.get(Logger));
+  // ABDM pushes encrypted health records and analyzers send HL7 batches, both larger than the default 100 kB.
+  (app as unknown as { useBodyParser(type: string, options: { limit: string }): void }).useBodyParser(
+    'json',
+    {
+      limit: '10mb',
+    },
+  );
   app.enableShutdownHooks();
   const express = app.getHttpAdapter().getInstance() as {
     disable(name: string): void;

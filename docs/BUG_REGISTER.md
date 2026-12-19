@@ -79,3 +79,8 @@ Privacy Officer template and the owner-only export permission.
 ## Found while building Phase 16C – integration platform ([review](phases/PHASE_16C_REVIEW.md))
 
 No bug in earlier work was found.
+
+## Found while building Phase 16D – interoperability ([review](phases/PHASE_16D_REVIEW.md))
+
+No bug in earlier work was found. (The Phase 15A browser test now selects the payer code field by its exact label,
+because the new NHCX code field also matched; a test selector, not a product bug.)

@@ -50,6 +50,7 @@ import {
   SsoSettingsPage,
 } from './pages/enterprise';
 import { IntegrationsPage } from './pages/integrations';
+import { AbdmPage, LabInterfacePage } from './pages/interop';
 import { PayrollPage, PayrollRunPage } from './pages/payroll';
 import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
 import { IndentsPage, ItemsPage, TransfersPage } from './pages/stores';
@@ -249,6 +250,8 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Copy configuration', to: '/configuration-copy', visible: access.has('configuration:copy') },
     { label: 'Single sign-on', to: '/sso', visible: access.has('sso:manage') },
     { label: 'Integrations', to: '/integrations', visible: access.has('integration:manage') },
+    { label: 'Lab analyzers', to: '/lab-analyzers', visible: access.has('lab:process') },
+    { label: 'ABDM', to: '/abdm', visible: access.has('abdm:view') },
     { label: 'Data export', to: '/data-export', visible: access.organizationWide('organization:export') },
     { label: 'Subscription', to: '/subscription', visible: access.has('subscription:view') },
     {
@@ -505,6 +508,8 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/sso', component: SsoSettingsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/integrations', component: IntegrationsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lab-analyzers', component: LabInterfacePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/abdm', component: AbdmPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/data-export', component: DataExportPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/reports', component: ReportLibraryPage }),
   createRoute({

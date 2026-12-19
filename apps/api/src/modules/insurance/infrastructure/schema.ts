@@ -21,6 +21,7 @@ export const payers = app.table('payers', {
   claimNote: text('claim_note'),
   creditDays: integer('credit_days').notNull().default(30),
   priceCategoryId: uuid('price_category_id'),
+  nhcxCode: text('nhcx_code'),
   isActive: boolean('is_active').notNull().default(true),
   ...standardColumns(),
 });

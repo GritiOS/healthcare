@@ -41,6 +41,7 @@ export class PayersService {
       priceCategory: r.priceCategoryId
         ? { id: r.priceCategoryId, name: categories.get(r.priceCategoryId) ?? '' }
         : null,
+      nhcxCode: r.nhcxCode,
       isActive: r.isActive,
       version: r.version,
     }));

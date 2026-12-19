@@ -32,6 +32,7 @@ import { ResultsService } from './application/results.service';
     ReportsService,
     AttachmentsService,
   ],
+  exports: [ResultsService, ProcessingService],
 })
 export class DiagnosticsModule implements OnModuleInit {
   constructor(private readonly links: PatientLinkRegistry) {}

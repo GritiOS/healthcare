@@ -57,6 +57,11 @@ export const envSchema = z
     INTEGRATION_RAZORPAY_URL: z.url().default('https://api.razorpay.com'),
     INTEGRATION_MSG91_URL: z.url().default('https://control.msg91.com'),
     INTEGRATION_WHATSAPP_URL: z.url().default('https://graph.facebook.com'),
+    /** Phase 16D: ABDM gateway (HIE-CM) and ABHA services; the sandbox until the facility is certified (P16-3). */
+    INTEGRATION_ABDM_URL: z.url().default('https://dev.abdm.gov.in'),
+    INTEGRATION_ABHA_URL: z.url().default('https://abhasbx.abdm.gov.in/abha/api'),
+    /** Phase 16D: National Health Claims Exchange; unset until the organization is onboarded (P16-4). */
+    INTEGRATION_NHCX_URL: z.url().optional(),
     /** Allow webhooks to http and private addresses (local, test and dev only). */
     WEBHOOKS_ALLOW_PRIVATE: bool.default(false),
   })

@@ -35,3 +35,4 @@ export * from './hr';
 export * from './analytics';
 export * from './enterprise';
 export * from './integrations';
+export * from './interop';

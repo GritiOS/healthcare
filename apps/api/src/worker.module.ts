@@ -7,6 +7,7 @@ import { IpdModule } from './modules/ipd';
 import { HrModule } from './modules/hr';
 import { AnalyticsModule } from './modules/analytics';
 import { IntegrationsModule } from './modules/integrations';
+import { InteropModule } from './modules/interop';
 import { SubscriptionsModule } from './modules/subscriptions';
 import { OrganizationModule, OrganizationScopeResolver } from './modules/organization';
 import { ConfigModule, Env } from './platform/config';
@@ -43,6 +44,7 @@ export class WorkerModule {
         HrModule,
         AnalyticsModule,
         IntegrationsModule,
+        InteropModule,
       ],
       providers: [OutboxRelay, MaintenanceJobs, NotificationJobs],
     };

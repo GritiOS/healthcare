@@ -3,7 +3,14 @@ import { z } from 'zod';
 /** Phase 16C: integration platform (docs/phases/PHASE_16_ENTERPRISE_INTEGRATIONS.md §7). */
 
 // ------------------------------------------------------------------------------------------------ credentials vault
-export const INTEGRATION_PROVIDERS = ['razorpay', 'msg91', 'whatsapp_cloud'] as const;
+export const INTEGRATION_PROVIDERS = [
+  'razorpay',
+  'msg91',
+  'whatsapp_cloud',
+  'dicomweb',
+  'abdm',
+  'nhcx',
+] as const;
 export type IntegrationProvider = (typeof INTEGRATION_PROVIDERS)[number];
 
 /** Secret fields are write-only (IN-10): left out to keep the saved value. */
@@ -53,6 +60,43 @@ export const integrationCredentialInputSchema = z.discriminatedUnion('provider',
       .default({}),
     isEnabled: z.boolean().default(true),
   }),
+  /** Phase 16D R16-43: the organization's image archive (DICOMweb QIDO-RS and WADO-RS) and its viewer. */
+  z.object({
+    provider: z.literal('dicomweb'),
+    baseUrl: z.url({ protocol: /^https?$/ }).max(500),
+    /** The viewer's address for a study; `{study}` is replaced by the study instance UID. */
+    viewerUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(500)
+      .refine((v) => v.includes('{study}') || v.includes('%7Bstudy%7D'), 'Include {study} in the address.'),
+    /** Bearer token for the archive, when it needs one. */
+    token: secret,
+    isEnabled: z.boolean().default(true),
+  }),
+  /** Phase 16D R16-41: ABDM gateway client and the facility's HIP and HIU identifiers (sandbox until certified). */
+  z.object({
+    provider: z.literal('abdm'),
+    clientId: z.string().trim().min(3).max(100),
+    clientSecret: secret,
+    /** Facility id registered as Health Information Provider (Health Facility Registry). */
+    hipId: z.string().trim().min(2).max(100),
+    hipName: z.string().trim().min(2).max(200),
+    /** Identifier as Health Information User, when the facility requests records. */
+    hiuId: z.string().trim().min(2).max(100).optional(),
+    /** Consent manager: `sbx` in the sandbox. */
+    cmId: z.enum(['sbx', 'abdm']).default('sbx'),
+    isEnabled: z.boolean().default(true),
+  }),
+  /** Phase 16D R16-44: participant on the National Health Claims Exchange (after onboarding). */
+  z.object({
+    provider: z.literal('nhcx'),
+    participantCode: z.string().trim().min(3).max(100),
+    username: z.string().trim().min(3).max(200),
+    password: secret,
+    /** PEM private key whose certificate is registered with the exchange (decrypts responses). */
+    privateKey: z.string().trim().min(100).max(10000).optional(),
+    isEnabled: z.boolean().default(true),
+  }),
 ]);
 export type IntegrationCredentialInput = z.infer<typeof integrationCredentialInputSchema>;
 export const integrationCredentialSchema = z.object({
@@ -80,6 +124,8 @@ export const API_SCOPES = [
   'visits:read',
   'bills:read',
   'appointments:write',
+  /** Phase 16D: analyzer middleware posting HL7 results (entered unverified, IO-02). */
+  'lab_results:write',
 ] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 export const apiClientInputSchema = z.object({

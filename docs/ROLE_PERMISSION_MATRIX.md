@@ -576,3 +576,18 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - An API client acts with the permissions its scopes stand for, organization-wide, and is the actor in the audit log:
   `patients:read` (patient view), `appointments:read` (appointment view), `visits:read` (visit view), `bills:read`
   (bill view), `appointments:write` (appointment view and booking).
+
+## 32. Implementation status (Phase 16D)
+
+| Permission | Granted by default to |
+|---|---|
+| `abdm:view` (care contexts, consents, sharing log) | Hospital Owner, Hospital Admin, Medical Records Officer, Privacy Officer |
+| `abdm:request` (request records through ABDM and read those received) | Hospital Owner, Hospital Admin, Doctor |
+
+- FHIR reads use the application's permissions for each record: `patient:view` (patient, allergies, files, coverage),
+  `encounter:view`, `clinical_document:view` (diagnoses, vital signs, notes), `prescription:view`, `result:view`,
+  `insurance:view` (claims), each against the scope of the record's visit.
+- ABHA verification and linking visits use `patient:edit`; analyzers are set up with `investigation_definition:edit`
+  and used with `lab:process`; finding a study uses `radiology:perform`; claim and pre-authorization submissions use
+  `claim:manage` and `preauth:manage`; image archive, ABDM and NHCX connections use `integration:manage`.
+- API scope `lab_results:write` stands for `lab:process`; middleware results stay drafts for the laboratory.

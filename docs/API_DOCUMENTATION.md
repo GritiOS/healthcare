@@ -808,3 +808,30 @@ Webhook events: `patient.registered`, `appointment.booked`, `appointment.cancell
 `data` holds identifiers only, with headers `X-HMS-Event`, `X-HMS-Delivery` and `X-HMS-Signature: t=<unix>,v1=<hex
 HMAC-SHA256 of "<t>.<body>">`. Failed deliveries are retried after 1, 2, 4 … minutes (at most an hour apart) until 24
 hours after the event; the worker job `webhook-deliveries` runs every 30 seconds.
+
+### Phase 16D
+
+Interoperability. ABDM needs `feature.module.abdm`, the laboratory interface `feature.module.laboratory`, image links
+`feature.module.radiology` and the exchange `feature.module.insurance`. Connections for the image archive (`dicomweb
+{baseUrl, viewerUrl, token?}`), ABDM (`abdm {clientId, clientSecret?, hipId, hipName, hiuId?, cmId}`) and NHCX (`nhcx
+{participantCode, username, password?, privateKey?}`) are saved through `/api/v1/integrations/credentials`.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/fhir/r4/metadata` | `patient:view` | CapabilityStatement (`application/fhir+json`) |
+| GET | `/api/fhir/r4/Patient/{id}/$everything` | `patient:view` and each record's permission | Searchset of what the caller may read (`?_type=` to narrow), with referenced practitioners and organizations; logged as patient access |
+| GET | `/api/fhir/r4/{type}/{id}` · `/api/fhir/r4/{type}?patient=` | as above | Patient, Practitioner, Organization, Encounter, Condition, AllergyIntolerance, Observation, DiagnosticReport, MedicationRequest, DocumentReference, Claim, Coverage |
+| GET · POST · PATCH | `/api/v1/lab/analyzers[/{id}]` | `lab:process` · `investigation_definition:edit` | `{branchId, code, name, codeMap, isActive}`; PATCH `If-Match` |
+| GET · POST | `/api/v1/lab/analyzers/{id}/messages` | `lab:process` | POST `{message}` (HL7 ORU^R01, MLLP framing accepted): `{outcome, entered[], skipped[], ack}`; results are entered for verification (IO-02) |
+| GET | `/api/v1/lab/analyzers/{id}/worklist` | `lab:process` | ORM^O01 messages (text) |
+| POST | `/api/ext/v1/lab/analyzers/{code}/messages` | API key with `lab_results:write` | As above; results stay drafts |
+| GET · POST | `/api/v1/imaging/orders/{id}/study` | `order:view` · `radiology:perform` | POST finds the study by accession number (QIDO-RS) and links it; `{studyInstanceUid, viewerUrl, archiveConnected}` |
+| GET | `/api/v1/abdm/patients/{id}` | `patient:view` | ABHA identifiers with their verification, care contexts, `connected` |
+| POST | `/api/v1/abdm/patients/{id}/abha/verify-document` · `/abha/otp` · `/abha/otp/verify` · `/care-contexts/link` | `patient:edit` | Card check `{identifierId}`; OTP `{abhaNumber}` then `{txnId, otp}` (profile differences returned); HIP-initiated linking |
+| GET · POST | `/api/v1/abdm/patients/{id}/consent-requests` | `abdm:request` | `{purpose, hiTypes, dateFrom, dateTo, expiresAt}` |
+| GET | `/api/v1/abdm/consents/{id}/records` | `abdm:request` | Received documents, read-only until the consent ends |
+| GET | `/api/v1/abdm/consents` · `/api/v1/abdm/transfers` | `abdm:view` | Consent artefacts; log of every share and refusal (IO-01) |
+| POST | `/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/…` · `/data-push` | public (bridge address) | Gateway callbacks: link token, care context result, consent notifications (HIP and HIU), health information requests, consent request and fetch results; data pushed by an HIP. Answer `202` |
+| GET | `/api/v1/claims/{id}/fhir` · `/api/v1/preauthorizations/{id}/fhir` | `insurance:view` | NHCX claim bundle |
+| GET · POST | `/api/v1/claims/{id}/nhcx` · `/api/v1/preauthorizations/{id}/nhcx` | `insurance:view` · `claim:manage` / `preauth:manage` | Submissions; POST sends through the exchange (needs the payer's `nhcxCode`) |
+| POST | `/api/v1/nhcx-bridge/{tenantId}/{token}/claim/on_submit` · `/preauth/on_submit` | public (bridge address) | The payer's answer as a JWE to the organization's key |

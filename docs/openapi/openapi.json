@@ -134756,6 +134756,12 @@
                               }
                             ]
                           },
+                          "nhcxCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "isActive": {
                             "type": "boolean"
                           },
@@ -134778,6 +134784,7 @@
                           "claimNote",
                           "creditDays",
                           "priceCategory",
+                          "nhcxCode",
                           "isActive",
                           "version"
                         ],
@@ -134923,6 +134930,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "nhcxCode": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9@._-]{2,99}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -135041,6 +135060,12 @@
                         }
                       ]
                     },
+                    "nhcxCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -135063,6 +135088,7 @@
                     "claimNote",
                     "creditDays",
                     "priceCategory",
+                    "nhcxCode",
                     "isActive",
                     "version"
                   ],
@@ -135198,6 +135224,12 @@
                         }
                       ]
                     },
+                    "nhcxCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -135220,6 +135252,7 @@
                     "claimNote",
                     "creditDays",
                     "priceCategory",
+                    "nhcxCode",
                     "isActive",
                     "version"
                   ],
@@ -135356,6 +135389,17 @@
                       }
                     ]
                   },
+                  "nhcxCode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9@._-]{2,99}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "isActive": {
                     "type": "boolean"
                   }
@@ -135471,6 +135515,12 @@
                         }
                       ]
                     },
+                    "nhcxCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "isActive": {
                       "type": "boolean"
                     },
@@ -135493,6 +135543,7 @@
                     "claimNote",
                     "creditDays",
                     "priceCategory",
+                    "nhcxCode",
                     "isActive",
                     "version"
                   ],
@@ -180257,7 +180308,10 @@
                             "enum": [
                               "razorpay",
                               "msg91",
-                              "whatsapp_cloud"
+                              "whatsapp_cloud",
+                              "dicomweb",
+                              "abdm",
+                              "nhcx"
                             ]
                           },
                           "isEnabled": {
@@ -180468,6 +180522,129 @@
                       "provider",
                       "phoneNumberId"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "dicomweb"
+                      },
+                      "baseUrl": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "format": "uri"
+                      },
+                      "viewerUrl": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "format": "uri"
+                      },
+                      "token": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "isEnabled": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "baseUrl",
+                      "viewerUrl"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "abdm"
+                      },
+                      "clientId": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 100
+                      },
+                      "clientSecret": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "hipId": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 100
+                      },
+                      "hipName": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 200
+                      },
+                      "hiuId": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 100
+                      },
+                      "cmId": {
+                        "default": "sbx",
+                        "type": "string",
+                        "enum": [
+                          "sbx",
+                          "abdm"
+                        ]
+                      },
+                      "isEnabled": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "clientId",
+                      "hipId",
+                      "hipName"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "nhcx"
+                      },
+                      "participantCode": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 100
+                      },
+                      "username": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 200
+                      },
+                      "password": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "privateKey": {
+                        "type": "string",
+                        "minLength": 100,
+                        "maxLength": 10000
+                      },
+                      "isEnabled": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "participantCode",
+                      "username"
+                    ]
                   }
                 ]
               }
@@ -180487,7 +180664,10 @@
                       "enum": [
                         "razorpay",
                         "msg91",
-                        "whatsapp_cloud"
+                        "whatsapp_cloud",
+                        "dicomweb",
+                        "abdm",
+                        "nhcx"
                       ]
                     },
                     "isEnabled": {
@@ -180635,7 +180815,8 @@
                                 "appointments:read",
                                 "visits:read",
                                 "bills:read",
-                                "appointments:write"
+                                "appointments:write",
+                                "lab_results:write"
                               ]
                             }
                           },
@@ -180714,7 +180895,8 @@
                         "appointments:read",
                         "visits:read",
                         "bills:read",
-                        "appointments:write"
+                        "appointments:write",
+                        "lab_results:write"
                       ]
                     }
                   },
@@ -180758,7 +180940,8 @@
                           "appointments:read",
                           "visits:read",
                           "bills:read",
-                          "appointments:write"
+                          "appointments:write",
+                          "lab_results:write"
                         ]
                       }
                     },
@@ -180849,7 +181032,8 @@
                           "appointments:read",
                           "visits:read",
                           "bills:read",
-                          "appointments:write"
+                          "appointments:write",
+                          "lab_results:write"
                         ]
                       }
                     },
@@ -182425,6 +182609,3856 @@
           "External API v1"
         ]
       }
+    },
+    "/api/fhir/r4/metadata": {
+      "get": {
+        "operationId": "FhirController_metadata",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "CapabilityStatement of the read API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resourceType": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resourceType"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FHIR R4"
+        ],
+        "x-permission": "patient:view"
+      }
+    },
+    "/api/fhir/r4/Patient/{id}/$everything": {
+      "get": {
+        "operationId": "FhirController_everything",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "_type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Everything of a patient the caller may read, as a searchset Bundle (with referenced resources)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resourceType": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resourceType"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FHIR R4"
+        ],
+        "x-permission": "patient:view"
+      }
+    },
+    "/api/fhir/r4/{type}/{id}": {
+      "get": {
+        "operationId": "FhirController_read",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resourceType": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resourceType"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FHIR R4"
+        ],
+        "x-permission": "patient:view"
+      }
+    },
+    "/api/fhir/r4/{type}": {
+      "get": {
+        "operationId": "FhirController_search",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "patient",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search a patient’s resources of one type (`?patient=`), as a searchset Bundle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resourceType": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resourceType"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FHIR R4"
+        ],
+        "x-permission": "patient:view"
+      }
+    },
+    "/api/v1/lab/analyzers": {
+      "get": {
+        "operationId": "LabAnalyzersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Analyzers at the branches the caller works in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "branch": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "codeMap": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          },
+                          "isActive": {
+                            "type": "boolean"
+                          },
+                          "lastMessageAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "branch",
+                          "code",
+                          "name",
+                          "codeMap",
+                          "isActive",
+                          "lastMessageAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Laboratory interface"
+        ],
+        "x-permission": "lab:process"
+      },
+      "post": {
+        "operationId": "LabAnalyzersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branchId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9][A-Z0-9-]{1,19}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "codeMap": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
+                    }
+                  },
+                  "isActive": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "branchId",
+                  "code",
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Register an analyzer with its code map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "codeMap": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "lastMessageAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "branch",
+                    "code",
+                    "name",
+                    "codeMap",
+                    "isActive",
+                    "lastMessageAt",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Laboratory interface"
+        ],
+        "x-permission": "investigation_definition:edit"
+      }
+    },
+    "/api/v1/lab/analyzers/{id}": {
+      "patch": {
+        "operationId": "LabAnalyzersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "codeMap": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
+                    }
+                  },
+                  "isActive": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Edit an analyzer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "codeMap": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "lastMessageAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "branch",
+                    "code",
+                    "name",
+                    "codeMap",
+                    "isActive",
+                    "lastMessageAt",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Laboratory interface"
+        ],
+        "x-permission": "investigation_definition:edit"
+      }
+    },
+    "/api/v1/lab/analyzers/{id}/messages": {
+      "get": {
+        "operationId": "LabAnalyzersController_messages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HL7 messages received from the analyzer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "messageControlId": {
+                            "type": "string"
+                          },
+                          "specimenNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "entered",
+                              "partial",
+                              "unmatched",
+                              "duplicate"
+                            ]
+                          },
+                          "summary": {
+                            "type": "object",
+                            "properties": {
+                              "entered": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "skipped": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "reason"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "entered",
+                              "skipped"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "receivedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "messageControlId",
+                          "specimenNumber",
+                          "outcome",
+                          "summary",
+                          "receivedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Laboratory interface"
+        ],
+        "x-permission": "lab:process"
+      },
+      "post": {
+        "operationId": "LabAnalyzersController_receive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000000
+                  }
+                },
+                "required": [
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upload an HL7 ORU^R01 result message; matching results are entered for verification (IO-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "entered",
+                        "partial",
+                        "unmatched",
+                        "duplicate"
+                      ]
+                    },
+                    "messageControlId": {
+                      "type": "string"
+                    },
+                    "specimenNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "entered": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orderId": {
+                            "type": "string"
+                          },
+                          "orderNumber": {
+                            "type": "string"
+                          },
+                          "resultId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "entered"
+                            ]
+                          },
+                          "values": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "orderId",
+                          "orderNumber",
+                          "resultId",
+                          "status",
+                          "values"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ack": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "outcome",
+                    "messageControlId",
+                    "specimenNumber",
+                    "entered",
+                    "skipped",
+                    "ack"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Laboratory interface"
+        ],
+        "x-permission": "lab:process"
+      }
+    },
+    "/api/v1/lab/analyzers/{id}/worklist": {
+      "get": {
+        "operationId": "LabAnalyzersController_worklist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ORM^O01 work list of the samples waiting for the analyzer (HL7 text)"
+          }
+        },
+        "tags": [
+          "Laboratory interface"
+        ],
+        "x-permission": "lab:process"
+      }
+    },
+    "/api/ext/v1/lab/analyzers/{code}/messages": {
+      "post": {
+        "operationId": "ExternalLabController_receive",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000000
+                  }
+                },
+                "required": [
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "HL7 ORU^R01 results from analyzer middleware, entered for verification (IO-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "entered",
+                        "partial",
+                        "unmatched",
+                        "duplicate"
+                      ]
+                    },
+                    "messageControlId": {
+                      "type": "string"
+                    },
+                    "specimenNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "entered": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orderId": {
+                            "type": "string"
+                          },
+                          "orderNumber": {
+                            "type": "string"
+                          },
+                          "resultId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "entered"
+                            ]
+                          },
+                          "values": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "orderId",
+                          "orderNumber",
+                          "resultId",
+                          "status",
+                          "values"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ack": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "outcome",
+                    "messageControlId",
+                    "specimenNumber",
+                    "entered",
+                    "skipped",
+                    "ack"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "External API v1"
+        ]
+      }
+    },
+    "/api/v1/imaging/orders/{id}/study": {
+      "get": {
+        "operationId": "ImagingController_study",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The radiology order’s study and viewer link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderId": {
+                      "type": "string"
+                    },
+                    "accessionNumber": {
+                      "type": "string"
+                    },
+                    "studyInstanceUid": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "linkedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "viewerUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "archiveConnected": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "orderId",
+                    "accessionNumber",
+                    "studyInstanceUid",
+                    "linkedAt",
+                    "viewerUrl",
+                    "archiveConnected"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Image archive"
+        ],
+        "x-permission": "order:view"
+      },
+      "post": {
+        "operationId": "ImagingController_link",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Find the order’s study in the archive by accession number and link it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderId": {
+                      "type": "string"
+                    },
+                    "accessionNumber": {
+                      "type": "string"
+                    },
+                    "studyInstanceUid": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "linkedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "viewerUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "archiveConnected": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "orderId",
+                    "accessionNumber",
+                    "studyInstanceUid",
+                    "linkedAt",
+                    "viewerUrl",
+                    "archiveConnected"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Image archive"
+        ],
+        "x-permission": "radiology:perform"
+      }
+    },
+    "/api/v1/abdm/patients/{id}": {
+      "get": {
+        "operationId": "AbdmController_patient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The patient’s ABHA, its verification and care contexts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": {
+                      "type": "boolean"
+                    },
+                    "abhaNumber": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifierId": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "verification": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "document",
+                                    "abdm"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "verifiedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "identifierId",
+                            "value",
+                            "verification",
+                            "verifiedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "abhaAddress": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifierId": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "verification": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "document",
+                                    "abdm"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "verifiedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "identifierId",
+                            "value",
+                            "verification",
+                            "verifiedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "careContexts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "display": {
+                            "type": "string"
+                          },
+                          "hiTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "linkStatus": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "requested",
+                              "linked",
+                              "failed"
+                            ]
+                          },
+                          "linkError": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "linkedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "encounterId",
+                          "reference",
+                          "display",
+                          "hiTypes",
+                          "linkStatus",
+                          "linkError",
+                          "linkedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "connected",
+                    "abhaNumber",
+                    "abhaAddress",
+                    "careContexts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "patient:view"
+      }
+    },
+    "/api/v1/abdm/patients/{id}/abha/verify-document": {
+      "post": {
+        "operationId": "AbdmController_verifyDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identifierId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "identifierId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Record that staff saw the patient’s ABHA card or app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": {
+                      "type": "boolean"
+                    },
+                    "abhaNumber": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifierId": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "verification": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "document",
+                                    "abdm"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "verifiedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "identifierId",
+                            "value",
+                            "verification",
+                            "verifiedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "abhaAddress": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifierId": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "verification": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "document",
+                                    "abdm"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "verifiedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "identifierId",
+                            "value",
+                            "verification",
+                            "verifiedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "careContexts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "display": {
+                            "type": "string"
+                          },
+                          "hiTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "linkStatus": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "requested",
+                              "linked",
+                              "failed"
+                            ]
+                          },
+                          "linkError": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "linkedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "encounterId",
+                          "reference",
+                          "display",
+                          "hiTypes",
+                          "linkStatus",
+                          "linkError",
+                          "linkedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "connected",
+                    "abhaNumber",
+                    "abhaAddress",
+                    "careContexts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "patient:edit"
+      }
+    },
+    "/api/v1/abdm/patients/{id}/abha/otp": {
+      "post": {
+        "operationId": "AbdmController_requestOtp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "abhaNumber": {
+                    "type": "string",
+                    "pattern": "^\\d{2}-?\\d{4}-?\\d{4}-?\\d{4}$"
+                  }
+                },
+                "required": [
+                  "abhaNumber"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Send an ABDM OTP to the mobile number linked to the ABHA number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "txnId": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "txnId",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "patient:edit"
+      }
+    },
+    "/api/v1/abdm/patients/{id}/abha/otp/verify": {
+      "post": {
+        "operationId": "AbdmController_verifyOtp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "txnId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "otp": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "txnId",
+                  "otp"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verify the ABHA with the OTP; the ABHA number and address are recorded as verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "abhaNumber": {
+                      "type": "string"
+                    },
+                    "abhaAddress": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mismatches": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "name",
+                          "sex",
+                          "birth_year"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "abhaNumber",
+                    "abhaAddress",
+                    "mismatches"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "patient:edit"
+      }
+    },
+    "/api/v1/abdm/patients/{id}/care-contexts/link": {
+      "post": {
+        "operationId": "AbdmController_link",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link the patient’s visits to their ABHA (HIP-initiated linking)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": {
+                      "type": "boolean"
+                    },
+                    "abhaNumber": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifierId": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "verification": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "document",
+                                    "abdm"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "verifiedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "identifierId",
+                            "value",
+                            "verification",
+                            "verifiedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "abhaAddress": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifierId": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "verification": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "document",
+                                    "abdm"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "verifiedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "identifierId",
+                            "value",
+                            "verification",
+                            "verifiedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "careContexts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "display": {
+                            "type": "string"
+                          },
+                          "hiTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "linkStatus": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "requested",
+                              "linked",
+                              "failed"
+                            ]
+                          },
+                          "linkError": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "linkedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "encounterId",
+                          "reference",
+                          "display",
+                          "hiTypes",
+                          "linkStatus",
+                          "linkError",
+                          "linkedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "connected",
+                    "abhaNumber",
+                    "abhaAddress",
+                    "careContexts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "patient:edit"
+      }
+    },
+    "/api/v1/abdm/patients/{id}/consent-requests": {
+      "get": {
+        "operationId": "AbdmController_consentRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consent requests for the patient’s records elsewhere",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "abhaAddress": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "enum": [
+                              "CAREMGT",
+                              "BTG",
+                              "PUBHLTH",
+                              "HPAYMT",
+                              "DSRCH",
+                              "PATRQT"
+                            ]
+                          },
+                          "hiTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "dateFrom": {
+                            "type": "string"
+                          },
+                          "dateTo": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "requested",
+                              "granted",
+                              "denied",
+                              "expired",
+                              "revoked",
+                              "failed"
+                            ]
+                          },
+                          "error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "consents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "role": {
+                                  "type": "string",
+                                  "enum": [
+                                    "hip",
+                                    "hiu"
+                                  ]
+                                },
+                                "consentId": {
+                                  "type": "string"
+                                },
+                                "patient": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "uhid": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "uhid"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "abhaAddress": {
+                                  "type": "string"
+                                },
+                                "hipId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "granted",
+                                    "denied",
+                                    "revoked",
+                                    "expired"
+                                  ]
+                                },
+                                "purpose": {
+                                  "type": "string"
+                                },
+                                "hiTypes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "dateFrom": {
+                                  "type": "string"
+                                },
+                                "dateTo": {
+                                  "type": "string"
+                                },
+                                "dataEraseAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "careContexts": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "patientReference": {
+                                        "type": "string"
+                                      },
+                                      "careContextReference": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "patientReference",
+                                      "careContextReference"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "fetchedAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "records": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "createdAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "role",
+                                "consentId",
+                                "patient",
+                                "abhaAddress",
+                                "hipId",
+                                "status",
+                                "purpose",
+                                "hiTypes",
+                                "dateFrom",
+                                "dateTo",
+                                "dataEraseAt",
+                                "careContexts",
+                                "fetchedAt",
+                                "records",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patientId",
+                          "abhaAddress",
+                          "purpose",
+                          "hiTypes",
+                          "dateFrom",
+                          "dateTo",
+                          "expiresAt",
+                          "status",
+                          "error",
+                          "consents",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "abdm:request"
+      },
+      "post": {
+        "operationId": "AbdmController_requestConsent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purpose": {
+                    "default": "CAREMGT",
+                    "type": "string",
+                    "enum": [
+                      "CAREMGT",
+                      "BTG",
+                      "PUBHLTH",
+                      "HPAYMT",
+                      "DSRCH",
+                      "PATRQT"
+                    ]
+                  },
+                  "hiTypes": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "OPConsultation",
+                        "Prescription",
+                        "DiagnosticReport",
+                        "DischargeSummary",
+                        "ImmunizationRecord",
+                        "HealthDocumentRecord",
+                        "WellnessRecord"
+                      ]
+                    }
+                  },
+                  "dateFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "dateTo": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "hiTypes",
+                  "dateFrom",
+                  "dateTo",
+                  "expiresAt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ask the patient (through ABDM) for consent to fetch their records from other providers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "patientId": {
+                      "type": "string"
+                    },
+                    "abhaAddress": {
+                      "type": "string"
+                    },
+                    "purpose": {
+                      "type": "string",
+                      "enum": [
+                        "CAREMGT",
+                        "BTG",
+                        "PUBHLTH",
+                        "HPAYMT",
+                        "DSRCH",
+                        "PATRQT"
+                      ]
+                    },
+                    "hiTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "dateFrom": {
+                      "type": "string"
+                    },
+                    "dateTo": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "requested",
+                        "granted",
+                        "denied",
+                        "expired",
+                        "revoked",
+                        "failed"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "consents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "hip",
+                              "hiu"
+                            ]
+                          },
+                          "consentId": {
+                            "type": "string"
+                          },
+                          "patient": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "uhid": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "uhid"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "abhaAddress": {
+                            "type": "string"
+                          },
+                          "hipId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "granted",
+                              "denied",
+                              "revoked",
+                              "expired"
+                            ]
+                          },
+                          "purpose": {
+                            "type": "string"
+                          },
+                          "hiTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "dateFrom": {
+                            "type": "string"
+                          },
+                          "dateTo": {
+                            "type": "string"
+                          },
+                          "dataEraseAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "careContexts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "patientReference": {
+                                  "type": "string"
+                                },
+                                "careContextReference": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "patientReference",
+                                "careContextReference"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "fetchedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "role",
+                          "consentId",
+                          "patient",
+                          "abhaAddress",
+                          "hipId",
+                          "status",
+                          "purpose",
+                          "hiTypes",
+                          "dateFrom",
+                          "dateTo",
+                          "dataEraseAt",
+                          "careContexts",
+                          "fetchedAt",
+                          "records",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "patientId",
+                    "abhaAddress",
+                    "purpose",
+                    "hiTypes",
+                    "dateFrom",
+                    "dateTo",
+                    "expiresAt",
+                    "status",
+                    "error",
+                    "consents",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "abdm:request"
+      }
+    },
+    "/api/v1/abdm/consents/{id}/records": {
+      "get": {
+        "operationId": "AbdmController_records",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Records received under a consent (read-only, until its erase time)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "careContextReference": {
+                            "type": "string"
+                          },
+                          "receivedAt": {
+                            "type": "string"
+                          },
+                          "bundle": {
+                            "type": "object",
+                            "properties": {
+                              "resourceType": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "resourceType"
+                            ],
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "careContextReference",
+                          "receivedAt",
+                          "bundle"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "abdm:request"
+      }
+    },
+    "/api/v1/abdm/consents": {
+      "get": {
+        "operationId": "AbdmController_consents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Consent artefacts received (HIP) and granted to our requests (HIU)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "hip",
+                              "hiu"
+                            ]
+                          },
+                          "consentId": {
+                            "type": "string"
+                          },
+                          "patient": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "uhid": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "uhid"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "abhaAddress": {
+                            "type": "string"
+                          },
+                          "hipId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "granted",
+                              "denied",
+                              "revoked",
+                              "expired"
+                            ]
+                          },
+                          "purpose": {
+                            "type": "string"
+                          },
+                          "hiTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "dateFrom": {
+                            "type": "string"
+                          },
+                          "dateTo": {
+                            "type": "string"
+                          },
+                          "dataEraseAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "careContexts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "patientReference": {
+                                  "type": "string"
+                                },
+                                "careContextReference": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "patientReference",
+                                "careContextReference"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "fetchedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "role",
+                          "consentId",
+                          "patient",
+                          "abhaAddress",
+                          "hipId",
+                          "status",
+                          "purpose",
+                          "hiTypes",
+                          "dateFrom",
+                          "dateTo",
+                          "dataEraseAt",
+                          "careContexts",
+                          "fetchedAt",
+                          "records",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "abdm:view"
+      }
+    },
+    "/api/v1/abdm/transfers": {
+      "get": {
+        "operationId": "AbdmController_transfers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Log of records shared, refused and received (IO-01)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "consentId": {
+                            "type": "string"
+                          },
+                          "direction": {
+                            "type": "string",
+                            "enum": [
+                              "sent",
+                              "received"
+                            ]
+                          },
+                          "transactionId": {
+                            "type": "string"
+                          },
+                          "careContexts": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "entryCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "delivered",
+                              "failed",
+                              "refused",
+                              "stored"
+                            ]
+                          },
+                          "error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "consentId",
+                          "direction",
+                          "transactionId",
+                          "careContexts",
+                          "entryCount",
+                          "outcome",
+                          "error",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ABDM"
+        ],
+        "x-permission": "abdm:view"
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/hip/token/on-generate-token": {
+      "post": {
+        "operationId": "AbdmBridgeController_onLinkToken",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Link token for HIP-initiated linking"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/link/on_carecontext": {
+      "post": {
+        "operationId": "AbdmBridgeController_onCareContext",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Result of linking care contexts"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/consent/request/hip/notify": {
+      "post": {
+        "operationId": "AbdmBridgeController_hipNotify",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Consent artefact notified to the HIP"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/hip/health-information/request": {
+      "post": {
+        "operationId": "AbdmBridgeController_hipRequest",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Request for health information under a consent (IO-01)"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/hiu/consent/request/on-init": {
+      "post": {
+        "operationId": "AbdmBridgeController_hiuOnInit",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Consent request accepted by the consent manager"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/hiu/consent/request/notify": {
+      "post": {
+        "operationId": "AbdmBridgeController_hiuNotify",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The patient’s decision on a consent request"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/hiu/consent/on-fetch": {
+      "post": {
+        "operationId": "AbdmBridgeController_hiuOnFetch",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Details of a granted consent artefact"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/api/v3/hiu/health-information/on-request": {
+      "post": {
+        "operationId": "AbdmBridgeController_hiuOnRequest",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Transaction of a request for health information"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/abdm-bridge/{tenantId}/{token}/data-push": {
+      "post": {
+        "operationId": "AbdmBridgeController_dataPush",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Encrypted health information pushed by an HIP"
+          }
+        },
+        "tags": [
+          "ABDM bridge"
+        ]
+      }
+    },
+    "/api/v1/claims/{id}/fhir": {
+      "get": {
+        "operationId": "NhcxController_claimBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The claim as an NHCX claim bundle (FHIR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resourceType": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resourceType"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ],
+        "x-permission": "insurance:view"
+      }
+    },
+    "/api/v1/preauthorizations/{id}/fhir": {
+      "get": {
+        "operationId": "NhcxController_preauthBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pre-authorization as an NHCX bundle (FHIR)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resourceType": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resourceType"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ],
+        "x-permission": "insurance:view"
+      }
+    },
+    "/api/v1/claims/{id}/nhcx": {
+      "get": {
+        "operationId": "NhcxController_claimSubmissions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Submissions of the claim to the exchange",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "use": {
+                            "type": "string",
+                            "enum": [
+                              "claim",
+                              "preauthorization"
+                            ]
+                          },
+                          "claimId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "preauthorizationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "recipientCode": {
+                            "type": "string"
+                          },
+                          "correlationId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "submitted",
+                              "failed",
+                              "responded"
+                            ]
+                          },
+                          "error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "response": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "outcome": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "disposition": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "approvedMinor": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "preAuthRef": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "outcome",
+                                  "disposition",
+                                  "approvedMinor",
+                                  "preAuthRef"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "submittedAt": {
+                            "type": "string"
+                          },
+                          "respondedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "use",
+                          "claimId",
+                          "preauthorizationId",
+                          "recipientCode",
+                          "correlationId",
+                          "status",
+                          "error",
+                          "response",
+                          "submittedAt",
+                          "respondedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ],
+        "x-permission": "insurance:view"
+      },
+      "post": {
+        "operationId": "NhcxController_submitClaim",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Submit the claim to the payer through the exchange",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "use": {
+                      "type": "string",
+                      "enum": [
+                        "claim",
+                        "preauthorization"
+                      ]
+                    },
+                    "claimId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "preauthorizationId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recipientCode": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "submitted",
+                        "failed",
+                        "responded"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "response": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "outcome": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "disposition": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "approvedMinor": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "preAuthRef": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "outcome",
+                            "disposition",
+                            "approvedMinor",
+                            "preAuthRef"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submittedAt": {
+                      "type": "string"
+                    },
+                    "respondedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "use",
+                    "claimId",
+                    "preauthorizationId",
+                    "recipientCode",
+                    "correlationId",
+                    "status",
+                    "error",
+                    "response",
+                    "submittedAt",
+                    "respondedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ],
+        "x-permission": "claim:manage"
+      }
+    },
+    "/api/v1/preauthorizations/{id}/nhcx": {
+      "get": {
+        "operationId": "NhcxController_preauthSubmissions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Submissions of the pre-authorization to the exchange",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "use": {
+                            "type": "string",
+                            "enum": [
+                              "claim",
+                              "preauthorization"
+                            ]
+                          },
+                          "claimId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "preauthorizationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "recipientCode": {
+                            "type": "string"
+                          },
+                          "correlationId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "submitted",
+                              "failed",
+                              "responded"
+                            ]
+                          },
+                          "error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "response": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "outcome": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "disposition": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "approvedMinor": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "preAuthRef": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "outcome",
+                                  "disposition",
+                                  "approvedMinor",
+                                  "preAuthRef"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "submittedAt": {
+                            "type": "string"
+                          },
+                          "respondedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "use",
+                          "claimId",
+                          "preauthorizationId",
+                          "recipientCode",
+                          "correlationId",
+                          "status",
+                          "error",
+                          "response",
+                          "submittedAt",
+                          "respondedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ],
+        "x-permission": "insurance:view"
+      },
+      "post": {
+        "operationId": "NhcxController_submitPreauth",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Submit the pre-authorization to the payer through the exchange",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "use": {
+                      "type": "string",
+                      "enum": [
+                        "claim",
+                        "preauthorization"
+                      ]
+                    },
+                    "claimId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "preauthorizationId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recipientCode": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "submitted",
+                        "failed",
+                        "responded"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "response": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "outcome": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "disposition": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "approvedMinor": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "preAuthRef": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "outcome",
+                            "disposition",
+                            "approvedMinor",
+                            "preAuthRef"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submittedAt": {
+                      "type": "string"
+                    },
+                    "respondedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "use",
+                    "claimId",
+                    "preauthorizationId",
+                    "recipientCode",
+                    "correlationId",
+                    "status",
+                    "error",
+                    "response",
+                    "submittedAt",
+                    "respondedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ],
+        "x-permission": "preauth:manage"
+      }
+    },
+    "/api/v1/nhcx-bridge/{tenantId}/{token}/claim/on_submit": {
+      "post": {
+        "operationId": "NhcxBridgeController_claim",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The payer’s answer to a claim"
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ]
+      }
+    },
+    "/api/v1/nhcx-bridge/{tenantId}/{token}/preauth/on_submit": {
+      "post": {
+        "operationId": "NhcxBridgeController_preauth",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The payer’s answer to a pre-authorization"
+          }
+        },
+        "tags": [
+          "Insurance exchange"
+        ]
+      }
     }
   },
   "info": {
@@ -182443,7 +186477,12 @@
         "type": "http"
       }
     },
-    "schemas": {}
+    "schemas": {
+      "Body": {
+        "type": "object",
+        "properties": {}
+      }
+    }
   },
   "security": [
     {

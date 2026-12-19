@@ -28,6 +28,8 @@ export const payerSchema = z.object({
   creditDays: z.number().int(),
   /** Patient category whose tariffs price visits billed to this payer (R15-2). */
   priceCategory: ref.nullable(),
+  /** Phase 16D: participant code on the National Health Claims Exchange. */
+  nhcxCode: z.string().nullable(),
   isActive: z.boolean(),
   version: z.number().int(),
 });
@@ -48,6 +50,11 @@ const payerFields = {
   claimNote: z.string().trim().max(1000).nullable(),
   creditDays: z.number().int().min(0).max(365),
   priceCategoryId: z.uuid().nullable(),
+  nhcxCode: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9@._-]{2,99}$/, 'The participant code given by the exchange.')
+    .nullable(),
 };
 export const createPayerSchema = z.object({
   code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/, 'Letters, digits and hyphens, up to 20.'),
@@ -61,6 +68,7 @@ export const createPayerSchema = z.object({
   claimNote: payerFields.claimNote.default(null),
   creditDays: payerFields.creditDays.default(30),
   priceCategoryId: payerFields.priceCategoryId.default(null),
+  nhcxCode: payerFields.nhcxCode.default(null),
 });
 export type CreatePayerInput = z.infer<typeof createPayerSchema>;
 export const updatePayerSchema = z

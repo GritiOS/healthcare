@@ -1,7 +1,7 @@
 # Phase 16 – Analytics, Enterprise, Integrations & Production Readiness
 
 Status: **Approved 2026-12-18** (product owner's standing approval to complete the roadmap; routine choices follow the
-recommended option); **16A, 16B and 16C done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
+recommended option); **16A–16D done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
 (ABDM), the compliance parts of AD (break-glass, retention), the enterprise parts of B and C, and the items earlier
 phases deferred to Phase 16
 
@@ -166,6 +166,22 @@ Rules: IO-01 nothing is shared with ABDM without a valid consent artefact; every
 are never verified automatically. AC-D1 FHIR read and export · AC-D2 ABDM linking and sharing in the sandbox · AC-D3
 laboratory interface · AC-D4 image links · AC-D5 claim bundles · AC-D6 permissions, isolation, entitlement · AC-D7
 browser test.
+
+### Part D – implementation notes
+
+- **ABHA** numbers and addresses stay patient identifiers (Phase 05); 16D records how each was verified (card seen by
+  staff, or an ABDM OTP with the profile's differences shown).
+- **Care contexts** are visits with signed records of a patient with a verified ABHA; the reference is the visit
+  number. They are linked when staff ask or when a visit finishes (outbox handler `abdm`).
+- **IO-01**: the consent artefact is the authority for sharing; staff permissions and the sensitive-record policy
+  govern staff access, not the patient's consented share. Each visit is shared as one NRCeS document per HI type
+  consented and held, in the consent's dates, encrypted with the ABDM (Fidelius) scheme.
+- **Gateway paths** (HIE-CM v3, ABHA v3, NHCX) are kept together in `modules/interop/domain/gateways.ts` for sandbox
+  certification; callbacks arrive at the facility's bridge address (organization id and a random token).
+- **IO-02**: analyzer results are entered for verification; results posted by middleware with an API key stay drafts
+  because an entered result needs a member of staff.
+- **FHIR** maps records as they are: the organization's own codes for services and lab parameters, LOINC only for the
+  vital signs the platform records.
 
 ## 9. Part E – routine choices, rules and acceptance criteria
 

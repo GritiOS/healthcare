@@ -43,6 +43,8 @@ interface FieldSpec {
   hint?: string;
   /** Template maps are edited as lines `notification.template = value`. */
   map?: 'text' | 'whatsapp';
+  /** A secret of several lines (a PEM key). */
+  multiline?: boolean;
 }
 const PROVIDERS: { provider: IntegrationProvider; title: string; intro: string; fields: FieldSpec[] }[] = [
   {
@@ -86,6 +88,56 @@ const PROVIDERS: { provider: IntegrationProvider; title: string; intro: string; 
         label: 'Templates',
         map: 'whatsapp',
         hint: 'One per line: notification.template = template_name:language',
+      },
+    ],
+  },
+  {
+    provider: 'dicomweb',
+    title: 'Image archive (DICOMweb)',
+    intro:
+      'Radiology orders find their study in your archive by accession number (the order number) and open it in the archive’s viewer.',
+    fields: [
+      {
+        key: 'baseUrl',
+        label: 'DICOMweb address (QIDO-RS/WADO-RS)',
+        hint: 'For example https://pacs.example.in/dicom-web',
+      },
+      { key: 'viewerUrl', label: 'Viewer address', hint: 'Use {study} where the study instance UID goes' },
+      { key: 'token', label: 'Access token (if the archive needs one)', secret: true },
+    ],
+  },
+  {
+    provider: 'abdm',
+    title: 'ABDM (sandbox until certified)',
+    intro:
+      'ABHA verification, linking visits to ABHA and sharing records under the patient’s consent. Register the callback address as the facility’s bridge URL with ABDM.',
+    fields: [
+      { key: 'clientId', label: 'Client ID' },
+      { key: 'clientSecret', label: 'Client secret', secret: true },
+      { key: 'hipId', label: 'HIP ID (facility id)' },
+      { key: 'hipName', label: 'Facility name' },
+      {
+        key: 'hiuId',
+        label: 'HIU ID (to request records)',
+        hint: 'Leave empty if you do not request records',
+      },
+      { key: 'cmId', label: 'Consent manager', hint: 'sbx in the sandbox, abdm in production' },
+    ],
+  },
+  {
+    provider: 'nhcx',
+    title: 'Claims exchange (NHCX)',
+    intro:
+      'Pre-authorizations and claims sent to payers through the National Health Claims Exchange after onboarding. The callback address receives the payers’ answers.',
+    fields: [
+      { key: 'participantCode', label: 'Participant code' },
+      { key: 'username', label: 'User name' },
+      { key: 'password', label: 'Password', secret: true },
+      {
+        key: 'privateKey',
+        label: 'Private key (PEM, registered with the exchange)',
+        secret: true,
+        multiline: true,
       },
     ],
   },
@@ -133,7 +185,9 @@ function ProviderCard({ spec, saved }: { spec: (typeof PROVIDERS)[number]; saved
         const v = values[f.key] ?? '';
         if (f.secret) {
           if (v) body[f.key] = v;
-        } else body[f.key] = f.map ? textToMap(v, f.map) : v;
+        } else if (f.map) body[f.key] = textToMap(v, f.map);
+        // Optional settings left empty are left out.
+        else if (v.trim()) body[f.key] = v.trim();
       }
       return api.request('/api/v1/integrations/credentials', { method: 'PUT', body });
     },
@@ -196,7 +250,17 @@ function ProviderCard({ spec, saved }: { spec: (typeof PROVIDERS)[number]; saved
             }
           >
             {(p) =>
-              f.map ? (
+              f.multiline ? (
+                <textarea
+                  id={p.id}
+                  aria-describedby={p['aria-describedby']}
+                  rows={4}
+                  autoComplete="off"
+                  className="block w-full rounded-md px-3 py-2 font-mono text-xs ring-1 ring-slate-300"
+                  value={values[f.key] ?? ''}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                />
+              ) : f.map ? (
                 <textarea
                   id={p.id}
                   aria-describedby={p['aria-describedby']}
@@ -251,6 +315,7 @@ const SCOPE_LABEL: Record<ApiScope, string> = {
   'visits:read': 'Read visits',
   'bills:read': 'Read bills',
   'appointments:write': 'Book appointments',
+  'lab_results:write': 'Post lab results (analyzer middleware)',
 };
 
 function ApiClientsCard() {
@@ -565,7 +630,7 @@ export function IntegrationsPage() {
     <>
       <PageHeader
         title="Integrations"
-        description="Connect payment, SMS and WhatsApp providers, and let other systems use your data through keys and webhooks. Secrets are stored encrypted and never shown again."
+        description="Connect payment, SMS and WhatsApp providers, the image archive, ABDM and the claims exchange, and let other systems use your data through keys and webhooks. Secrets are stored encrypted and never shown again."
       />
       {PROVIDERS.map((p) => (
         <ProviderCard

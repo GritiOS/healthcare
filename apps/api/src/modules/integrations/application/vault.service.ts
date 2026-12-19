@@ -16,13 +16,21 @@ const SECRET_FIELDS: Record<IntegrationProvider, string[]> = {
   razorpay: ['keySecret', 'webhookSecret'],
   msg91: ['authKey'],
   whatsapp_cloud: ['accessToken', 'appSecret'],
+  dicomweb: ['token'],
+  abdm: ['clientSecret'],
+  nhcx: ['password', 'privateKey'],
 };
 /** Secrets a provider needs before it can be used. */
 const REQUIRED: Record<IntegrationProvider, string[]> = {
   razorpay: ['keySecret', 'webhookSecret'],
   msg91: ['authKey'],
   whatsapp_cloud: ['accessToken'],
+  dicomweb: [],
+  abdm: ['clientSecret'],
+  nhcx: ['password', 'privateKey'],
 };
+/** Connection tests of providers whose calls live in other modules (Phase 16D), registered at start-up. */
+export type CredentialTester = (saved: Saved) => Promise<void>;
 const actorId = () => RequestContextStore.get()?.actor?.id ?? null;
 
 export interface Saved {
@@ -38,6 +46,7 @@ export interface Saved {
 @Injectable()
 export class CredentialsVault {
   private readonly cipher: FieldCipher;
+  private readonly testers = new Map<IntegrationProvider, CredentialTester>();
 
   constructor(
     private readonly audit: AuditService,
@@ -47,17 +56,30 @@ export class CredentialsVault {
     this.cipher = new FieldCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64'));
   }
 
+  registerTester(provider: IntegrationProvider, tester: CredentialTester): void {
+    this.testers.set(provider, tester);
+  }
+
+  /** The provider's address from configuration; the image archive's address is a saved setting instead. */
   base(provider: IntegrationProvider): string {
-    return {
+    const url = {
       razorpay: this.env.INTEGRATION_RAZORPAY_URL,
       msg91: this.env.INTEGRATION_MSG91_URL,
       whatsapp_cloud: this.env.INTEGRATION_WHATSAPP_URL,
-    }[provider].replace(/\/$/, '');
+      abdm: this.env.INTEGRATION_ABDM_URL,
+      nhcx: this.env.INTEGRATION_NHCX_URL ?? '',
+      dicomweb: '',
+    }[provider];
+    return url.replace(/\/$/, '');
   }
 
   callbackUrl(row: Pick<CredentialRow, 'provider' | 'tenantId' | 'callbackToken'>): string {
+    const api = this.env.API_PUBLIC_URL.replace(/\/$/, '');
+    // ABDM and NHCX call the facility's bridge address; their paths are appended by the protocol.
+    if (row.provider === 'abdm' || row.provider === 'nhcx')
+      return `${api}/api/v1/${row.provider}-bridge/${row.tenantId}/${row.callbackToken}`;
     const path = row.provider === 'whatsapp_cloud' ? 'whatsapp' : row.provider;
-    return `${this.env.API_PUBLIC_URL.replace(/\/$/, '')}/api/v1/integration-callbacks/${path}/${row.tenantId}/${row.callbackToken}`;
+    return `${api}/api/v1/integration-callbacks/${path}/${row.tenantId}/${row.callbackToken}`;
   }
 
   describe(row: CredentialRow): IntegrationCredential {
@@ -168,13 +190,17 @@ export class CredentialsVault {
     let message = 'Connected.';
     try {
       const s = saved.secrets;
-      if (provider === 'razorpay')
+      const tester = this.testers.get(provider);
+      if (tester) await tester(saved);
+      else if (provider === 'razorpay')
         await razorpay.test(this.base(provider), {
           keyId: String(saved.settings.keyId),
           keySecret: s.keySecret!,
         });
       else if (provider === 'msg91') await msg91.test(this.base(provider), s.authKey!);
-      else await whatsapp.test(this.base(provider), s.accessToken!, String(saved.settings.phoneNumberId));
+      else if (provider === 'whatsapp_cloud')
+        await whatsapp.test(this.base(provider), s.accessToken!, String(saved.settings.phoneNumberId));
+      else throw new ProviderError('no connection test is available');
     } catch (e) {
       ok = false;
       message = `Not connected: ${e instanceof ProviderError ? e.message : 'unexpected error'}.`;

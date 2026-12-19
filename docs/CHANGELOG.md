@@ -2,6 +2,33 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-19 – Phase 16D: interoperability
+
+### Added
+- Migration `0024_interop`: lab analyzers and their message log, ABDM care contexts, consent requests, consent
+  artefacts, sharing log and received records, NHCX submissions; how an ABHA identifier was verified; a radiology
+  order's study; the payer's NHCX participant code; vault providers `dicomweb`, `abdm`, `nhcx`; API scope
+  `lab_results:write`. Permissions `abdm:view`, `abdm:request`. Entitlement `feature.module.abdm`.
+- FHIR R4 read API (R16-40) at `/api/fhir/r4`: read, search by patient and `Patient/$everything` for twelve resource
+  types with NRCeS profiles, scoped like the application and logged as patient access.
+- ABDM (R16-41, sandbox): ABHA verification by card or OTP, care contexts per visit linked through the gateway,
+  consented sharing of encrypted NRCeS documents (IO-01) with a sharing log, and records requested from other
+  providers, shown read-only and erased when the consent ends.
+- Laboratory interface (R16-42): analyzers with code maps, HL7 v2 ORU^R01 results entered for verification and never
+  verified automatically (IO-02), ACKs, ORM^O01 work lists, and an API scope for analyzer middleware.
+- Image archive links (R16-43): a radiology order finds its study in the organization's DICOMweb archive by accession
+  number and opens it in the archive's viewer.
+- Claims exchange (R16-44): claim and pre-authorization bundles and their submission through NHCX, with the payer's
+  answer recorded.
+- Screens: Lab analyzers, ABDM, the patient's ABDM tab and FHIR export, the archive viewer on radiology reports, the
+  exchange card on pre-authorizations and claims, and the new connections on Integrations.
+- Tests: `interop.e2e.test.ts` (18, against local stand-ins), HL7 and encryption unit tests, browser test
+  `phase16d.spec.ts`.
+
+### Changed
+- JSON request bodies may be up to 10 MB (ABDM records, HL7 batches).
+- The Phase 15A browser test selects the payer code field by its exact label.
+
 ## 2026-12-19 – Phase 16C: integration platform
 
 ### Added
