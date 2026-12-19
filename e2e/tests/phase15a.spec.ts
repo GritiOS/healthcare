@@ -146,7 +146,11 @@ test.describe.serial('Phase 15A: insurance, TPA and claims', () => {
         doctorId: api.membershipId,
         departmentId: dept.id,
         bedId: bed.id,
-        admittedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        // Two hours ago, but within today in India, so that no bed day falls due (it is charged at midnight).
+        admittedAt: new Date(
+          Date.now() -
+            Math.max(0, Math.min(2 * 3_600_000, ((Date.now() + 5.5 * 3_600_000) % 86_400_000) - 60_000)),
+        ).toISOString(),
         consentObtained: true,
       },
     );

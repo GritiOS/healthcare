@@ -292,8 +292,9 @@ describe('AC-C2 API clients and the external API (R16-31)', () => {
       200,
       'availability',
     );
-    // A 15-minute slot two days ahead (slots run all day; India's offset is a whole number of slots).
-    const startsAt = new Date(Math.ceil((Date.now() + 2 * 86_400_000) / 900_000) * 900_000).toISOString();
+    // 10:00 in India two days ahead: always inside the doctor's hours, whatever time the test runs.
+    const day = new Date(Date.now() + 5.5 * 3_600_000 + 2 * 86_400_000).toISOString().slice(0, 10);
+    const startsAt = new Date(`${day}T10:00:00+05:30`).toISOString();
     const booked = await ext().post('/appointments', {
       branchId: tenant.branchId,
       doctorId: doc.membershipId,

@@ -1,7 +1,7 @@
 # Phase 16 – Analytics, Enterprise, Integrations & Production Readiness
 
 Status: **Approved 2026-12-18** (product owner's standing approval to complete the roadmap; routine choices follow the
-recommended option); **16A–16E done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
+recommended option); **16A–16F done 2026-12-19 (phase complete)** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
 (ABDM), the compliance parts of AD (break-glass, retention), the enterprise parts of B and C, and the items earlier
 phases deferred to Phase 16
 
@@ -226,6 +226,22 @@ summary sharing · AC-E6 permissions, isolation, entitlement · AC-E7 browser te
 
 AC-F1 load test results within budget · AC-F2 hardening checks in CI · AC-F3 ASVS checklist complete · AC-F4 restore
 and DR drill timed · AC-F5 monitoring and alerts · AC-F6 release checklist used for the release candidate.
+
+### Part F – implementation notes
+
+- **Request budgets** are a global guard after authentication: per user for signed-in calls, per address for public
+  pages and provider callbacks; API clients and devices keep their own per-key limits. Defaults in
+  SECURITY_COMPLIANCE.md §5; tests and browser tests raise them through settings.
+- **Metrics** are kept in memory per API process and read by Prometheus; the route label is the matched template, so
+  ids never become labels. Queue counts come from BullMQ for every queue found in Redis.
+- **CSP** lives in one function shared by the three apps' Vite configs; the browser test runs the production build of
+  the staff app under it, so a change that needs a looser policy fails CI.
+- **Backups** stay on the single VM's compose stack: a nightly script rather than a managed service, WAL archiving as an
+  overlay, rclone for the off-server copy. The drill and the migration rehearsal reuse the restore script.
+- **Load model**: about 15 requests a second at the peak hour of a 300-bed hospital (×1); runs at ×2 and ×4 show the
+  margin. Results are recorded per release in docs/performance/LOAD_TEST_RESULTS.md.
+- **ASVS** is assessed per section of ASVS 4.0.3 Level 2 with evidence; gaps are findings with owners, so the VAPT
+  starts from a known list.
 
 ## 11. Out of scope
 

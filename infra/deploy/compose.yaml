@@ -70,7 +70,10 @@ services:
       S3_BUCKET: ${S3_BUCKET:-}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
-    volumes: ['files:/data/files']
+      # Monitoring (R16-64): /metrics answers only this bearer token; the backup job's success time is reported.
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      BACKUP_STATUS_FILE: /backups/last-success
+    volumes: ['files:/data/files', 'backups:/backups:ro']
 
   worker:
     <<: *app
@@ -93,12 +96,26 @@ services:
     restart: unless-stopped
     depends_on: { postgres: { condition: service_healthy } }
     environment:
+      PGHOST: postgres
+      PGUSER: hms_migrator
       PGPASSWORD: ${MIGRATOR_DB_PASSWORD}
-    volumes: ['backups:/backups']
-    # Nightly compressed dump kept 14 days on the VM. Copy /backups off the VM (see DEPLOYMENT_STRATEGY.md §3a).
+      PGDATABASE: hms
+      BACKUP_DIR: /backups
+      FILES_DIR: /data/files
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      # Off-server copy and encryption (DEPLOYMENT_STRATEGY.md §3a): set both before real data.
+      RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
+      BACKUP_PASSPHRASE_FILE: ${BACKUP_PASSPHRASE_FILE:-}
+    volumes:
+      - 'backups:/backups'
+      - 'files:/data/files:ro'
+      - './backup:/opt/backup:ro'
+      - './secrets:/run/backup-secrets:ro'
+      - './rclone:/root/.config/rclone:ro'
+    # Nightly at about 02:00 IST (R16-63): dump, documents, checks, encryption, off-server copy, pruning, status file.
     command: >-
-      sh -c 'while true; do pg_dump -h postgres -U hms_migrator -d hms -Fc -f /backups/hms-$$(date +%Y%m%d-%H%M).dump &&
-      find /backups -name "hms-*.dump" -mtime +14 -delete; sleep 86400; done'
+      sh -c 'apk add --no-cache openssl rclone > /dev/null; while true; do /opt/backup/backup.sh || echo "backup failed";
+      sleep $$(( (86400 + 73800 - $$(date -u +%s) % 86400) % 86400 + 60 )); done'
 
 volumes:
   pgdata:

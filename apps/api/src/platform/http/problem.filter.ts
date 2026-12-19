@@ -42,6 +42,9 @@ export class ProblemFilter implements ExceptionFilter {
     if (appError.status >= 500) {
       this.logger.error({ err: exception, requestId: problem.requestId }, 'Unhandled error');
     }
+    const retryAfter = appError.extensions?.['retryAfter'];
+    if (appError.status === 429 && typeof retryAfter === 'number')
+      res.setHeader('Retry-After', String(retryAfter));
     res.status(appError.status).type('application/problem+json').json(problem);
   }
 

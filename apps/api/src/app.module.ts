@@ -36,6 +36,9 @@ import { EtagInterceptor } from './platform/http/etag.interceptor';
 import { IdempotencyInterceptor } from './platform/http/idempotency.interceptor';
 import { ProblemFilter } from './platform/http/problem.filter';
 import { RequestContextMiddleware } from './platform/http/request-context.middleware';
+import { RequestRateLimitGuard } from './platform/http/request-rate-limit.guard';
+import { HttpMetrics } from './platform/metrics/http-metrics';
+import { MetricsController } from './platform/metrics/metrics.controller';
 import { loggingModule } from './platform/logging';
 import { RedisModule } from './platform/redis';
 import { ScopesModule } from './platform/scopes';
@@ -86,10 +89,18 @@ export class AppModule implements NestModule {
         InteropModule,
         OperationsModule,
       ],
-      controllers: [HealthController, AuditController, PlatformAuditController, NotificationsController],
+      controllers: [
+        HealthController,
+        MetricsController,
+        AuditController,
+        PlatformAuditController,
+        NotificationsController,
+      ],
       providers: [
+        HttpMetrics,
         { provide: PERMISSION_RESOLVER, useExisting: AccessResolver },
         { provide: APP_GUARD, useClass: AuthenticationGuard },
+        { provide: APP_GUARD, useClass: RequestRateLimitGuard },
         { provide: APP_GUARD, useClass: RealmGuard },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },

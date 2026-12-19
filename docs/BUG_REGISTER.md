@@ -91,3 +91,29 @@ No bug in earlier work was found. One bug in the new 16E code was found by its b
 delivery: the Bank files screen asked for payroll runs and goods receipts without the branch and store the API
 requires, so both lists stayed empty. The screen now has a branch choice (and a store choice for vendor payments).
 
+## Found while building Phase 16F – production readiness ([review](phases/PHASE_16F_REVIEW.md))
+
+Two bugs in earlier work, both fixed in 16F:
+
+1. **Spreadsheet formulas in two 16E exports** (security, medium). The accounting CSV journal and the bank payment file
+   wrote names and narrations as they were, so a patient, employee or vendor named like `=HYPERLINK(…)` became a live
+   formula when the file was opened in a spreadsheet. Every other export already prefixed such cells. Found by the ASVS
+   review; fixed with unit tests (`vouchers.test.ts`).
+2. **Vulnerable email library** (security, high). nodemailer 8 had 3 high and 12 moderate advisories, so CI's
+   `pnpm audit --audit-level high` step would fail. Upgraded to 10.6.8; the audit is clean and email still reaches
+   Mailpit in the browser tests.
+
+Also improved: 429 responses now carry a `Retry-After` header (the time was only in the body).
+
+Four tests depended on the time of day (test fixes, not product bugs), found because the 16F checks ran around
+midnight India time:
+
+3. The 16C API client test booked "two days from now, rounded up to 15 minutes", which fell on 23:45 India time, the
+   end of the doctor's hours, when run between 23:30 and 23:45. It now books 10:00 India time two days ahead.
+4. The Phase 08 browser test books and checks in one of today's slots; after 23:30 India time none is left. It now
+   skips with a printed reason after 23:20 India time instead of failing.
+5. The Phase 14B browser test set a dose time 20 minutes ago; in the first 20 minutes after midnight that dose belongs to
+   yesterday's medicine chart. It now stays within today.
+6. The Phase 15A browser test admitted the patient two hours ago and expected no bed day; between midnight and 02:00
+   India time the stay crosses midnight, where a bed day is rightly charged. The admission now stays within today.
+

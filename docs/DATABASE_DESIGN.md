@@ -553,3 +553,4 @@ The feature `feature.module.abdm` is on by default; ABDM stays switched off unti
 | 16C | §6.22 | **Implemented** (`0023_integrations.sql`) |
 | 16D | §6.23 | **Implemented** (`0024_interop.sql`) |
 | 16E | §6.24 | **Implemented** (`0025_operations.sql`) |
+| 16F | — | No schema change (least-privilege roles verified by `production.e2e.test.ts`) |

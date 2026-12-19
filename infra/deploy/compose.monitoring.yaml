@@ -1,0 +1,39 @@
+# Monitoring overlay (R16-64): Prometheus, Alertmanager and node-exporter next to the stack.
+#   docker compose -f compose.yaml -f compose.monitoring.yaml up -d
+# Needs METRICS_TOKEN in .env, the same token in ./secrets/metrics_token, ../monitoring/alertmanager.yml filled in
+# (on-call address and SMTP) and the SMTP password in ./secrets/smtp_password. Nothing here is exposed publicly;
+# reach Prometheus (9090) and Alertmanager (9093) through an SSH tunnel.
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - '../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro'
+      - '../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro'
+      - './secrets/metrics_token:/etc/prometheus/metrics_token:ro'
+      - 'promdata:/prometheus'
+    ports: ['127.0.0.1:9090:9090']
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    command: ['--config.file=/etc/alertmanager/alertmanager.yml', '--storage.path=/alertmanager']
+    volumes:
+      - '../monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro'
+      - './secrets/smtp_password:/etc/alertmanager/smtp_password:ro'
+      - 'amdata:/alertmanager'
+    ports: ['127.0.0.1:9093:9093']
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    pid: host
+    command: ['--path.rootfs=/host']
+    volumes: ['/:/host:ro,rslave']
+
+volumes:
+  promdata:
+  amdata:

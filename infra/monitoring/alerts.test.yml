@@ -1,0 +1,80 @@
+# promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="hms-api"}'
+        values: '1 1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ApiDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: hms-api }
+            exp_annotations:
+              summary: The API is not answering its metrics scrape.
+              runbook: docs/RUNBOOK.md#api-down
+
+  - interval: 1m
+    input_series:
+      # 100 requests a minute, 5 of them server errors: 5% fails.
+      - series: 'hms_http_requests_total{method="GET",route="/api/v1/patients",status="200"}'
+        values: '0+95x20'
+      - series: 'hms_http_requests_total{method="GET",route="/api/v1/patients",status="500"}'
+        values: '0+5x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: More than 2% of requests fail with a server error.
+              runbook: docs/RUNBOOK.md#errors
+
+  - interval: 1m
+    input_series:
+      # Last backup 30 hours before the evaluation.
+      - series: 'hms_backup_last_success_timestamp_seconds'
+        values: '-108000x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: No successful backup in the last 26 hours.
+              runbook: docs/RUNBOOK.md#backups
+
+  - interval: 1m
+    input_series:
+      - series: 'hms_queue_jobs{queue="notifications-dispatch",state="waiting"}'
+        values: '600x20'
+      - series: 'hms_queue_jobs{queue="webhook-deliveries",state="waiting"}'
+        values: '3x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: QueueBacklog
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: notifications-dispatch }
+            exp_annotations:
+              summary: 'Queue notifications-dispatch has more than 500 jobs waiting.'
+              runbook: docs/RUNBOOK.md#queues
+
+  - interval: 1m
+    input_series:
+      # 95% of reads within 250 ms, the rest within 1 s: p95 is under the budget.
+      - series: 'hms_http_request_duration_seconds_bucket{kind="read",le="0.25"}'
+        values: '0+95x20'
+      - series: 'hms_http_request_duration_seconds_bucket{kind="read",le="0.5"}'
+        values: '0+97x20'
+      - series: 'hms_http_request_duration_seconds_bucket{kind="read",le="1"}'
+        values: '0+100x20'
+      - series: 'hms_http_request_duration_seconds_bucket{kind="read",le="+Inf"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: SlowReads
+        exp_alerts: []

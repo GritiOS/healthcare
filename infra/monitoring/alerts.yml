@@ -1,0 +1,115 @@
+# Alert rules (R16-64). Metrics come from the API's /metrics (hms_*, process_*, nodejs_*) and node-exporter (node_*).
+# Tested with: promtool test rules alerts.test.yml
+groups:
+  - name: hms-availability
+    rules:
+      - alert: ApiDown
+        expr: up{job="hms-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The API is not answering its metrics scrape.
+          runbook: docs/RUNBOOK.md#api-down
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(hms_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(hms_http_requests_total[5m])), 1e-9) > 0.02
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 2% of requests fail with a server error.
+          runbook: docs/RUNBOOK.md#errors
+      - alert: SlowReads
+        expr: histogram_quantile(0.95, sum by (le) (rate(hms_http_request_duration_seconds_bucket{kind="read"}[5m]))) > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 95% of reads take longer than the 500 ms budget.
+          runbook: docs/RUNBOOK.md#latency
+      - alert: SlowWrites
+        expr: histogram_quantile(0.95, sum by (le) (rate(hms_http_request_duration_seconds_bucket{kind="write"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 95% of writes take longer than the 1 s budget.
+          runbook: docs/RUNBOOK.md#latency
+
+  - name: hms-background-work
+    rules:
+      - alert: QueueBacklog
+        expr: max by (queue) (hms_queue_jobs{state="waiting"}) > 500
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Queue {{ $labels.queue }} has more than 500 jobs waiting.'
+          runbook: docs/RUNBOOK.md#queues
+      - alert: JobsFailing
+        expr: max by (queue) (delta(hms_queue_jobs{state="failed"}[15m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'Jobs in {{ $labels.queue }} failed in the last 15 minutes.'
+          runbook: docs/RUNBOOK.md#queues
+      - alert: OutboxStuck
+        expr: hms_outbox_oldest_pending_seconds > 300
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Events have waited more than 5 minutes to be published (notifications, webhooks, ABDM linking).
+          runbook: docs/RUNBOOK.md#outbox
+      - alert: DatabasePoolExhausted
+        expr: max by (pool) (hms_db_pool_connections{state="waiting"}) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Requests are waiting for a {{ $labels.pool }} database connection.'
+          runbook: docs/RUNBOOK.md#database
+
+  - name: hms-data-safety
+    rules:
+      - alert: BackupTooOld
+        expr: time() - hms_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: No successful backup in the last 26 hours.
+          runbook: docs/RUNBOOK.md#backups
+      - alert: DiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"} < 0.15
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Less than 15% free on {{ $labels.mountpoint }}.'
+          runbook: docs/RUNBOOK.md#disk
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Less than 10% of memory is available on the server.
+          runbook: docs/RUNBOOK.md#disk
+
+  - name: hms-security
+    rules:
+      - alert: SignInFailuresSpike
+        expr: sum(rate(hms_http_requests_total{route="/api/v1/auth/login",status=~"401|429"}[5m])) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Sign-in failures above one a second for 10 minutes (password guessing?).
+          runbook: docs/RUNBOOK.md#security
+      - alert: AccessDeniedSpike
+        expr: sum(rate(hms_http_requests_total{status="403"}[5m])) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Permission denials above two a second for 10 minutes.
+          runbook: docs/RUNBOOK.md#security
+      - alert: RateLimitedSpike
+        expr: sum(rate(hms_http_requests_total{status="429"}[5m])) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Many requests are being rate limited.
+          runbook: docs/RUNBOOK.md#security

@@ -3,6 +3,7 @@ import {
   balanced,
   bankCsv,
   billVoucher,
+  csvCell,
   creditNoteVoucher,
   depositVoucher,
   payrollVoucher,
@@ -162,5 +163,30 @@ describe('accounting vouchers (R16-50)', () => {
     ).toBe(
       'Beneficiary name,Account number,IFSC,Amount,Reference\r\nRavi Kumar,001234567890,HDFC0001234,25123.50,SALARY 2026-12\r\n',
     );
+  });
+});
+
+describe('CSV cells never carry a live spreadsheet formula', () => {
+  it('prefixes formula-like text and quotes what needs quoting', () => {
+    expect(csvCell('=HYPERLINK("http://x","click")')).toBe('"\'=HYPERLINK(""http://x"",""click"")"');
+    expect(csvCell('+91 98000')).toBe("'+91 98000");
+    expect(csvCell('-cmd')).toBe("'-cmd");
+    expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(csvCell('Kavya Reddy')).toBe('Kavya Reddy');
+    expect(csvCell('30000.00')).toBe('30000.00');
+    expect(csvCell('a,b')).toBe('"a,b"');
+  });
+
+  it('neutralises a hostile payee name in a bank file', () => {
+    const file = bankCsv([
+      {
+        name: '=cmd|"/c calc"!A1',
+        account: '001122334455',
+        ifsc: 'HDFC0001234',
+        amountMinor: 100,
+        reference: 'X',
+      },
+    ]);
+    expect(file.split('\r\n')[1]).toBe(`"'=cmd|""/c calc""!A1",001122334455,HDFC0001234,1.00,X`);
   });
 });

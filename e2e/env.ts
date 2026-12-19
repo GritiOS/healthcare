@@ -18,9 +18,11 @@ export const API_ENV: Record<string, string> = {
   WEB_APP_URL: 'http://localhost:5173',
   ADMIN_APP_URL: 'http://localhost:5174',
   BOOKING_APP_URL: 'http://localhost:5175',
-  CORS_ORIGINS: 'http://localhost:5173,http://localhost:5174',
+  CORS_ORIGINS: 'http://localhost:5173,http://localhost:5174,http://localhost:5183',
   COOKIE_SECURE: 'false',
   AUTH_IP_LIMIT_FACTOR: '1000',
+  RATE_LIMIT_USER_PER_MINUTE: '6000',
+  RATE_LIMIT_PUBLIC_PER_MINUTE: '100000',
   LOG_LEVEL: 'warn',
   STORAGE_DIR: '/tmp/hms-e2e-files',
   // Phase 16C: providers and webhook receivers are a local stand-in started by the browser test.

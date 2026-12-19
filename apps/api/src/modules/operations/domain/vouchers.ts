@@ -198,7 +198,15 @@ export const balanced = (v: Voucher) =>
   v.lines.reduce((n, l) => n + l.debitMinor, 0) === v.lines.reduce((n, l) => n + l.creditMinor, 0);
 
 const amount = (minor: number) => (minor / 100).toFixed(2);
-const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+/**
+ * A CSV cell: quoted when needed, and text that a spreadsheet would run as a formula (starting with =, +, -, @, a tab
+ * or a carriage return) prefixed with an apostrophe, as in the other report exports. Names and narrations come from
+ * users, so an export must never carry a live formula.
+ */
+export const csvCell = (v: string) => {
+  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 
 /** One line per ledger entry: date, voucher type and number, ledger, debit, credit, narration. */
 export function toCsv(vouchers: Voucher[], names: Record<string, string>): string {

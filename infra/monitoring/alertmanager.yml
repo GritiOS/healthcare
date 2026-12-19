@@ -1,0 +1,27 @@
+# Alertmanager (R16-64): alerts by email to the on-call address. Replace the placeholders on the server before use
+# (Alertmanager does not read environment variables); keep the real file out of git.
+route:
+  receiver: on-call
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: on-call
+      repeat_interval: 1h
+
+receivers:
+  - name: on-call
+    email_configs:
+      - to: oncall@example.in
+        from: alerts@example.in
+        smarthost: smtp.example.in:587
+        auth_username: alerts@example.in
+        auth_password_file: /etc/alertmanager/smtp_password
+        send_resolved: true
+
+inhibit_rules:
+  # When the API is down, its other alerts are noise.
+  - source_matchers: ['alertname="ApiDown"']
+    target_matchers: ['severity="warning"']

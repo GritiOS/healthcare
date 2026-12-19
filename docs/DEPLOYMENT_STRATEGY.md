@@ -24,7 +24,8 @@ Real patient data never leaves production. Support reproduction uses synthetic d
 | TLS | Caddy on the VM (automatic certificates) | Only the API domain is exposed |
 | Email | Free SMTP tier | `SMTP_URL`, `MAIL_FROM`; appointment emails count against each organization's `limit.email_monthly` (D-15: SMS/WhatsApp later) |
 | Patient files | `files` volume at `/data/files` (`STORAGE_DRIVER=local`), encrypted with `DATA_ENCRYPTION_KEY` | Or `STORAGE_DRIVER=s3` with `S3_*` settings for any S3-compatible store |
-| Backups | `backup` service: nightly `pg_dump`, 14 days on the VM | Off-VM copy required before real data (§3a); the `files` volume is not in the dump and must be copied too |
+| Backups | `backup` service: nightly encrypted dump and documents (`backup/backup.sh`), 14 days on the VM, off-server copy with rclone | WAL archiving with `compose.wal.yaml` for the 15-minute RPO; procedures in [RUNBOOK.md](RUNBOOK.md) |
+| Monitoring | `compose.monitoring.yaml`: Prometheus, Alertmanager, node-exporter; the API's `/metrics` with `METRICS_TOKEN` | Alert rules in `infra/monitoring/alerts.yml`, tested with promtool |
 
 Verified locally on 2026-12-11: the stack boots, migrations and role provisioning run, the API answers over HTTPS
 through Caddy, the worker runs, and the first backup file is written.
@@ -50,8 +51,9 @@ Single-VM set-up (once per environment):
 
 ### 3a. Backups before real data (required)
 
-Copy `/backups` and the `files` volume to object storage in the same Indian region daily (for example with `rclone`), encrypt the copies,
-and test a restore. Until then the environment may hold synthetic data only.
+Set `BACKUP_RCLONE_REMOTE` (object storage in an Indian region, configured in `./rclone`) and
+`BACKUP_PASSPHRASE_FILE`, enable `compose.wal.yaml`, and run the DR drill from the off-server copy (RUNBOOK.md, "DR
+drill"). Until then the environment may hold synthetic data only.
 
 
 - Terraform modules in `infra/terraform/modules`; environment roots in `infra/terraform/envs/{dev,staging,prod}`.
@@ -98,7 +100,9 @@ flowchart LR
 ## 7. Backup and recovery
 
 As defined in [SECURITY_COMPLIANCE.md](SECURITY_COMPLIANCE.md) §9: RPO ≤ 15 min, RTO ≤ 4 h, quarterly restore
-tests, semi-annual DR drill, tenant-level logical export.
+tests, semi-annual DR drill, tenant-level logical export. Scripts: `infra/deploy/backup/` (`backup.sh`, `restore.sh`,
+`dr-drill.sh`, `rehearse-migration.sh`); results in [operations/DR_DRILL_LOG.md](operations/DR_DRILL_LOG.md).
+Releases follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
 ## 8. Monitoring and alerting
 
@@ -114,3 +118,9 @@ tests, semi-annual DR drill, tenant-level logical export.
 
 On-call rota and incident response runbook required before the first customer release, including CERT-In
 reporting timelines.
+
+Implemented for the single-VM plan (Phase 16F): the API's `/metrics` (requests by route and status, read and write
+latency histograms, job queues, outbox backlog, database pool, backup age, process) and 14 alert rules in
+`infra/monitoring/alerts.yml` (availability, error rate, latency budgets, queues, outbox, database pool, backup age,
+disk, memory, sign-in failures, permission denials, rate limiting), each linked to [RUNBOOK.md](RUNBOOK.md). Certificate
+expiry is handled by Caddy's automatic renewal; a blackbox probe is not set up.

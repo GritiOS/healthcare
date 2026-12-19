@@ -1,0 +1,13 @@
+# Secret scanning (R16-61). Default rules, plus the test settings files whose keys are fixed test values that never
+# protect real data (test/helpers/env.ts and e2e/env.ts).
+title = "hms gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixed test-only secrets"
+paths = [
+  '''apps/api/test/helpers/env\.ts''',
+  '''e2e/env\.ts''',
+]

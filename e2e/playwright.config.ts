@@ -31,6 +31,13 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
+      // Phase 16F: the built staff app with its production security headers (needs `pnpm build` first).
+      command: 'pnpm --filter @hms/web exec vite preview --port 5183 --strictPort',
+      url: 'http://localhost:5183',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
       command: 'pnpm --filter @hms/booking dev',
       url: 'http://localhost:5175',
       reuseExistingServer: false,

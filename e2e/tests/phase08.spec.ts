@@ -35,6 +35,12 @@ test.afterAll(() => {
 test.describe.serial('Phase 08: appointments', () => {
   test('desk booking, queue, online booking and linking the patient', async ({ page }) => {
     test.setTimeout(240_000);
+    // The test books and checks in one of today's slots; the doctor's last slot starts at 23:30 IST.
+    const istMinutes = Math.floor((Date.now() / 60_000 + 330) % 1440);
+    test.skip(
+      istMinutes >= 23 * 60 + 20,
+      'No slot is left today after 23:20 IST; this test runs at any other time.',
+    );
     await page.goto(`${WEB}/signup`);
     await page.getByLabel('I am a').selectOption('small_clinic');
     await page.getByLabel('Clinic or hospital name').fill(`Menon Clinic ${run}`);
