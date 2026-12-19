@@ -84,3 +84,10 @@ No bug in earlier work was found.
 
 No bug in earlier work was found. (The Phase 15A browser test now selects the payer code field by its exact label,
 because the new NHCX code field also matched; a test selector, not a product bug.)
+
+## Found while building Phase 16E – operations integrations ([review](phases/PHASE_16E_REVIEW.md))
+
+No bug in earlier work was found. One bug in the new 16E code was found by its browser test and fixed before
+delivery: the Bank files screen asked for payroll runs and goods receipts without the branch and store the API
+requires, so both lists stayed empty. The screen now has a branch choice (and a store choice for vendor payments).
+

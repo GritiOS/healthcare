@@ -179,6 +179,13 @@ export const MASTERS: Record<MasterResource, MasterDef> = {
       },
       { name: 'route', label: 'Route', kind: 'enum', options: routeSchema.options, optional: true },
       { name: 'manufacturer', label: 'Manufacturer', kind: 'text', optional: true },
+      {
+        name: 'barcode',
+        label: 'Barcode (GTIN/EAN)',
+        kind: 'text',
+        optional: true,
+        hint: 'Scanned at the pharmacy counter and in stores.',
+      },
       { name: 'schedule', label: 'Drug schedule', kind: 'enum', options: drugScheduleSchema.options },
       { name: 'taxCodeId', label: 'Tax code', kind: 'ref', resource: 'tax-codes', optional: true },
       {

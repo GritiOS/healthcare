@@ -51,6 +51,7 @@ import {
 } from './pages/enterprise';
 import { IntegrationsPage } from './pages/integrations';
 import { AbdmPage, LabInterfacePage } from './pages/interop';
+import { AccountingPage, BankFilesPage, DevicesPage } from './pages/operations';
 import { PayrollPage, PayrollRunPage } from './pages/payroll';
 import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
 import { IndentsPage, ItemsPage, TransfersPage } from './pages/stores';
@@ -252,6 +253,13 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Integrations', to: '/integrations', visible: access.has('integration:manage') },
     { label: 'Lab analyzers', to: '/lab-analyzers', visible: access.has('lab:process') },
     { label: 'ABDM', to: '/abdm', visible: access.has('abdm:view') },
+    { label: 'Accounting export', to: '/accounting', visible: access.has('accounting:export') },
+    { label: 'Bank files', to: '/bank-files', visible: access.has('bank_file:export') },
+    {
+      label: 'Attendance devices',
+      to: '/attendance-devices',
+      visible: access.has('biometric_device:manage'),
+    },
     { label: 'Data export', to: '/data-export', visible: access.organizationWide('organization:export') },
     { label: 'Subscription', to: '/subscription', visible: access.has('subscription:view') },
     {
@@ -510,6 +518,9 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/integrations', component: IntegrationsPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/lab-analyzers', component: LabInterfacePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/abdm', component: AbdmPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/accounting', component: AccountingPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/bank-files', component: BankFilesPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/attendance-devices', component: DevicesPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/data-export', component: DataExportPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/reports', component: ReportLibraryPage }),
   createRoute({

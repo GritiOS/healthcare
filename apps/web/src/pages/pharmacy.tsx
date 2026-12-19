@@ -18,6 +18,7 @@ import {
 } from '@hms/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { BarcodeScanBox } from './operations';
 import { BranchPicker, useBranchChoice } from './appointments';
 import { billParty, PaymentForm, RefundForm } from './billing';
 import { PatientPicker } from './patient-picker';
@@ -530,6 +531,19 @@ function CounterSaleForm({ storeId, onDone }: { storeId: string; onDone: (bill: 
       ) : (
         <PatientPicker selected={patient} onSelect={setPatient} />
       )}
+      <BarcodeScanBox
+        storeId={storeId}
+        onMedicine={(medicineId) =>
+          setRows((rs) => {
+            const hit = rs.find((r) => r.medicineId === medicineId);
+            if (hit)
+              return rs.map((r) => (r === hit ? { ...r, quantity: String(Number(r.quantity || 0) + 1) } : r));
+            const empty = rs.find((r) => !r.medicineId);
+            if (empty) return rs.map((r) => (r === empty ? { ...r, medicineId, quantity: '1' } : r));
+            return [...rs, { key: Math.max(...rs.map((r) => r.key)) + 1, medicineId, quantity: '1' }];
+          })
+        }
+      />
       <div className="grid gap-2">
         {rows.map((r, i) => (
           <div key={r.key} className="flex flex-wrap items-end gap-3">

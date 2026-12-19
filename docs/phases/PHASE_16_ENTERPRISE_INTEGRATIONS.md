@@ -1,7 +1,7 @@
 # Phase 16 – Analytics, Enterprise, Integrations & Production Readiness
 
 Status: **Approved 2026-12-18** (product owner's standing approval to complete the roadmap; routine choices follow the
-recommended option); **16A–16D done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
+recommended option); **16A–16E done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
 (ABDM), the compliance parts of AD (break-glass, retention), the enterprise parts of B and C, and the items earlier
 phases deferred to Phase 16
 
@@ -196,6 +196,22 @@ browser test.
 Rules: OP-01 exports never change the records they export. OP-02 a device punch outside employment is refused and
 logged. AC-E1 accounting export · AC-E2 bank files · AC-E3 biometric devices · AC-E4 barcode scanning · AC-E5 discharge
 summary sharing · AC-E6 permissions, isolation, entitlement · AC-E7 browser test.
+
+### Part E – implementation notes
+
+- **Vouchers** are built from the day books on the organization's local dates: a bill is a Sales voucher (patient or
+  payer receivable against income and output tax), a payment a Receipt (a payment from the deposit is a Journal
+  against advances), a payer settlement a Receipt with TDS and write-off lines, a goods receipt a Purchase and an
+  approved payroll run a Journal. Cancelled bills are left out. The export refuses to produce an unbalanced voucher.
+- **OP-01**: the export only reads; the log records what was exported and the preview flags a period exported before,
+  so a second import into the accounting software is a conscious choice.
+- **Bank files**: one CSV layout (name, account, IFSC, amount, reference) that bank portals accept for bulk upload;
+  vendor payments are one payee per vendor for the goods receipts chosen. Making the file does not mark anything paid.
+- **Devices** send the employee number enrolled on the device. Punches become attendance like the CSV import (first
+  in, last out; an out time only with a second punch); a manual absence, leave or half day is not overwritten.
+- **Barcodes**: a medicine's pack barcode is recorded on the medicine; a batch is found by its batch number. The
+  wristband carries the admission number; the check warns and does not block (the nurse decides).
+- **Discharge summary**: sent only once signed; email carries the PDF, WhatsApp a notice; ABDM linking reuses 16D.
 
 ## 10. Part F – routine choices and acceptance criteria
 

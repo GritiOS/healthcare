@@ -35,6 +35,8 @@ import { MedicalRecordsService } from './application/medical-records.service';
 import { MedicationService } from './application/medication.service';
 import { NursingService } from './application/nursing.service';
 import { WardSupplyService } from './application/ward-supply.service';
+import { DischargeShareService } from './application/discharge-share.service';
+import { InteropModule } from '../interop';
 import { WardsService } from './application/wards.service';
 
 /**
@@ -44,7 +46,7 @@ import { WardsService } from './application/wards.service';
  * review, deficiencies, record requests and releases.
  */
 @Module({
-  imports: [SettingsModule, PatientsModule, BillingModule, OpdModule, InventoryModule],
+  imports: [SettingsModule, PatientsModule, BillingModule, OpdModule, InventoryModule, InteropModule],
   controllers: [
     BedCategoriesController,
     WardsController,
@@ -73,6 +75,7 @@ import { WardsService } from './application/wards.service';
     NursingService,
     EmergencyService,
     MedicalRecordsService,
+    DischargeShareService,
   ],
   exports: [IpdJobs, BedHousekeeping],
 })

@@ -40,6 +40,7 @@ import { BranchPicker, useBranchChoice } from './appointments';
 import { ReasonDialog } from './common';
 import { DialogForm } from './ipd';
 import { useMedicines, type Medicine } from './prescribing';
+import { WristbandCheck } from './operations';
 
 /**
  * Phase 14B (docs/phases/PHASE_14_IPD_NURSING.md §8–§10): medication orders and the MAR, ward medicine supply,
@@ -190,6 +191,11 @@ function MedicationCard({ admission: a, open }: { admission: Admission; open: bo
       }
     >
       {mar.isError && <Alert>{errorMessage(mar.error)}</Alert>}
+      {record && (
+        <div className="mb-3">
+          <WristbandCheck admissionNumber={a.number} />
+        </div>
+      )}
       {!mar.data ? (
         <Loading />
       ) : !mar.data.orders.length ? (

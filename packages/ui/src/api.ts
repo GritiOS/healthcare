@@ -89,6 +89,11 @@ export class ApiClient {
     return (await this.send(path, {}, true, '*/*')).blob();
   }
 
+  /** A file made from a POSTed selection (for example a bank payment file). */
+  async blobPost(path: string, body: unknown): Promise<Blob> {
+    return (await this.send(path, { method: 'POST', body }, true, '*/*')).blob();
+  }
+
   get = <T>(path: string, query?: RequestOptions['query']) => this.request<T>(path, { query });
   post = <T>(path: string, body?: unknown, opts: Omit<RequestOptions, 'method' | 'body'> = {}) =>
     this.request<T>(path, { ...opts, method: 'POST', body: body ?? {} });

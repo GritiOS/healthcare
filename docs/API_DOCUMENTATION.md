@@ -835,3 +835,26 @@ Interoperability. ABDM needs `feature.module.abdm`, the laboratory interface `fe
 | GET | `/api/v1/claims/{id}/fhir` · `/api/v1/preauthorizations/{id}/fhir` | `insurance:view` | NHCX claim bundle |
 | GET · POST | `/api/v1/claims/{id}/nhcx` · `/api/v1/preauthorizations/{id}/nhcx` | `insurance:view` · `claim:manage` / `preauth:manage` | Submissions; POST sends through the exchange (needs the payer's `nhcxCode`) |
 | POST | `/api/v1/nhcx-bridge/{tenantId}/{token}/claim/on_submit` · `/preauth/on_submit` | public (bridge address) | The payer's answer as a JWE to the organization's key |
+
+### Phase 16E
+
+Operations integrations. Bank files for payroll and attendance devices need `feature.module.hr`.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET · PUT | `/api/v1/accounting/ledgers` | `accounting:export` (PUT organization-wide) | `{ledgers: {key: name}}`; keys never saved use their default name |
+| GET | `/api/v1/accounting/preview` | `accounting:export` | `?from&to&hospitalId?` (at most 366 days; hospital required for a hospital-scoped user): vouchers by type, totals, earlier exports of the period |
+| GET | `/api/v1/accounting/export` | `accounting:export` | As above with `format=csv\|tally`: the file; logged and audited; nothing else changes (OP-01) |
+| GET | `/api/v1/accounting/exports` | `accounting:export` | Export log |
+| GET | `/api/v1/payroll-runs/{id}/bank-file/preview` · `/bank-file` | `bank_file:export` (organization) | Approved runs only (409 otherwise); preview shows the last four digits; the file is CSV (name, account, IFSC, amount, reference) |
+| POST | `/api/v1/bank-files/vendor/preview` · `/bank-files/vendor` | `bank_file:export` (organization) | `{goodsReceiptIds}`: one payee per vendor; vendors without bank details are left out and listed |
+| GET | `/api/v1/bank-files` | `bank_file:export` | Bank file log |
+| GET · PUT | `/api/v1/vendors/{id}/bank` | `bank_file:export` | `{bankAccount, bankIfsc}` both or neither; reads give the last four digits |
+| GET · POST | `/api/v1/biometric-devices` | `biometric_device:manage` | POST `{branchId, code, name}` returns the device key once |
+| POST | `/api/v1/biometric-devices/{id}/deactivate` · `/activate` | `biometric_device:manage` | |
+| GET | `/api/v1/biometric-devices/{id}/punches` | `biometric_device:manage` | Punch log with outcomes and reasons |
+| POST | `/api/device/v1/punches` | device key (`Authorization: Bearer hmsdev_…`) | `{punches: [{employee, at}]}` (at most 1000): `{accepted, duplicates, refused[], days}`; 120 requests a minute per device |
+| GET | `/api/v1/stores/{id}/barcode` | `stock:view` | `?code=`: `{match: medicine\|batch\|none, medicine, batch}` with the batch to use first |
+| POST | `/api/v1/admissions/{id}/discharge-summary/share` | `discharge:initiate` | `{channels: [email, whatsapp], email?}`; the summary must be signed (409); `{data, abdm: linked\|not_applicable}` |
+| GET | `/api/v1/admissions/{id}/discharge-summary/shares` | `ipd:view` | Sharing log |
+

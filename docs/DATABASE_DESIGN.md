@@ -511,6 +511,20 @@ The feature `feature.module.api` (API clients and webhooks) is off by default an
 
 The feature `feature.module.abdm` is on by default; ABDM stays switched off until the organization saves its credentials.
 
+### 6.24 Operations integrations (Phase 16E — implemented in `migrations/0025_operations.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.accounting_ledgers` | The organization's name for each ledger key (one row per key); keys without a row use the default name |
+| `app.accounting_exports` | Insert-only log of exports: period (at most 366 days), hospital or the whole organization, format (`tally`, `csv`), vouchers, debit and credit totals |
+| `app.vendors` (changed) | `bank_account_enc` (encrypted), `bank_account_last4`, `bank_ifsc` |
+| `app.bank_files` | Insert-only log of bank files: kind (`payroll`, `vendor`), the payroll run or goods receipts, payees, total, payees left out |
+| `platform.biometric_devices` | An attendance device at a branch: code, name, key prefix and SHA-256 hash of its key, in use, last seen |
+| `app.biometric_punches` | Insert-only log of every punch received: employee number, time, outcome (`accepted`, `refused`, `duplicate`) with the reason, work date |
+| `app.attendance_entries` (changed) | Source `device` |
+| `app.medicines` (changed) | `barcode` (GTIN/EAN), unique within the organization |
+| `app.discharge_summary_shares` | Insert-only log of discharge summaries sent: admission, channel (`email`, `whatsapp`), recipient, by whom |
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -538,3 +552,4 @@ The feature `feature.module.abdm` is on by default; ABDM stays switched off unti
 | 16B | §6.21 | **Implemented** (`0022_enterprise.sql`) |
 | 16C | §6.22 | **Implemented** (`0023_integrations.sql`) |
 | 16D | §6.23 | **Implemented** (`0024_interop.sql`) |
+| 16E | §6.24 | **Implemented** (`0025_operations.sql`) |

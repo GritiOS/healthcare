@@ -64,6 +64,8 @@ import {
   wardListQuerySchema,
   wardListSchema,
   wardSchema,
+  dischargeShareListSchema,
+  shareDischargeSummarySchema,
 } from '@hms/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -76,6 +78,7 @@ import { ApiContract, Errors, IfMatchVersion, ZBody, ZQuery } from '../../../pla
 import { AllowWhenReadOnly } from '../../../platform/tenancy';
 import { AdmissionsService } from '../application/admissions.service';
 import { IpdPrintService } from '../application/ipd-print.service';
+import { DischargeShareService } from '../application/discharge-share.service';
 import { IpdReportsService } from '../application/ipd-reports.service';
 import { WardsService } from '../application/wards.service';
 
@@ -347,6 +350,7 @@ export class AdmissionsController extends IpdController {
     private readonly admissions: AdmissionsService,
     private readonly prints: IpdPrintService,
     private readonly reports: IpdReportsService,
+    private readonly shares: DischargeShareService,
   ) {
     super(db, entitlements);
   }
@@ -620,5 +624,31 @@ export class AdmissionsController extends IpdController {
   @ApiContract({ summary: 'Discharge summary PDF' })
   async summary(@Param('id', uuid) id: string, @Res({ passthrough: true }) res: Response) {
     return pdf(res, await this.tx((db, t) => this.prints.dischargeSummary(db, t, id)));
+  }
+
+  @Post(':id/discharge-summary/share')
+  @HttpCode(200)
+  @RequirePermission('discharge:initiate')
+  @ApiContract({
+    summary:
+      'Send the signed discharge summary to the patient by email (PDF) and WhatsApp; also to ABDM (R16-54)',
+    body: shareDischargeSummarySchema,
+    response: dischargeShareListSchema,
+  })
+  share(
+    @Param('id', uuid) id: string,
+    @ZBody(shareDischargeSummarySchema) body: z.infer<typeof shareDischargeSummarySchema>,
+  ) {
+    return this.tx((db, t) => this.shares.share(db, t, id, body));
+  }
+
+  @Get(':id/discharge-summary/shares')
+  @RequirePermission('ipd:view')
+  @ApiContract({
+    summary: 'When the discharge summary was sent, how and to whom',
+    response: dischargeShareListSchema,
+  })
+  shared(@Param('id', uuid) id: string) {
+    return this.tx((db) => this.shares.list(db, id));
   }
 }

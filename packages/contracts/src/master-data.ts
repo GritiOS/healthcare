@@ -231,6 +231,12 @@ export const createMedicineSchema = z.object({
   schedule: drugScheduleSchema.default('none'),
   taxCodeId: z.uuid().optional(),
   reference: codeReferenceInputSchema.optional(),
+  /** Phase 16E: the manufacturer's barcode (GTIN/EAN), scanned at counters and stores. */
+  barcode: z
+    .string()
+    .trim()
+    .regex(/^[0-9A-Za-z-]{4,40}$/, 'Letters, digits and hyphens, 4 to 40.')
+    .optional(),
 });
 export type CreateMedicineInput = z.infer<typeof createMedicineSchema>;
 export const updateMedicineSchema = partialUpdate({
@@ -240,6 +246,11 @@ export const updateMedicineSchema = partialUpdate({
   schedule: drugScheduleSchema,
   taxCodeId: z.uuid().nullable(),
   reference: codeReferenceInputSchema.nullable(),
+  barcode: z
+    .string()
+    .trim()
+    .regex(/^[0-9A-Za-z-]{4,40}$/, 'Letters, digits and hyphens, 4 to 40.')
+    .nullable(),
 });
 export const medicineSchema = masterBase.extend({
   genericName: z.string(),
@@ -251,6 +262,7 @@ export const medicineSchema = masterBase.extend({
   schedule: drugScheduleSchema,
   taxCodeId: z.string().nullable(),
   reference: codeReferenceSchema.nullable(),
+  barcode: z.string().nullable(),
 });
 export type Medicine = z.infer<typeof medicineSchema>;
 

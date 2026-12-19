@@ -591,3 +591,18 @@ Platform roles are never members of a tenant. Support access creates a temporary
   and used with `lab:process`; finding a study uses `radiology:perform`; claim and pre-authorization submissions use
   `claim:manage` and `preauth:manage`; image archive, ABDM and NHCX connections use `integration:manage`.
 - API scope `lab_results:write` stands for `lab:process`; middleware results stay drafts for the laboratory.
+
+## 33. Implementation status (Phase 16E)
+
+| Permission | Granted by default to |
+|---|---|
+| `accounting:export` (ledger names, accounting export) | Hospital Owner, Hospital Admin, Accountant |
+| `bank_file:export` (bank files, vendor bank details) | Hospital Owner, Hospital Admin |
+| `biometric_device:manage` (attendance devices and their punches) | Hospital Owner, Hospital Admin, HR Manager |
+
+- An accountant scoped to a hospital exports that hospital only; the whole organization and the ledger names need
+  organization scope. Bank files need organization scope.
+- Barcode lookup uses `stock:view` on the store's branch; sending a discharge summary uses `discharge:initiate` and
+  its log `ipd:view`. The wristband check is part of the medicine chart (`mar:record`).
+- Devices authenticate with their own key (not a user); a device acts only for its branch.
+

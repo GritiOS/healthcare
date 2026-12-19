@@ -7,6 +7,7 @@ import { Errors } from '../../../platform/http';
 import { PdfService, PdfWriter } from '../../../platform/pdf';
 import { CashDay } from '../../billing';
 import { AdmissionsService } from './admissions.service';
+import { type AdmissionRow } from '../infrastructure/schema';
 import { IpdSource } from './ipd-source';
 
 const when = (iso: string | null, timeZone: string) =>
@@ -178,6 +179,24 @@ export class IpdPrintService {
     if (!s) throw Errors.notFound('Discharge summary');
     const l = await this.letterhead(db, a.branchId);
     return {
+      fileName: `discharge-summary-${a.number.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`,
+      bytes: await this.pdf.render('A4', { title: `Discharge summary ${a.number}` }, (w) => {
+        this.draw(w, l, a, s, tz);
+      }),
+    };
+  }
+
+  /** The signed discharge summary as a PDF for sending to the patient (R16-54); the caller has checked access. */
+  async signedSummaryPdf(db: Db, tenantId: string, row: AdmissionRow) {
+    const a = await this.admissions.one(db, row);
+    const s = await this.source.dischargeSummary(db, a.encounter.id);
+    if (!s || s.status !== 'final') return null;
+    const tz = await this.cashDay.timeZone(db, tenantId, a.branchId);
+    const l = await this.letterhead(db, a.branchId);
+    return {
+      a,
+      summaryId: s.id,
+      hospital: l.hospital,
       fileName: `discharge-summary-${a.number.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`,
       bytes: await this.pdf.render('A4', { title: `Discharge summary ${a.number}` }, (w) => {
         this.draw(w, l, a, s, tz);

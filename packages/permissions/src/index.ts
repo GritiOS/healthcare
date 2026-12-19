@@ -151,6 +151,9 @@ export const TENANT_PERMISSIONS = {
   'integration:manage': 'Integration credentials, API clients, webhooks and payment links',
   'abdm:view': 'ABDM care contexts, consents received and the log of records shared',
   'abdm:request': 'Request records from other providers through ABDM and read those received',
+  'accounting:export': 'Ledger names and the accounting export of day books (Tally XML, CSV journal)',
+  'bank_file:export': 'Bank payment files for approved payroll and vendor payments; vendor bank details',
+  'biometric_device:manage': 'Register attendance devices and see their punches',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -577,6 +580,7 @@ export const ROLE_TEMPLATES = {
       'insurance:view',
       'claim:manage',
       'claim:settle',
+      'accounting:export',
     ],
   },
   insurance_executive: {
@@ -731,6 +735,7 @@ export const ROLE_TEMPLATES = {
       'leave:approve',
       'payroll:view',
       'payroll:manage',
+      'biometric_device:manage',
     ],
   },
   privacy_officer: {

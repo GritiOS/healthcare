@@ -287,7 +287,7 @@ export const attendanceEntrySchema = z.object({
   outAt: z.string().nullable(),
   lateMinutes: z.number().int(),
   overtimeMinutes: z.number().int(),
-  source: z.enum(['manual', 'import']),
+  source: z.enum(['manual', 'import', 'device']),
   note: z.string().nullable(),
   version: z.number().int(),
 });

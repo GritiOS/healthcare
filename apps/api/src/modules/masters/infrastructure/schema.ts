@@ -82,6 +82,7 @@ export const medicines = app.table('medicines', {
   refVersionId: uuid('ref_version_id'),
   refCode: text('ref_code'),
   refDisplay: text('ref_display'),
+  barcode: text('barcode'),
 });
 export const diagnosisTerms = app.table('diagnosis_terms', {
   ...masterColumns(),

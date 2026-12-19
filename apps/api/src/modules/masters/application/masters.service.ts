@@ -216,11 +216,12 @@ export class MastersService {
             refVersionId: ref?.versionId ?? null,
             refCode: ref?.code ?? null,
             refDisplay: ref?.display ?? null,
+            barcode: i.barcode ?? null,
           };
         },
         update: async (i, _b, c) => {
           if (i.taxCodeId) await c.ref(taxCodes, i.taxCodeId, 'taxCodeId', 'Tax code');
-          const out = pick(i, ['brandName', 'route', 'manufacturer', 'schedule', 'taxCodeId']);
+          const out = pick(i, ['brandName', 'route', 'manufacturer', 'schedule', 'taxCodeId', 'barcode']);
           if (i.reference !== undefined) {
             const ref = i.reference
               ? await c.terminology.reference(c.db, 'drug_reference', i.reference, 'reference')
@@ -253,9 +254,19 @@ export class MastersService {
             schedule: r.schedule,
             taxCodeId: r.taxCodeId,
             reference: refs[n],
+            barcode: r.barcode,
           }));
         },
-        audited: ['brandName', 'route', 'manufacturer', 'schedule', 'taxCodeId', 'refCode', 'isActive'],
+        audited: [
+          'brandName',
+          'route',
+          'manufacturer',
+          'schedule',
+          'taxCodeId',
+          'refCode',
+          'barcode',
+          'isActive',
+        ],
       },
       'diagnosis-terms': {
         table: diagnosisTerms,

@@ -45,6 +45,7 @@ import { addDays, browserToday, dateTimeIn, longDate } from '../lib/time';
 import { BranchPicker, useBranchChoice } from './appointments';
 import { ReasonDialog } from './common';
 import { PatientPicker } from './patient-picker';
+import { DischargeShareButton } from './operations';
 import { ageText, SEX_LABEL } from './patients';
 import { FrequenciesCard, InpatientCare } from './nursing';
 import { IssueBillForm } from './billing';
@@ -1091,6 +1092,9 @@ export function AdmissionPage({ id }: { id: string }) {
                 >
                   Print discharge summary
                 </Button>
+                <span className="ml-2">
+                  <DischargeShareButton admissionId={id} />
+                </span>
               </div>
             )}
           </Card>

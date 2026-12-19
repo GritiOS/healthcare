@@ -96,7 +96,7 @@ export const attendance = app.table('attendance', {
   outAt: ts('out_at'),
   lateMinutes: integer('late_minutes').notNull().default(0),
   overtimeMinutes: integer('overtime_minutes').notNull().default(0),
-  source: text('source').$type<'manual' | 'import'>().notNull(),
+  source: text('source').$type<'manual' | 'import' | 'device'>().notNull(),
   note: text('note'),
   ...standardColumns(),
 });

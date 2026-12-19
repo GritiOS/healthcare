@@ -2,6 +2,28 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-19 – Phase 16E: operations integrations
+
+### Added
+- Migration `0025_operations`: the organization's ledger names, the accounting export log, vendor bank details
+  (account encrypted), the bank file log, attendance devices (platform, key stored as a hash) and their punch log,
+  medicine barcodes, and the discharge summary sharing log. Attendance source `device`. Permissions
+  `accounting:export`, `bank_file:export`, `biometric_device:manage`.
+- Accounting export (R16-50): day books of bills, credit notes, payments, deposits, refunds, payer settlements with
+  TDS and write-offs, goods receipts and approved payroll as balanced vouchers, in Tally XML or a CSV journal, posted
+  to the organization's ledger names; each export is logged and a period exported before is flagged (OP-01).
+- Bank files (R16-51): approved payroll runs and chosen goods receipts as a bulk-payment CSV; account numbers are
+  decrypted only into the file and shown elsewhere as the last four digits; each file is logged and audited.
+- Attendance devices (R16-52): devices registered with a key shown once push punches to `/api/device/v1/punches`;
+  the first and last punch of a day become the attendance; punches outside employment are refused and logged (OP-02).
+- Barcode scanning (R16-53): a medicine's pack barcode (GTIN/EAN) or a batch number found in a store with the batch to
+  use first; scanning in the pharmacy counter sale; the wristband check before giving medicines.
+- Discharge summary sharing (R16-54): the signed summary emailed to the patient with the PDF (WhatsApp notice when set
+  up), logged, and announced to ABDM when the patient's ABHA is verified and ABDM is connected.
+- Screens: Accounting export, Bank files, Attendance devices; scan boxes on the counter sale and the medicine chart;
+  the barcode field on medicines; "Send summary to patient" on the admission.
+- Tests: `operations.e2e.test.ts` (9), voucher unit tests (3), browser test `phase16e.spec.ts`.
+
 ## 2026-12-19 – Phase 16D: interoperability
 
 ### Added
