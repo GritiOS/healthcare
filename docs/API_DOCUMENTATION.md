@@ -759,3 +759,28 @@ branches (AN-01), money from issued documents only (AN-02); no patient-identifia
 Each send is logged in `report_sends` and emailed to every recipient (template `analytics.report`) with the figures as
 text and the dashboard CSV attached. Scheduled emails never carry pay figures. While a plan has analytics turned off,
 due reports are not sent and their next run moves on.
+
+### Phase 16B
+
+Enterprise and security. Single sign-on needs `feature.module.sso` (Enterprise plan); the rest is available on every
+plan.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/auth/sso/start` | public | `{email, tenantId?}`: finds the organization by the email's domain and returns `redirectUrl` to its identity provider (authorization code with PKCE S256, state and nonce kept 10 minutes); `404` when no organization uses the domain |
+| POST | `/api/v1/auth/sso/callback` | public | `{code, state}` from the provider: the code is exchanged, the ID token's signature (provider keys), issuer, audience, expiry and nonce are checked, and the verified email must belong to an active member of the organization at one of its domains (EN-01); sets the refresh cookie like a password sign-in; MFA is the provider's |
+| GET · PUT | `/api/v1/sso-connection` | `sso:manage` (organization-wide) | `{issuer, clientId, clientSecret? (write-only), domains, passwordSignIn, isEnabled}`; the issuer must answer discovery; a domain used by another organization is `409 domain_taken`. With `passwordSignIn: false`, entering the organization from a password session answers `403 sso_required`, except for owners |
+| GET · POST · PATCH | `/api/v1/sensitive-rules[/{id}]` | `sensitive_record:configure` (organization-wide to change) | `{kind: department \| template \| diagnosis_code, departmentId \| templateId \| codePrefix, label}`; PATCH `If-Match`: `label`, `isActive` |
+| POST | `/api/v1/patients/{id}/break-glass` | `clinical_document:view` | `{reason}` (5–500): the caller reads the patient's restricted records for an hour; audited (`record_access.break_glass`) |
+| GET | `/api/v1/patients/{id}/record-access` | `patient:view` | The caller's open break-glass and archived-record access, and whether the record is archived |
+| POST | `/api/v1/patients/{id}/archived-access` | `patient:view` | `{reason}`: opens an archived record for 24 hours; audited |
+| GET · POST | `/api/v1/record-access?purpose,reviewed=no\|yes\|all` · `/record-access/{id}/review` | `privacy:review` (organization-wide) | Review `{outcome: appropriate \| inappropriate, note?}`, once, never by the person concerned |
+| GET · POST | `/api/v1/retention/due` · `/retention/archive` · `/retention/archived` · `/retention/archived/{patientId}/restore` | `retention:manage` | Due: patients past `retention.outpatientYears`, `inpatientYears` or `medicoLegalYears` from their last visit (the longest that applies; 0 = no limit), legal holds shown; archive `{patientIds, reason}` skips held, archived and not-due records; restore `{reason}` |
+| GET · POST | `/api/v1/organization/exports` · `/organization/exports/{id}/file` | `organization:export` (owner) | Patients, visits, clinical document index, bills and payments as CSV files in a ZIP, stored encrypted; downloadable for 24 hours (`409` after); audited; allowed in read-only subscription states (D-10) |
+| GET · POST | `/api/v1/configuration-copies` · `/configuration-copies/preview` | `configuration:copy` at both scopes | `{sourceType: hospital \| branch, sourceId, targetId, parts}`: settings and tariffs between hospitals or branches; departments, opening hours, upcoming holidays and shifts between branches. The preview lists what is added, changed or the same; the copy is logged |
+
+Clinical documents carry `restricted`: a sensitive record outside the caller's treating team (the visit's doctor, the
+author, staff assigned at the visit's department) comes without content, template, addenda or alerts, and amending,
+adding an addendum, marking it entered in error, printing or sharing it answers `403 break_glass_required`.
+Dispensing pharmacists keep reading prescriptions. Reading an archived patient answers `403 archived` until
+archived-record access is opened, and archived patients are left out of patient search.

@@ -38,6 +38,7 @@ import { diagnosisProblems, prescriptionAlerts } from '../domain/prescription';
 import { checkTemplateAnswers, contentHash, FieldProblem } from '../domain/rules';
 import { ClinicalDocumentRow, clinicalAddenda, clinicalDocuments } from '../infrastructure/schema';
 import { ClinicalSource, VisitInfo } from './clinical-source';
+import { SensitiveRecordsService } from './sensitive-records.service';
 
 const actorId = () => RequestContextStore.get()?.actor?.id ?? null;
 const me = () => {
@@ -114,6 +115,7 @@ export class ClinicalDocumentsService {
     private readonly patients: PatientsService,
     private readonly source: ClinicalSource,
     private readonly numbers: DocumentNumberService,
+    private readonly sensitive: SensitiveRecordsService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------ access
@@ -196,14 +198,51 @@ export class ClinicalDocumentsService {
           scopeId: b,
         }),
       );
+    // R16-22: sensitive records outside the caller's treating team show who and when, not what.
+    const restricted = await this.sensitive.restricted(db, rows);
     const alerts = new Map<string, PrescriptionAlert[]>();
-    for (const r of rows.filter((x) => x.kind === 'prescription' && x.status === 'draft'))
+    for (const r of rows.filter(
+      (x) => x.kind === 'prescription' && x.status === 'draft' && !restricted.has(x.id),
+    ))
       alerts.set(r.id, await this.alerts(db, r.patientId, r.content as PrescriptionContent));
     const mine = actorId();
     return rows.map((r) => {
       const visit = visits.get(r.encounterId);
       const t = r.templateVersionId ? templates.get(r.templateVersionId) : undefined;
       const vitals = r.kind === 'vitals' ? (r.content as Record<string, number>) : null;
+      if (restricted.has(r.id))
+        return {
+          id: r.id,
+          documentId: r.documentId,
+          versionNo: r.versionNo,
+          kind: r.kind,
+          title: 'Restricted record',
+          encounterId: r.encounterId,
+          encounterNumber: visit?.number ?? '',
+          serviceDate: visit?.serviceDate ?? '',
+          patientId: r.patientId,
+          branchId: r.branchId,
+          template: null,
+          content: {},
+          bmi: null,
+          flags: {},
+          recordedAt: r.recordedAt.toISOString(),
+          author: { id: r.authorMembershipId, name: names.get(r.authorMembershipId) ?? '' },
+          status: r.status,
+          amendReason: null,
+          signedAt: iso(r.signedAt),
+          contentSha256: null,
+          supersededAt: iso(r.supersededAt),
+          discardReason: null,
+          errorReason: null,
+          errorAt: iso(r.errorAt),
+          addenda: [],
+          documentNumber: r.documentNumber,
+          alerts: [],
+          isMine: false,
+          restricted: true,
+          version: r.version,
+        };
       return {
         id: r.id,
         documentId: r.documentId,
@@ -242,6 +281,7 @@ export class ClinicalDocumentsService {
         documentNumber: r.documentNumber,
         alerts: alerts.get(r.id) ?? [],
         isMine: r.authorMembershipId === mine,
+        restricted: false,
         version: r.version,
       };
     });
@@ -254,6 +294,7 @@ export class ClinicalDocumentsService {
   /** Current documents of a visit, drafts included (R10-11). Viewing is logged (CD-08). */
   async forVisit(db: Db, tenantId: string, encounterId: string, includeClosed = false) {
     const v = await this.visit(db, encounterId, 'clinical_document:view');
+    await this.patients.assertReadable(db, await this.patients.load(db, v.patientId));
     const rows = await db
       .select()
       .from(clinicalDocuments)
@@ -277,6 +318,7 @@ export class ClinicalDocumentsService {
   /** One document with every version (CD-03). */
   async get(db: Db, tenantId: string, id: string) {
     const { row, visit } = await this.load(db, id, 'clinical_document:view');
+    await this.patients.assertReadable(db, await this.patients.load(db, row.patientId));
     const versions = await db
       .select()
       .from(clinicalDocuments)
@@ -302,6 +344,7 @@ export class ClinicalDocumentsService {
     permission = 'clinical_document:view',
   ) {
     const patient = await this.patients.load(db, patientId);
+    await this.patients.assertReadable(db, patient);
     const filter = await this.access.listFilter(db, permission);
     if (!filter.all && !filter.branchIds.size && !filter.hospitalIds.size && !filter.departmentIds.size)
       throw Errors.permissionDenied();
@@ -761,6 +804,7 @@ export class ClinicalDocumentsService {
   /** CD-03: the next version, signed at once, with a reason; the previous version is kept as superseded. */
   async amend(db: Db, tenantId: string, id: string, version: number, input: AmendClinicalDocumentInput) {
     const { row, visit } = await this.load(db, id, 'clinical_document:view');
+    await this.sensitive.assertReadable(db, row);
     if (row.status !== 'final')
       throw Errors.invalidTransition('Only the current signed version can be amended.');
     this.assertAuthor(row);
@@ -815,6 +859,8 @@ export class ClinicalDocumentsService {
   /** Additional information on a signed version, by any clinician who writes notes at the branch (R10-6). */
   async addendum(db: Db, tenantId: string, id: string, text: string) {
     const { row, visit } = await this.load(db, id, 'clinical_document:write');
+    // R16-22: nobody adds to or voids a restricted record they have not opened.
+    await this.sensitive.assertReadable(db, row);
     if (row.status !== 'final') throw Errors.invalidTransition('Addenda go on the current signed version.');
     if (visit.status === 'entered_in_error')
       throw Errors.invalidTransition('The visit was entered in error.');
@@ -833,6 +879,7 @@ export class ClinicalDocumentsService {
   /** R10-9: a second person with `clinical_document:void` marks a signed document entered in error. */
   async enteredInError(db: Db, tenantId: string, id: string, version: number, reason: string) {
     const { row } = await this.load(db, id, 'clinical_document:void');
+    await this.sensitive.assertReadable(db, row);
     if (row.status !== 'final')
       throw Errors.invalidTransition('Only signed documents can be marked entered in error.');
     if (row.authorMembershipId === me())

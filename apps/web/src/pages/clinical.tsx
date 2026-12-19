@@ -53,6 +53,7 @@ import {
   PrescriptionView,
   VisitPrescription,
 } from './prescribing';
+import { RestrictedRecord } from './enterprise';
 
 /**
  * Phase 10 (docs/phases/PHASE_10_EMR.md): vitals, the consultation note, template notes and attachments on the
@@ -93,6 +94,7 @@ function vitalText(key: VitalKey, value: number, unit: ClinicalSettings['tempera
 }
 
 function VitalsLine({ doc, unit }: { doc: Doc; unit: ClinicalSettings['temperatureUnit'] }) {
+  if (doc.restricted) return <RestrictedRecord patientId={doc.patientId} compact />;
   const c = doc.content as Partial<Record<VitalKey, number>> & { note?: string };
   const parts: ReactNode[] = [];
   const flag = (k: string) =>
@@ -1055,6 +1057,7 @@ function NoteEditor({
 }
 
 export function NoteView({ doc }: { doc: Doc }) {
+  if (doc.restricted) return <RestrictedRecord patientId={doc.patientId} />;
   const sections = textSections(doc.kind);
   if (sections) return <TextSectionsView sections={sections} content={doc.content} />;
   if (doc.kind === 'diagnosis') return <DiagnosisView content={doc.content} />;
@@ -1190,7 +1193,7 @@ function NoteDocument({ ctx, doc }: { ctx: Ctx; doc: Doc }) {
           ))}
         </div>
       )}
-      {doc.status !== 'draft' && (
+      {doc.status !== 'draft' && !doc.restricted && (
         <div className="flex flex-wrap gap-1">
           {doc.status === 'final' && doc.isMine && access.has('clinical_document:write') && (
             <Button variant="ghost" onClick={() => setDialog('amend')}>

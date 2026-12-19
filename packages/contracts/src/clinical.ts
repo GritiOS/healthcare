@@ -355,6 +355,11 @@ export const clinicalDocumentSchema = z.object({
   alerts: z.array(prescriptionAlertSchema),
   /** True when the signed-in user wrote it. */
   isMine: z.boolean(),
+  /**
+   * R16-22: a sensitive record outside the caller's treating team. Content, template, addenda and alerts are left
+   * out until the caller declares a reason (break-glass).
+   */
+  restricted: z.boolean(),
   version: z.number().int(),
 });
 export type ClinicalDocument = z.infer<typeof clinicalDocumentSchema>;

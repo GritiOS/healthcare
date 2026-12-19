@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   createRoleSchema,
@@ -21,18 +21,22 @@ import {
   UpdateMembershipInput,
   updateRoleSchema,
   UpdateRoleInput,
+  ssoConnectionInputSchema,
+  ssoConnectionResponseSchema,
 } from '@hms/contracts';
 import { z } from 'zod';
 import { TenantApi } from '../../../platform/auth';
 import { RequirePermission } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import { DatabaseService, Db } from '../../../platform/database';
+import { EntitlementService } from '../../../platform/entitlements';
 import { ApiContract, IfMatchVersion, ZBody, ZQuery } from '../../../platform/http';
 import { MailService } from '../../../platform/mail';
 import { MembersService } from '../application/members.service';
 import { RolesService } from '../application/roles.service';
 import { SessionsService } from '../application/sessions.service';
 import { SupportAccessService } from '../application/support-access.service';
+import { SsoService } from '../application/sso.service';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
@@ -313,5 +317,48 @@ export class TenantSupportAccessController {
       this.support.decide(db, tenantId, id, decision, reason, version),
     );
     return this.support.toPublic(row);
+  }
+}
+
+/** R16-20: the organization's single sign-on connection (Enterprise plans; organization-wide `sso:manage`). */
+@ApiTags('Users & roles')
+@TenantApi()
+@Controller('api/v1/sso-connection')
+export class SsoConnectionController {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly entitlements: EntitlementService,
+    private readonly sso: SsoService,
+  ) {}
+
+  private async entitled(): Promise<string> {
+    const tenantId = RequestContextStore.requireTenantId();
+    await this.db.tenantTransaction(tenantId, (db) =>
+      this.entitlements.assertFeature(db, tenantId, 'module.sso'),
+    );
+    return tenantId;
+  }
+
+  @Get()
+  @RequirePermission('sso:manage')
+  @ApiContract({
+    summary:
+      'The OpenID Connect connection (the client secret is never returned) and the redirect address to register',
+    response: ssoConnectionResponseSchema,
+  })
+  async get() {
+    return this.sso.get(await this.entitled());
+  }
+
+  @Put()
+  @RequirePermission('sso:manage')
+  @ApiContract({
+    summary:
+      'Save the connection: issuer, client, secret (write-only), email domains, password sign-in policy',
+    body: ssoConnectionInputSchema,
+    response: ssoConnectionResponseSchema,
+  })
+  async put(@ZBody(ssoConnectionInputSchema) body: z.infer<typeof ssoConnectionInputSchema>) {
+    return this.sso.put(await this.entitled(), body);
   }
 }

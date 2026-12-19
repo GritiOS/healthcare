@@ -6,6 +6,7 @@ import {
   ForgotPasswordPage,
   Loading,
   LoginFlow,
+  SsoCallbackPage,
   NavItem,
   ResetPasswordPage,
   useAccess,
@@ -40,6 +41,14 @@ import { AmbulancePage, AssetPage, AssetsPage, HousekeepingPage } from './pages/
 import { AttendancePage, EmployeePage, EmployeesPage, HrSetupPage, LeavePage, RostersPage } from './pages/hr';
 import { MyHrPage } from './pages/my-hr';
 import { AnalyticsPage, ReportLibraryPage, ScheduledReportsPage } from './pages/analytics';
+import {
+  ConfigurationCopyPage,
+  DataExportPage,
+  RecordAccessPage,
+  RetentionPage,
+  SensitiveRecordsPage,
+  SsoSettingsPage,
+} from './pages/enterprise';
 import { PayrollPage, PayrollRunPage } from './pages/payroll';
 import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
 import { IndentsPage, ItemsPage, TransfersPage } from './pages/stores';
@@ -70,7 +79,14 @@ import { SupportAccessPage } from './pages/support';
 import { UserDetailPage, UsersPage } from './pages/users';
 import { VisitPage, VisitsPage, WorklistPage } from './pages/visits';
 
-const PUBLIC = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation'];
+const PUBLIC = [
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+  '/accept-invitation',
+  '/sso/callback',
+];
 
 /** Gate: public pages, sign-in, workplace choice, then the application shell. */
 function Root() {
@@ -222,6 +238,16 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
     { label: 'Users', to: '/users', visible: access.has('user:view') },
     { label: 'Roles', to: '/roles', visible: access.has('role:view') },
     { label: 'Audit log', to: '/audit', visible: access.has('audit:view') },
+    { label: 'Record access review', to: '/record-access', visible: access.has('privacy:review') },
+    {
+      label: 'Sensitive records',
+      to: '/sensitive-records',
+      visible: access.has('sensitive_record:configure'),
+    },
+    { label: 'Retention', to: '/retention', visible: access.has('retention:manage') },
+    { label: 'Copy configuration', to: '/configuration-copy', visible: access.has('configuration:copy') },
+    { label: 'Single sign-on', to: '/sso', visible: access.has('sso:manage') },
+    { label: 'Data export', to: '/data-export', visible: access.organizationWide('organization:export') },
     { label: 'Subscription', to: '/subscription', visible: access.has('subscription:view') },
     {
       label: 'Support access',
@@ -289,10 +315,16 @@ function SubscriptionBanner({ status, canView }: { status: string | null; canVie
 const rootRoute = createRootRoute({ component: Root });
 const tokenSearch = z.object({ token: z.string().catch('') });
 
+function SsoCallbackRoute() {
+  const navigate = useNavigate();
+  return <SsoCallbackPage onAuthenticated={() => void navigate({ to: '/' })} />;
+}
+
 function LoginRoute() {
   const navigate = useNavigate();
   return (
     <LoginFlow
+      sso
       onAuthenticated={() => void navigate({ to: '/' })}
       links={
         <span className="flex flex-col gap-1">
@@ -310,6 +342,7 @@ function LoginRoute() {
 
 const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginRoute }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/sso/callback', component: SsoCallbackRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignupPage }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -456,6 +489,20 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/my-hr', component: MyHrPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/analytics', component: AnalyticsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/record-access', component: RecordAccessPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/sensitive-records',
+    component: SensitiveRecordsPage,
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/retention', component: RetentionPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/configuration-copy',
+    component: ConfigurationCopyPage,
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/sso', component: SsoSettingsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/data-export', component: DataExportPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/reports', component: ReportLibraryPage }),
   createRoute({
     getParentRoute: () => rootRoute,

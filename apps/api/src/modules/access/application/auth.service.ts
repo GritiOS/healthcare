@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthStep, Me, SelectWorkplaceInput, Workplace } from '@hms/contracts';
-import { PLATFORM_ROLES, PlatformRole } from '@hms/permissions';
+import { OWNER_ROLE_KEY, PLATFORM_ROLES, PlatformRole } from '@hms/permissions';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { AccessTokenService } from '../../../platform/auth';
 import { AuditService } from '../../../platform/audit';
@@ -8,6 +8,7 @@ import { ENV, Env } from '../../../platform/config';
 import { RequestContextStore } from '../../../platform/context';
 import { FieldCipher, hashToken, randomToken, Totp } from '../../../platform/crypto';
 import { DatabaseService, Db, newId } from '../../../platform/database';
+import { EntitlementService } from '../../../platform/entitlements';
 import { AppError, Errors, RateLimitService } from '../../../platform/http';
 import { MailService } from '../../../platform/mail';
 import { SettingsService } from '../../../platform/settings';
@@ -62,6 +63,7 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly mail: MailService,
     private readonly templates: MailTemplates,
+    private readonly entitlements: EntitlementService,
     @Inject(ENV) private readonly env: Env,
   ) {
     this.cipher = new FieldCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64'));
@@ -160,8 +162,18 @@ export class AuthService {
     return this.startSession(user, meta, 'login.mfa');
   }
 
-  private async startSession(user: UserRow, meta: ClientMeta, event = 'login'): Promise<AuthenticatedResult> {
-    const { sessionId, refreshToken, refreshExpiresAt } = await this.sessions.create(user.id, meta);
+  /** R16-20: a sign-in completed at the organization's identity provider (MFA is the provider's, by design). */
+  completeSso(user: UserRow, meta: ClientMeta, tenantId: string): Promise<AuthenticatedResult> {
+    return this.startSession(user, meta, 'login.sso', { tenantId });
+  }
+
+  private async startSession(
+    user: UserRow,
+    meta: ClientMeta,
+    event = 'login',
+    sso?: { tenantId: string },
+  ): Promise<AuthenticatedResult> {
+    const { sessionId, refreshToken, refreshExpiresAt } = await this.sessions.create(user.id, meta, sso);
     await this.loginEvent(user.id, event, 'success', null, meta);
     const { accessToken, expiresIn } = this.tokens.issue({
       userId: user.id,
@@ -293,6 +305,8 @@ export class AuthService {
     if (!choice) throw Errors.notFound('Workplace');
     if (choice.tenantId && (await this.tenantStatus.status(choice.tenantId)) !== 'active')
       throw Errors.tenantInactive();
+    if (choice.kind === 'tenant')
+      await this.assertSignInPolicy(choice.tenantId!, choice.membershipId!, ctx.sessionId!);
     const realm = choice.kind === 'platform' ? 'platform' : 'tenant';
     await this.sessions.setWorkplace(ctx.sessionId!, {
       realm,
@@ -325,6 +339,41 @@ export class AuthService {
       membershipId: choice.membershipId ?? undefined,
       supportGrantId: choice.supportGrantId ?? undefined,
     });
+  }
+
+  /**
+   * R16-20: an organization that turned password sign-in off is entered only from a single sign-on session for it,
+   * except by its owners (so nobody is locked out when the identity provider fails). Not enforced while the plan has
+   * SSO turned off.
+   */
+  private async assertSignInPolicy(tenantId: string, membershipId: string, sessionId: string): Promise<void> {
+    const policy = await this.db.platformTransaction(async (db) => {
+      const r = await db.execute<{
+        password_sign_in: boolean;
+        is_enabled: boolean;
+        auth_method: string;
+        sso_tenant_id: string | null;
+      }>(sql`SELECT c.password_sign_in, c.is_enabled, s.auth_method, s.sso_tenant_id::text AS sso_tenant_id
+               FROM platform.sso_connections c, identity.sessions s
+              WHERE c.tenant_id = ${tenantId}::uuid AND s.id = ${sessionId}::uuid`);
+      return r.rows[0];
+    });
+    if (!policy || !policy.is_enabled || policy.password_sign_in) return;
+    if (policy.auth_method === 'sso' && policy.sso_tenant_id === tenantId) return;
+    const allowed = await this.db.tenantTransaction(tenantId, async (db) => {
+      if (!(await this.entitlements.isFeatureEnabled(db, tenantId, 'module.sso'))) return true;
+      const r = await db.execute<{ owner: boolean }>(sql`
+        SELECT EXISTS (SELECT 1 FROM app.role_assignments ra JOIN app.roles r ON r.id = ra.role_id
+                        WHERE ra.membership_id = ${membershipId}::uuid AND r.key = ${OWNER_ROLE_KEY}) AS owner`);
+      return r.rows[0]!.owner;
+    });
+    if (!allowed)
+      throw new AppError(
+        'permission-denied',
+        'This organization signs in with its single sign-on. Choose "Sign in with single sign-on".',
+        undefined,
+        { code: 'sso_required' },
+      );
   }
 
   async me(): Promise<Me> {

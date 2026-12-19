@@ -459,6 +459,22 @@ returns aggregates only (R16-10).
 
 The feature is `feature.module.analytics` (enabled by default). `report_sends` has no `UPDATE` grant.
 
+### 6.21 Enterprise and security (Phase 16B — implemented in `migrations/0022_enterprise.sql`)
+
+| Table | Purpose and key rules |
+|---|---|
+| `platform.sso_connections` | One OpenID Connect connection per organization (platform schema: read by email domain before sign-in): issuer, client ID, client secret encrypted with the data key, email domains (a domain belongs to one organization), `password_sign_in` (false: only owners may still use a password), enabled flag; versioned |
+| `identity.sessions` (changed) | `auth_method` (`password`, `sso`) and `sso_tenant_id`: an SSO session may enter an organization whose password sign-in is off |
+| `app.sensitive_rules` | Departments, clinical templates and diagnosis code prefixes whose records are restricted to the treating team (one rule per department, template or code); active flag; versioned |
+| `app.record_access_requests` | Insert-only: a member's break-glass (one hour) or archived-record access (24 hours) to a patient, with the reason (EN-02) |
+| `app.record_access_reviews` | Insert-only: the privacy officer's review of each access (appropriate or inappropriate), once |
+| `app.patients` (changed) | `archived_at`, `archived_by`, `archive_reason`: archived records leave everyday lists; nothing is deleted (EN-03); a legal hold stops archiving |
+| `app.organization_exports` | Insert-only: the owner's exports (encrypted ZIP in file storage, counts, size), downloadable for 24 hours |
+| `app.configuration_copies` | Insert-only log of configuration copied between hospitals or branches (parts and counts added, changed, the same) |
+
+The feature `feature.module.sso` is off by default and on in the Enterprise plan. The insert-only tables have no
+`UPDATE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -483,3 +499,4 @@ The feature is `feature.module.analytics` (enabled by default). `report_sends` h
 | 15C | §6.18 | **Implemented** (`0018_stores.sql`) |
 | 15D | §6.19 | **Implemented** (`0019_hr.sql`, `0020_hr_leave_proration.sql`) |
 | 16A | §6.20 | **Implemented** (`0021_analytics.sql`) |
+| 16B | §6.21 | **Implemented** (`0022_enterprise.sql`) |

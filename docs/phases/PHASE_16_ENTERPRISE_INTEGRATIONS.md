@@ -1,7 +1,7 @@
 # Phase 16 – Analytics, Enterprise, Integrations & Production Readiness
 
 Status: **Approved 2026-12-18** (product owner's standing approval to complete the roadmap; routine choices follow the
-recommended option); **16A done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
+recommended option); **16A and 16B done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
 (ABDM), the compliance parts of AD (break-glass, retention), the enterprise parts of B and C, and the items earlier
 phases deferred to Phase 16
 
@@ -102,6 +102,23 @@ Rules: EN-01 SSO never creates an organization or grants roles; an unknown email
 reason and is always audited. EN-03 nothing is deleted by retention; archiving moves records out of everyday lists.
 AC-B1 SSO sign-in and policy · AC-B2 configuration copy · AC-B3 sensitive categories and break-glass · AC-B4 retention
 and archiving · AC-B5 organization export · AC-B6 permissions, isolation, entitlement · AC-B7 browser test.
+
+### Part B – implementation notes
+
+- **SSO** lives with authentication (`modules/access`): `platform.sso_connections` is read by email domain before
+  sign-in; the ID token is verified with Node's own crypto against the provider's keys (RS256/384/512, ES256/384).
+  An issuer must use https except on this machine. A domain belongs to one organization so sign-in never sends staff
+  to another organization's provider. With password sign-in off, the check happens when a workplace is chosen;
+  owners are exempt, and the policy lifts while the plan has SSO off.
+- **Sensitive records** live with the clinical record: a visit is sensitive by department or by a signed diagnosis
+  code; a document also by its template. The treating team is the visit's doctor, the author and staff assigned at
+  the visit's department. Restriction covers the visit documents, the patient chart, prescription lists, PDFs and
+  shares, amendments, addenda and entered-in-error; dispensing pharmacists keep reading prescriptions.
+- **Retention** works per patient from their last visit; the kinds are outpatient, inpatient (any admission) and
+  medico-legal (an MLC case), the longest that applies winning and 0 meaning no limit. Archived patients leave
+  patient search and open only with archived-record access.
+- **Export and configuration copy** are the `enterprise` module. The ZIP is built with Node's zlib (no new
+  dependency). Configuration copy treats tariffs as new tariffs do (the current one ends now).
 
 ## 7. Part C – routine choices, rules and acceptance criteria
 

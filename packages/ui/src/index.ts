@@ -4,6 +4,7 @@ export { AuthProvider, useAuth, useApi, useAccess } from './auth/auth-context';
 export {
   AuthLayout,
   LoginFlow,
+  SsoCallbackPage,
   ForgotPasswordPage,
   ResetPasswordPage,
   AcceptInvitationPage,

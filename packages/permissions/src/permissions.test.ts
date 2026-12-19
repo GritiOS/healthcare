@@ -37,7 +37,7 @@ describe('role templates', () => {
     expect(SUPPORT_ACCESS_PERMISSIONS.every((p) => p.endsWith(':view'))).toBe(true);
     expect(SUPPORT_ACCESS_PERMISSIONS).not.toContain('payroll:view');
   });
-  it('includes the roles of the Phase 04 list, Hospital Owner and the Phase 12 to 15 roles', () => {
+  it('includes the roles of the Phase 04 list, Hospital Owner and the Phase 12 to 16 roles', () => {
     expect(Object.keys(ROLE_TEMPLATES).sort()).toEqual(
       [
         'accountant',
@@ -58,6 +58,7 @@ describe('role templates', () => {
         'nursing_supervisor',
         'ot_coordinator',
         'pathologist',
+        'privacy_officer',
         'pharmacist',
         'purchase_officer',
         'radiologist',

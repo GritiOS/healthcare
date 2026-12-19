@@ -547,3 +547,21 @@ Platform roles are never members of a tenant. Support access creates a temporary
 - Pay figures on the dashboard need `payroll:view` over the whole scope (HR-03), and scheduled emails never carry
   them.
 - Only holders of `report_schedule:manage` save the addresses reports are sent to (AN-03).
+
+## 30. Implementation status (Phase 16B)
+
+| Permission | Granted by default to |
+|---|---|
+| `sso:manage` (single sign-on connection and policy) | Hospital Owner, Hospital Admin |
+| `sensitive_record:configure` (which records are sensitive) | Hospital Owner, Hospital Admin, Privacy Officer |
+| `privacy:review` (review break-glass and archived-record access) | Hospital Owner, Hospital Admin, Privacy Officer |
+| `retention:manage` (archive and restore records) | Hospital Owner, Hospital Admin, Medical Records Officer |
+| `organization:export` (the organization's data export) | Hospital Owner only |
+| `configuration:copy` (copy configuration between hospitals and branches) | Hospital Owner, Hospital Admin |
+
+- New system role template **Privacy Officer** (organization scope): `privacy:review`, `sensitive_record:configure`,
+  `audit:view` and the basic views.
+- Break-glass needs only `clinical_document:view` and a reason: it is recorded, audited and reviewed (EN-02). The
+  treating team (the visit's doctor, the author, staff assigned at the visit's department) needs no reason.
+- With password sign-in off, members enter the organization only through its single sign-on; owners may still use a
+  password so the organization is never locked out (R16-20).

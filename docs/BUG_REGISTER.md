@@ -69,3 +69,9 @@ turned up one bug in earlier work.
 | ID | Area | What was wrong | Status | Fix |
 |---|---|---|---|---|
 | F-1 | Finance reports (Phase 13A) | The *Outstanding bills* report worked out dues with its own formula, which was not updated when Phase 15A added payer TDS, write-offs and shares moved to the patient. After an insurer settled a claim it still showed the TDS and the written-off amount as owed by the insurer, and it left out what was moved to the patient. Example from the test: the bill said patient ₹170, insurer ₹0; the report said patient ₹100, insurer ₹140. | Fixed 2026-12-19 | The report uses the same rules as the bill (`billBalances`); `insurance.e2e.test.ts` now checks the report against the bill after a settlement. |
+
+## Found while building Phase 16B – enterprise and security ([review](phases/PHASE_16B_REVIEW.md))
+
+No bug in earlier work was found. Two changes were needed because of the new screens, not because earlier work was
+wrong: the browser tests' sign-in helper now clicks the exact "Sign in" button, and two role tests expect the new
+Privacy Officer template and the owner-only export permission.

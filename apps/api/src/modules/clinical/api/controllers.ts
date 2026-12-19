@@ -30,6 +30,11 @@ import {
   signClinicalDocumentSchema,
   updateClinicalDocumentSchema,
   visitDocumentsQuerySchema,
+  recordAccessInputSchema,
+  sensitiveRuleInputSchema,
+  sensitiveRuleListSchema,
+  sensitiveRuleSchema,
+  updateSensitiveRuleSchema,
 } from '@hms/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -41,6 +46,7 @@ import { ApiContract, IfMatchVersion, ZBody, ZQuery } from '../../../platform/ht
 import { AllowWhenReadOnly } from '../../../platform/tenancy';
 import { ClinicalDocumentsService } from '../application/clinical-documents.service';
 import { PrescriptionsService } from '../application/prescriptions.service';
+import { SensitiveRecordsService } from '../application/sensitive-records.service';
 
 const uuid = new ParseUUIDPipe({ version: '7', errorHttpStatusCode: 404 });
 type Reason = { reason: string };
@@ -300,5 +306,68 @@ export class PrescriptionsController extends TenantController {
   })
   share(@Param('id', uuid) id: string, @ZBody(shareDocumentSchema) _body: { channel: 'email' }) {
     return this.tx((db, t) => this.prescriptions.share(db, t, id));
+  }
+}
+
+/** R16-22: which records are sensitive, and break-glass access to them (EN-02). */
+@ApiTags('Clinical documents')
+@TenantApi()
+@Controller('api/v1')
+export class SensitiveRecordsController extends TenantController {
+  constructor(
+    db: DatabaseService,
+    private readonly sensitive: SensitiveRecordsService,
+  ) {
+    super(db);
+  }
+
+  @Get('sensitive-rules')
+  @RequirePermission('sensitive_record:configure')
+  @ApiContract({
+    summary: 'Departments, templates and diagnosis codes whose records are restricted',
+    response: sensitiveRuleListSchema,
+  })
+  list() {
+    return this.tx((db) => this.sensitive.list(db));
+  }
+
+  @Post('sensitive-rules')
+  @RequirePermission('sensitive_record:configure')
+  @ApiContract({
+    summary: 'Mark a department, template or diagnosis code as sensitive (organization-wide holders)',
+    body: sensitiveRuleInputSchema,
+    response: sensitiveRuleSchema,
+    status: 201,
+  })
+  create(@ZBody(sensitiveRuleInputSchema) body: z.infer<typeof sensitiveRuleInputSchema>) {
+    return this.tx((db, t) => this.sensitive.create(db, t, body));
+  }
+
+  @Patch('sensitive-rules/:id')
+  @RequirePermission('sensitive_record:configure')
+  @ApiContract({
+    summary: 'Rename or switch a sensitive rule on or off',
+    body: updateSensitiveRuleSchema,
+    response: sensitiveRuleSchema,
+  })
+  update(
+    @Param('id', uuid) id: string,
+    @ZBody(updateSensitiveRuleSchema) body: z.infer<typeof updateSensitiveRuleSchema>,
+    @IfMatchVersion() version: number,
+  ) {
+    return this.tx((db, t) => this.sensitive.update(db, t, id, version, body));
+  }
+
+  @Post('patients/:id/break-glass')
+  @HttpCode(200)
+  @RequirePermission('clinical_document:view')
+  @ApiContract({
+    summary:
+      "Open a patient's restricted records for an hour with a reason (break-glass; audited and reviewed)",
+    body: recordAccessInputSchema,
+    response: z.object({ id: z.string(), expiresAt: z.string() }),
+  })
+  breakGlass(@Param('id', uuid) id: string, @ZBody(recordAccessInputSchema) body: { reason: string }) {
+    return this.tx((db, t) => this.sensitive.breakGlass(db, t, id, body.reason));
   }
 }

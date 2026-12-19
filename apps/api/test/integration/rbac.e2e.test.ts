@@ -39,13 +39,13 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 describe('system roles (AC-05, AR-09)', () => {
-  it('every tenant gets the 14 system roles, which cannot be changed or deleted', async () => {
+  it('every tenant gets the system roles, which cannot be changed or deleted', async () => {
     const roles = (await t.tenant(tenant.id).get('/api/v1/roles')).body.data as {
       id: string;
       isSystem: boolean;
       version: number;
     }[];
-    expect(roles.filter((r) => r.isSystem)).toHaveLength(24);
+    expect(roles.filter((r) => r.isSystem)).toHaveLength(25);
     const sys = roles.find((r) => r.isSystem)!;
     expect(
       (
@@ -195,7 +195,7 @@ describe('user management and escalation prevention (AC-03, AC-06)', () => {
     const extra = await t
       .tenant(tenant.id)
       .post('/api/v1/roles')
-      .send({ name: 'Billing Manager', permissions: ['subscription:manage'] });
+      .send({ name: 'Billing Manager', permissions: ['subscription:manage', 'organization:export'] });
     const { membershipId: adminId, agent: hospitalAdmin } = await addUser(t, tenant.id, [
       { roleKey: 'hospital_admin', scopeType: 'organization' },
     ]);

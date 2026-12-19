@@ -2,6 +2,34 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-19 – Phase 16B: enterprise and security
+
+### Added
+- Migration `0022_enterprise`: single sign-on connections, sensitive rules, record access requests and reviews,
+  organization exports, configuration copies; sessions record how they signed in; patients can be archived. Settings
+  `retention.outpatientYears`, `retention.inpatientYears`, `retention.medicoLegalYears` (0 = no limit; no statutory
+  period shipped). Entitlement `feature.module.sso` (Enterprise plan).
+- Single sign-on with the organization's OpenID Connect provider (authorization code with PKCE), found by email
+  domain; members are matched by verified email and never created (EN-01); an SSO-only policy with an owner
+  exception (R16-20).
+- Sensitive records (R10-14, R16-22): departments, templates and diagnosis codes marked sensitive; their records are
+  restricted outside the treating team until a reason is declared (break-glass, one hour); every access is audited
+  and reviewed by the privacy officer. New role template Privacy Officer.
+- Retention (R16-23): records past the organization's periods listed for archiving; legal holds are never archived;
+  archived records leave everyday lists, open for 24 hours with a reason, and can be restored. Nothing is deleted.
+- Organization export (R16-24): the owner's CSV export in a ZIP, kept encrypted for 24 hours.
+- Configuration copy (R16-21): settings, tariffs, departments, opening hours, holidays and shifts copied to another
+  hospital or branch, previewed and logged.
+- Screens: Single sign-on, Sensitive records, Record access review, Retention, Copy configuration, Data export, the
+  restricted-record and archived-record notices, and "Sign in with single sign-on".
+- Tests: `enterprise.e2e.test.ts` (10, with a local OpenID Connect provider), ZIP and CSV unit tests, browser test
+  `phase16b.spec.ts`.
+
+### Changed
+- Hospital Admins no longer hold `organization:export` (owner only); the Medical Records Officer template gains
+  `retention:manage`.
+- The browser tests' sign-in helper clicks the exact "Sign in" button (the login screen now has a second one).
+
 ## 2026-12-19 – Phase 16A: analytics and reports
 
 ### Added

@@ -44,6 +44,7 @@ import { PatientAppointments } from './appointments';
 import { ageText, IDENTIFIER_LABEL, patientLine, SEX_LABEL } from './patients';
 import { ReasonDialog } from './common';
 import { usePayers } from './insurance';
+import { ArchivedRecordNotice, isArchived } from './enterprise';
 
 type Tab =
   | 'overview'
@@ -142,7 +143,12 @@ export function PatientRecordPage({ id }: { id: string }) {
   const [hold, setHold] = useState<'place' | 'release' | null>(null);
   const api = useApi();
   const qc = useQueryClient();
-  if (patient.isError) return <Alert>{errorMessage(patient.error)}</Alert>;
+  if (patient.isError)
+    return isArchived(patient.error) ? (
+      <ArchivedRecordNotice patientId={id} />
+    ) : (
+      <Alert>{errorMessage(patient.error)}</Alert>
+    );
   if (!patient.data) return <Loading />;
   const p = patient.data;
   const readOnly = p.status === 'merged';

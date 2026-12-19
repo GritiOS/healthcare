@@ -5,7 +5,13 @@ import { memberships } from './infrastructure/schema';
 import { SettingsModule } from '../../platform/settings';
 import { AuthController } from './api/auth.controller';
 import { PlatformSupportAccessController, PlatformUsersController } from './api/platform.controllers';
-import { RolesController, TenantSupportAccessController, UsersController } from './api/tenant.controllers';
+import {
+  RolesController,
+  SsoConnectionController,
+  TenantSupportAccessController,
+  UsersController,
+} from './api/tenant.controllers';
+import { SsoService } from './application/sso.service';
 import { AccessCache } from './application/access-cache';
 import { AccessResolver } from './application/access-resolver';
 import { AuthService } from './application/auth.service';
@@ -28,6 +34,7 @@ import { RoleTemplateSyncJob } from './application/template-sync.job';
     UsersController,
     RolesController,
     TenantSupportAccessController,
+    SsoConnectionController,
     PlatformUsersController,
     PlatformSupportAccessController,
   ],
@@ -36,6 +43,7 @@ import { RoleTemplateSyncJob } from './application/template-sync.job';
     AccessResolver,
     AuthService,
     SessionsService,
+    SsoService,
     MembersService,
     InvitationsService,
     RolesService,

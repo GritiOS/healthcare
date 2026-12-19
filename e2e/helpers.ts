@@ -48,7 +48,7 @@ export async function signIn(
   await page.goto(`${baseUrl}/login`);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   const enrol = page.getByRole('heading', { name: 'Set up your authenticator app' });
   const verify = page.getByRole('heading', { name: 'Enter your authenticator code' });
   const done = page.getByRole('heading', { name: /Choose a workplace|Tenants|Welcome/ });
@@ -160,6 +160,29 @@ export async function grantOverride(tenantId: string, key: string, value: unknow
        VALUES ($1, $2, $3, $4, 'E2E set-up', $5)`,
       [randomUUID(), tenantId, key, JSON.stringify(value), randomUUID()],
     );
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Runs a statement in the local database: stands in for time passing (for example a record that is years old) where
+ * no screen or API may change it.
+ */
+export async function dbExec(statement: string, params: unknown[] = []): Promise<void> {
+  const { createRequire } = await import('node:module');
+  const { API_ENV } = await import('./env');
+  const pg = createRequire(join(__dirname, '..', 'apps', 'api', 'package.json'))('pg') as {
+    Client: new (o: { connectionString: string }) => {
+      connect(): Promise<void>;
+      query(sql: string, params: unknown[]): Promise<unknown>;
+      end(): Promise<void>;
+    };
+  };
+  const client = new pg.Client({ connectionString: API_ENV.MIGRATION_DATABASE_URL! });
+  await client.connect();
+  try {
+    await client.query(statement, params);
   } finally {
     await client.end();
   }

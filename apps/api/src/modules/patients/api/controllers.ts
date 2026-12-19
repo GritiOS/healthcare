@@ -59,6 +59,17 @@ import {
   UploadDocumentInput,
   uploadDocumentSchema,
   legalHoldSchema,
+  archiveInputSchema,
+  archiveResultSchema,
+  archivedListSchema,
+  recordAccessInputSchema,
+  recordAccessListQuerySchema,
+  recordAccessListSchema,
+  recordAccessReviewInputSchema,
+  recordAccessSchema,
+  recordAccessStatusSchema,
+  restoreInputSchema,
+  retentionDueSchema,
 } from '@hms/contracts';
 import { sql } from 'drizzle-orm';
 import type { Response } from 'express';
@@ -68,7 +79,7 @@ import { TenantApi } from '../../../platform/auth';
 import { RequirePermission } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import { AllowWhenReadOnly } from '../../../platform/tenancy';
-import { DatabaseService } from '../../../platform/database';
+import { DatabaseService, Db } from '../../../platform/database';
 import {
   ApiContract,
   Errors,
@@ -81,6 +92,8 @@ import { DocumentsService, UploadedFile as File } from '../application/documents
 import { MergeService, PatientLinkRegistry } from '../application/merge.service';
 import { PatientsService } from '../application/patients.service';
 import { PrivacyService } from '../application/privacy.service';
+import { RecordAccessService } from '../application/record-access.service';
+import { RetentionService } from '../application/retention.service';
 import { SummaryService } from '../application/summary.service';
 
 const uuid = new ParseUUIDPipe({ version: '7', errorHttpStatusCode: 404 });
@@ -642,5 +655,128 @@ export class PrivacyNoticesController {
   async remove(@Param('id', uuid) id: string) {
     const tenantId = tenant();
     await this.db.tenantTransaction(tenantId, (db) => this.privacy.deleteDraft(db, tenantId, id));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ Phase 16B
+/** R16-22, R16-23: opening restricted records with a declared reason, and the privacy officer's review. */
+@ApiTags('Patients')
+@TenantApi()
+@Controller('api/v1')
+export class RecordAccessController {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly recordAccess: RecordAccessService,
+    private readonly patients: PatientsService,
+  ) {}
+
+  private tx<T>(fn: (db: Db, tenantId: string) => Promise<T>) {
+    const tenantId = tenant();
+    return this.db.tenantTransaction(tenantId, (db) => fn(db, tenantId));
+  }
+
+  @Get('patients/:id/record-access')
+  @RequirePermission('patient:view')
+  @ApiContract({
+    summary: "The caller's open break-glass or archived-record access to a patient",
+    response: recordAccessStatusSchema,
+  })
+  status(@Param('id', uuid) id: string) {
+    return this.tx((db) => this.recordAccess.status(db, id));
+  }
+
+  @Post('patients/:id/archived-access')
+  @HttpCode(200)
+  @RequirePermission('patient:view')
+  @ApiContract({
+    summary: 'Open an archived record for 24 hours with a reason (audited, R16-23)',
+    body: recordAccessInputSchema,
+    response: z.object({ id: z.string(), expiresAt: z.string() }),
+  })
+  openArchived(@Param('id', uuid) id: string, @ZBody(recordAccessInputSchema) body: { reason: string }) {
+    return this.tx((db, t) => this.recordAccess.request(db, t, id, 'archived', body.reason));
+  }
+
+  @Get('record-access')
+  @RequirePermission('privacy:review')
+  @ApiContract({
+    summary: 'Break-glass and archived-record access for review (organization-wide privacy officers)',
+    query: recordAccessListQuerySchema,
+    response: recordAccessListSchema,
+  })
+  list(@ZQuery(recordAccessListQuerySchema) q: z.infer<typeof recordAccessListQuerySchema>) {
+    return this.tx((db) => this.recordAccess.list(db, q));
+  }
+
+  @Post('record-access/:id/review')
+  @HttpCode(200)
+  @RequirePermission('privacy:review')
+  @ApiContract({
+    summary: 'Record the review of an access: appropriate or inappropriate, once',
+    body: recordAccessReviewInputSchema,
+    response: recordAccessSchema,
+  })
+  review(
+    @Param('id', uuid) id: string,
+    @ZBody(recordAccessReviewInputSchema) body: z.infer<typeof recordAccessReviewInputSchema>,
+  ) {
+    return this.tx((db, t) => this.recordAccess.review(db, t, id, body));
+  }
+}
+
+/** R16-23: records past their retention period, archiving and restoring (EN-03: nothing is deleted). */
+@ApiTags('Patients')
+@TenantApi()
+@Controller('api/v1/retention')
+export class RetentionController {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly retention: RetentionService,
+  ) {}
+
+  private tx<T>(fn: (db: Db, tenantId: string) => Promise<T>) {
+    const tenantId = tenant();
+    return this.db.tenantTransaction(tenantId, (db) => fn(db, tenantId));
+  }
+
+  @Get('due')
+  @RequirePermission('retention:manage')
+  @ApiContract({
+    summary: 'Patients whose records have passed their retention period',
+    response: retentionDueSchema,
+  })
+  due() {
+    return this.tx((db, t) => this.retention.due(db, t));
+  }
+
+  @Post('archive')
+  @HttpCode(200)
+  @RequirePermission('retention:manage')
+  @ApiContract({
+    summary: 'Archive patients past their period; held, archived and not-yet-due records are skipped',
+    body: archiveInputSchema,
+    response: archiveResultSchema,
+  })
+  archive(@ZBody(archiveInputSchema) body: z.infer<typeof archiveInputSchema>) {
+    return this.tx((db, t) => this.retention.archive(db, t, body));
+  }
+
+  @Get('archived')
+  @RequirePermission('retention:manage')
+  @ApiContract({ summary: 'Archived patients (latest 500)', response: archivedListSchema })
+  archived() {
+    return this.tx((db) => this.retention.archivedList(db));
+  }
+
+  @Post('archived/:patientId/restore')
+  @HttpCode(200)
+  @RequirePermission('retention:manage')
+  @ApiContract({
+    summary: 'Bring an archived patient back into everyday use',
+    body: restoreInputSchema,
+    response: z.object({ patientId: z.string() }),
+  })
+  restore(@Param('patientId', uuid) id: string, @ZBody(restoreInputSchema) body: { reason: string }) {
+    return this.tx((db, t) => this.retention.restore(db, t, id, body.reason));
   }
 }

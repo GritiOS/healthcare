@@ -18,7 +18,8 @@ import { AuditService, diffChanges } from '../../../platform/audit';
 import { AccessService } from '../../../platform/authorization';
 import { RequestContextStore } from '../../../platform/context';
 import { Db, newId } from '../../../platform/database';
-import { Errors } from '../../../platform/http';
+import { AppError, Errors } from '../../../platform/http';
+import { RecordAccessService } from './record-access.service';
 import { DocumentNumberService } from '../../../platform/numbering';
 import { birthYearsMatch, duplicateScore, estimatedBirthDate, normalizeIdentifier } from '../domain/rules';
 import {
@@ -77,7 +78,22 @@ export class PatientsService {
     private readonly audit: AuditService,
     private readonly access: AccessService,
     private readonly numbers: DocumentNumberService,
+    private readonly recordAccess: RecordAccessService,
   ) {}
+
+  /** R16-23: an archived record opens only after the caller declares a reason (audited). */
+  async assertReadable(db: Db, row: PatientRow): Promise<void> {
+    if (!row.archivedAt) return;
+    if (await this.recordAccess.openUntil(db, row.id, 'archived')) return;
+    throw new AppError(
+      'permission-denied',
+      'This record is archived. Declare a reason to open it.',
+      undefined,
+      {
+        code: 'archived',
+      },
+    );
+  }
 
   // ------------------------------------------------------------------------------------------------------ loading
   async load(db: Db, id: string): Promise<PatientRow> {
@@ -243,6 +259,7 @@ export class PatientsService {
   // ---------------------------------------------------------------------------------------------------- reading
   async get(db: Db, tenantId: string, id: string): Promise<Patient> {
     const row = await this.load(db, id);
+    await this.assertReadable(db, row);
     // PHI access log (PT-11).
     await this.audit.record(db, {
       tenantId,
@@ -721,6 +738,8 @@ export class PatientsService {
     const add = (p: PatientRow, matchedBy: Hit['matchedBy'], matchedUhid: string | null = null) => {
       if (hits.some((h) => h.id === p.id)) return;
       if (p.status === 'merged' && !q.includeMerged) return;
+      // R16-23: archived records leave everyday lists; they are found under Retention.
+      if (p.archivedAt) return;
       hits.push({ ...toSummary(p), matchedBy, matchedUhid });
     };
     const text = q.query.trim();

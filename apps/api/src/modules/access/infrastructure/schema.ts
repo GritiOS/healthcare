@@ -58,6 +58,9 @@ export const sessions = identity.table('sessions', {
   revokeReason: text('revoke_reason'),
   ip: inet('ip'),
   userAgent: text('user_agent'),
+  /** R16-20: how the session signed in; SSO sessions may enter an organization without password sign-in. */
+  authMethod: text('auth_method').$type<'password' | 'sso'>().notNull().default('password'),
+  ssoTenantId: uuid('sso_tenant_id'),
 });
 
 export const refreshTokens = identity.table('refresh_tokens', {
@@ -173,3 +176,20 @@ export const supportGrants = app.table('support_access_grants', {
   updatedAt: ts('updated_at').notNull().defaultNow(),
   version: integer('version').notNull().default(1),
 });
+
+/** R16-20: an organization's OpenID Connect connection (migration 0022, platform schema: read before sign-in). */
+export const ssoConnections = pgSchema('platform').table('sso_connections', {
+  tenantId: uuid('tenant_id').primaryKey(),
+  issuer: text('issuer').notNull(),
+  clientId: text('client_id').notNull(),
+  clientSecretEnc: text('client_secret_enc').notNull(),
+  domains: text('domains').array().notNull(),
+  passwordSignIn: boolean('password_sign_in').notNull().default(true),
+  isEnabled: boolean('is_enabled').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: uuid('created_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+  version: integer('version').notNull().default(1),
+});
+export type SsoConnectionRow = typeof ssoConnections.$inferSelect;

@@ -15,6 +15,10 @@ export const patients = app.table('patients', {
   legalHoldReason: text('legal_hold_reason'),
   legalHoldAt: timestamp('legal_hold_at', { withTimezone: true, mode: 'date' }),
   legalHoldBy: uuid('legal_hold_by'),
+  /** R16-23: archived records leave everyday lists; nothing is deleted (EN-03). */
+  archivedAt: ts('archived_at'),
+  archivedBy: uuid('archived_by'),
+  archiveReason: text('archive_reason'),
   name: text('name').notNull(),
   isUnknown: boolean('is_unknown').notNull().default(false),
   sex: text('sex').$type<'male' | 'female' | 'other' | 'unknown'>().notNull(),
@@ -206,4 +210,25 @@ export const patientMerges = app.table('patient_merges', {
   unmergedBy: uuid('unmerged_by'),
   unmergeReason: text('unmerge_reason'),
   ...standardColumns(),
+});
+
+/** R16-22, R16-23: break-glass and archived-record access, each with its reason (insert-only, EN-02). */
+export const recordAccessRequests = app.table('record_access_requests', {
+  ...base(),
+  patientId: uuid('patient_id').notNull(),
+  membershipId: uuid('membership_id').notNull(),
+  purpose: text('purpose').$type<'break_glass' | 'archived'>().notNull(),
+  reason: text('reason').notNull(),
+  grantedAt: ts('granted_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+});
+export type RecordAccessRow = typeof recordAccessRequests.$inferSelect;
+
+export const recordAccessReviews = app.table('record_access_reviews', {
+  ...base(),
+  requestId: uuid('request_id').notNull(),
+  outcome: text('outcome').$type<'appropriate' | 'inappropriate'>().notNull(),
+  note: text('note'),
+  reviewedBy: uuid('reviewed_by').notNull(),
+  reviewedAt: ts('reviewed_at').notNull().defaultNow(),
 });

@@ -142,6 +142,12 @@ export const TENANT_PERMISSIONS = {
   'payroll:approve': 'Approve payroll runs (their payslips become final)',
   'analytics:view': 'Management dashboard and report library (aggregate figures, no patient data)',
   'report_schedule:manage': 'Scheduled email reports of the dashboard',
+  'sso:manage': "Single sign-on with the organization's identity provider",
+  'sensitive_record:configure': 'Mark the departments, templates and diagnoses whose records are restricted',
+  'privacy:review': 'Review break-glass and archived-record access',
+  'retention:manage': 'Archive and restore records past their retention period',
+  'organization:export': "Export the organization's data (owner only)",
+  'configuration:copy': 'Copy configuration between hospitals and branches',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -213,7 +219,9 @@ export const ROLE_TEMPLATES = {
     name: 'Hospital Admin',
     description: 'Administers the organization or a hospital. Views but does not change the subscription.',
     defaultScope: 'organization',
-    permissions: ALL_TENANT_PERMISSIONS.filter((p) => p !== 'subscription:manage'),
+    permissions: ALL_TENANT_PERMISSIONS.filter(
+      (p) => p !== 'subscription:manage' && p !== 'organization:export',
+    ),
   },
   branch_admin: {
     name: 'Branch Admin',
@@ -680,7 +688,8 @@ export const ROLE_TEMPLATES = {
   },
   medical_records_officer: {
     name: 'Medical Records Officer',
-    description: 'Discharged-file review, deficiencies, record requests and releases, legal holds.',
+    description:
+      'Discharged-file review, deficiencies, record requests and releases, legal holds, archiving.',
     defaultScope: 'branch',
     permissions: [
       ...BASE_VIEW,
@@ -694,6 +703,7 @@ export const ROLE_TEMPLATES = {
       'mlc:access',
       'mrd:view',
       'mrd:manage',
+      'retention:manage',
       'record:release',
     ],
   },
@@ -717,6 +727,13 @@ export const ROLE_TEMPLATES = {
       'payroll:view',
       'payroll:manage',
     ],
+  },
+  privacy_officer: {
+    name: 'Privacy Officer',
+    description:
+      'Reviews break-glass and archived-record access, sets which records are sensitive, and reads the audit log.',
+    defaultScope: 'organization',
+    permissions: [...BASE_VIEW, 'audit:view', 'privacy:review', 'sensitive_record:configure'],
   },
 } as const satisfies Record<string, RoleTemplate>;
 

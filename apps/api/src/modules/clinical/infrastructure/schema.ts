@@ -1,5 +1,5 @@
-import { integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { ClinicalDocumentKind } from '@hms/contracts';
+import { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { ClinicalDocumentKind, SensitiveRule } from '@hms/contracts';
 import { standardColumns } from '../../../platform/database';
 
 const app = pgSchema('app');
@@ -49,4 +49,21 @@ export const clinicalAddenda = app.table('clinical_addenda', {
   authorMembershipId: uuid('author_membership_id').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
   createdBy: uuid('created_by'),
+});
+
+/** Migration 0022 (R16-22). */
+export const sensitiveRules = app.table('sensitive_rules', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  kind: text('kind').$type<SensitiveRule['kind']>().notNull(),
+  departmentId: uuid('department_id'),
+  templateId: uuid('template_id'),
+  codePrefix: text('code_prefix'),
+  label: text('label').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  createdBy: uuid('created_by'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+  version: integer('version').notNull().default(1),
 });

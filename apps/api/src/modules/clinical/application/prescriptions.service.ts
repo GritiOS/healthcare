@@ -11,6 +11,7 @@ import { SettingsService } from '../../../platform/settings';
 import { ClinicalDocumentRow, clinicalDocuments } from '../infrastructure/schema';
 import { ClinicalDocumentsService } from './clinical-documents.service';
 import { ClinicalSource, Letterhead, PatientInfo, PrescriberInfo, VisitInfo } from './clinical-source';
+import { SensitiveRecordsService } from './sensitive-records.service';
 
 const TEMPLATE = 'prescription.shared';
 const PRINTABLE = ['final', 'superseded'];
@@ -100,6 +101,7 @@ export class PrescriptionsService implements OnModuleInit {
     private readonly pdf: PdfService,
     private readonly notifications: NotificationService,
     private readonly templates: NotificationTemplates,
+    private readonly sensitive: SensitiveRecordsService,
   ) {}
 
   onModuleInit(): void {
@@ -328,6 +330,7 @@ export class PrescriptionsService implements OnModuleInit {
   /** PR-01: signed versions only; reading the PDF is audited as a view. */
   async pdfFor(db: Db, tenantId: string, id: string) {
     const { row, visit } = await this.prescription(db, id);
+    await this.sensitive.assertReadable(db, row);
     if (!PRINTABLE.includes(row.status))
       throw Errors.invalidTransition(
         row.status === 'draft'
@@ -349,6 +352,7 @@ export class PrescriptionsService implements OnModuleInit {
   /** R11-12 / SH-01: queue the signed prescription to the patient's recorded email. */
   async share(db: Db, tenantId: string, id: string) {
     const { row } = await this.prescription(db, id);
+    await this.sensitive.assertReadable(db, row);
     if (row.status !== 'final')
       throw Errors.invalidTransition('Only the current signed prescription can be shared.');
     const patient = await this.source.patient(db, row.patientId);

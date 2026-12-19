@@ -357,6 +357,30 @@ export const SETTING_DEFINITIONS = [
     defaultValue: '',
   }),
   define({
+    key: 'retention.outpatientYears',
+    description:
+      'Years to keep the records of patients seen only as outpatients in everyday use, from their last visit (0: no limit). No statutory period is shipped.',
+    scopes: ['organization'],
+    schema: z.number().int().min(0).max(100),
+    defaultValue: 0,
+  }),
+  define({
+    key: 'retention.inpatientYears',
+    description:
+      'Years to keep the records of patients who were admitted in everyday use, from their last visit (0: no limit).',
+    scopes: ['organization'],
+    schema: z.number().int().min(0).max(100),
+    defaultValue: 0,
+  }),
+  define({
+    key: 'retention.medicoLegalYears',
+    description:
+      'Years to keep the records of medico-legal cases in everyday use, from their last visit (0: no limit).',
+    scopes: ['organization'],
+    schema: z.number().int().min(0).max(100),
+    defaultValue: 0,
+  }),
+  define({
     key: 'hr.credentialAlertDays',
     description: 'Staff registrations and licences expiring within this many days are alerted by email.',
     scopes: ['organization', 'hospital'],

@@ -30,16 +30,22 @@ export class SessionsService {
     private readonly revocations: SessionRevocations,
   ) {}
 
-  async create(userId: string, meta: { ip?: string; userAgent?: string }) {
+  async create(userId: string, meta: { ip?: string; userAgent?: string }, sso?: { tenantId: string }) {
     const now = Date.now();
     const id = newId();
     const expiresAt = new Date(now + SESSION_ABSOLUTE_MS);
     const refreshToken = randomToken();
     const refreshExpiresAt = new Date(Math.min(now + SESSION_IDLE_MS, expiresAt.getTime()));
     await this.db.platformTransaction(async (db) => {
-      await db
-        .insert(sessions)
-        .values({ id, userId, expiresAt, ip: meta.ip ?? null, userAgent: meta.userAgent ?? null });
+      await db.insert(sessions).values({
+        id,
+        userId,
+        expiresAt,
+        ip: meta.ip ?? null,
+        userAgent: meta.userAgent ?? null,
+        authMethod: sso ? 'sso' : 'password',
+        ssoTenantId: sso?.tenantId ?? null,
+      });
       await db.insert(refreshTokens).values({
         id: newId(),
         sessionId: id,

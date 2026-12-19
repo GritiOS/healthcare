@@ -53,10 +53,139 @@ export function AuthLayout({
 const codeForm = z.object({ code: totpCodeSchema });
 
 /** Email + password, then MFA verification or enrolment when required (AR-06). */
-export function LoginFlow({ onAuthenticated, links }: { onAuthenticated: () => void; links?: ReactNode }) {
+/** R16-20: sends the browser to the organization's identity provider, found from the email's domain. */
+function SsoStart({ onBack }: { onBack: () => void }) {
+  const { api } = useAuth();
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [choices, setChoices] = useState<{ id: string; name: string }[]>([]);
+  const start = async (tenantId?: string) => {
+    setError('');
+    setBusy(true);
+    try {
+      const r = await api.post<{ redirectUrl: string | null; organizations: { id: string; name: string }[] }>(
+        '/api/v1/auth/sso/start',
+        { email, ...(tenantId ? { tenantId } : {}) },
+      );
+      if (r.redirectUrl) window.location.assign(r.redirectUrl);
+      else setChoices(r.organizations);
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 404
+          ? 'Single sign-on is not set up for this email. Sign in with your password.'
+          : errorMessage(err),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AuthLayout title="Sign in with single sign-on">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void start();
+        }}
+      >
+        {error && <Alert>{error}</Alert>}
+        <Field label="Work email" hint="You will continue at your organization's sign-in page.">
+          {(p) => (
+            <Input
+              {...p}
+              type="email"
+              autoComplete="username"
+              autoFocus
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          )}
+        </Field>
+        {choices.length > 1 && (
+          <div className="space-y-2">
+            <p className="text-sm text-slate-600">Choose your organization:</p>
+            {choices.map((c) => (
+              <Button
+                key={c.id}
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={() => void start(c.id)}
+              >
+                {c.name}
+              </Button>
+            ))}
+          </div>
+        )}
+        <Button type="submit" className="w-full" busy={busy} disabled={!email}>
+          Continue
+        </Button>
+        <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
+          Sign in with a password instead
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}
+
+const handledStates = new Set<string>();
+
+/** R16-20: the identity provider returns here with a code; the server checks it and signs the member in. */
+export function SsoCallbackPage({ onAuthenticated }: { onAuthenticated: () => void }) {
+  const { api, applyStep } = useAuth();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const code = q.get('code');
+    const state = q.get('state');
+    if (q.get('error')) {
+      setError(q.get('error_description') || 'Your organization did not complete the sign-in.');
+      return;
+    }
+    if (!code || !state) {
+      setError('This sign-in link is incomplete. Start again.');
+      return;
+    }
+    // A code works once, so the page posts it once even when React runs effects twice.
+    if (handledStates.has(state)) return;
+    handledStates.add(state);
+    void api
+      .post<AuthStep>('/api/v1/auth/sso/callback', { code, state })
+      .then(applyStep)
+      .then((s) => (s.status === 'authenticated' ? onAuthenticated() : setError('Sign-in did not complete.')))
+      .catch((err) => setError(errorMessage(err)));
+  }, [api, applyStep, onAuthenticated]);
+  return (
+    <AuthLayout title="Signing you in">
+      {error ? (
+        <div className="space-y-4">
+          <Alert>{error}</Alert>
+          <a href="/login" className="block text-center text-sm text-teal-700 hover:underline">
+            Back to sign-in
+          </a>
+        </div>
+      ) : (
+        <Loading />
+      )}
+    </AuthLayout>
+  );
+}
+
+export function LoginFlow({
+  onAuthenticated,
+  links,
+  sso = false,
+}: {
+  onAuthenticated: () => void;
+  links?: ReactNode;
+  /** Offer single sign-on (staff app). */
+  sso?: boolean;
+}) {
   const { api, applyStep } = useAuth();
   const [step, setStep] = useState<AuthStep | null>(null);
   const [error, setError] = useState<string>('');
+  const [ssoMode, setSsoMode] = useState(false);
   const login = useZodForm(loginSchema, { defaultValues: { email: '', password: '' } });
   const code = useZodForm(codeForm, { defaultValues: { code: '' } });
 
@@ -120,6 +249,8 @@ export function LoginFlow({ onAuthenticated, links }: { onAuthenticated: () => v
     );
   }
 
+  if (ssoMode) return <SsoStart onBack={() => setSsoMode(false)} />;
+
   return (
     <AuthLayout title="Sign in">
       <form
@@ -147,6 +278,11 @@ export function LoginFlow({ onAuthenticated, links }: { onAuthenticated: () => v
         <Button type="submit" className="w-full" busy={login.formState.isSubmitting}>
           Sign in
         </Button>
+        {sso && (
+          <Button type="button" variant="secondary" className="w-full" onClick={() => setSsoMode(true)}>
+            Sign in with single sign-on
+          </Button>
+        )}
         {links && <div className="text-center text-sm">{links}</div>}
       </form>
     </AuthLayout>

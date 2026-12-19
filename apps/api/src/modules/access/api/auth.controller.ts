@@ -25,6 +25,9 @@ import {
   mfaVerifySchema,
   resetPasswordSchema,
   selectWorkplaceSchema,
+  ssoCallbackSchema,
+  ssoStartResultSchema,
+  ssoStartSchema,
   SelectWorkplaceInput,
   sessionListSchema,
   tokenResponseSchema,
@@ -42,6 +45,7 @@ import { ApiContract, Errors, Public, ZBody } from '../../../platform/http';
 import { AuthService, ClientMeta } from '../application/auth.service';
 import { InvitationsService } from '../application/invitations.service';
 import { SessionsService } from '../application/sessions.service';
+import { SsoService } from '../application/sso.service';
 
 const COOKIE = 'hms_rt';
 const COOKIE_PATH = '/api/v1/auth';
@@ -66,6 +70,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly invitations: InvitationsService,
     private readonly sessions: SessionsService,
+    private readonly sso: SsoService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -97,6 +102,38 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const r = await this.auth.login(body.email, body.password, meta(req));
+    this.setRefresh(res, r.refresh);
+    return r.step;
+  }
+
+  @Public()
+  @Post('sso/start')
+  @HttpCode(200)
+  @ApiContract({
+    summary:
+      "Start single sign-on with the organization's identity provider, found by the email's domain (R16-20)",
+    body: ssoStartSchema,
+    response: ssoStartResultSchema,
+  })
+  ssoStart(@ZBody(ssoStartSchema) body: z.infer<typeof ssoStartSchema>) {
+    return this.sso.start(body);
+  }
+
+  @Public()
+  @Post('sso/callback')
+  @HttpCode(200)
+  @ApiContract({
+    summary:
+      "Complete single sign-on with the provider's code; matched to an existing member by email (EN-01)",
+    body: ssoCallbackSchema,
+    response: authStepSchema,
+  })
+  async ssoCallback(
+    @ZBody(ssoCallbackSchema) body: z.infer<typeof ssoCallbackSchema>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.sso.callback(body, meta(req));
     this.setRefresh(res, r.refresh);
     return r.step;
   }
