@@ -1,9 +1,9 @@
 # Bug Register
 
-Every bug found in reviews since the Phase 15D review (2026-12-18), with where it was, what it did and how it was
-closed. Details and test evidence are in the phase review reports. New findings are added here as they are found.
+Every bug found in reviews and while building since the Phase 15D review (2026-12-18), with where it was, what it
+did and how it was closed. Details and test evidence are in the phase review reports. New findings are added here as they are found.
 
-Severity: **Blocker** stops delivery (build, tests, missing parts) · **Major** wrong pay, leave or access · **Minor**
+Severity: **Blocker** stops delivery (build, tests, missing parts) · **Major** wrong money, pay, leave or access · **Minor**
 smaller defects and rough edges.
 
 ## Summary
@@ -11,9 +11,9 @@ smaller defects and rough edges.
 | Severity | Found | Fixed | Open |
 |---|---|---|---|
 | Blocker | 6 | 6 | 0 |
-| Major | 9 | 9 | 0 |
+| Major | 10 | 10 | 0 |
 | Minor | 12 | 12 | 0 |
-| **Total** | **27** | **27** | **0** |
+| **Total** | **28** | **28** | **0** |
 
 ## Phase 15D – HR ([review](phases/PHASE_15D_REVIEW.md))
 
@@ -58,3 +58,14 @@ smaller defects and rough edges.
 | m10 | Leave | An approver could cancel approved leave without a reason. | Fixed 2026-12-18 | A reason is required. |
 | m11 | API | Eleven HR action endpoints answered `201` while their contract documents `200`. | Fixed 2026-12-18 | `@HttpCode(200)`. |
 | m12 | Employees | Heads of department could see the records of all staff without a department (for example the HR manager's own record). | Fixed 2026-12-18 | Only holders at the branch or above see them (decision Q-4). |
+
+## Found while building Phase 16A – analytics ([review](phases/PHASE_16A_REVIEW.md))
+
+The dashboard's money figures had to agree with the billing rules, and checking them against the existing reports
+turned up one bug in earlier work.
+
+### Major
+
+| ID | Area | What was wrong | Status | Fix |
+|---|---|---|---|---|
+| F-1 | Finance reports (Phase 13A) | The *Outstanding bills* report worked out dues with its own formula, which was not updated when Phase 15A added payer TDS, write-offs and shares moved to the patient. After an insurer settled a claim it still showed the TDS and the written-off amount as owed by the insurer, and it left out what was moved to the patient. Example from the test: the bill said patient ₹170, insurer ₹0; the report said patient ₹100, insurer ₹140. | Fixed 2026-12-19 | The report uses the same rules as the bill (`billBalances`); `insurance.e2e.test.ts` now checks the report against the bill after a settlement. |

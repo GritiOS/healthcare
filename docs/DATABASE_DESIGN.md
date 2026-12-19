@@ -447,6 +447,18 @@ The feature is `feature.module.hr` (enabled by default). Payslips, their lines, 
 adjustments have no `UPDATE` grant; roster entries may be deleted, and payslips, their lines and payroll adjustments
 only while their run is a draft.
 
+### 6.20 Analytics (Phase 16A — implemented in `migrations/0021_analytics.sql`)
+
+The management dashboard stores nothing: it reads the records of earlier phases in a read-only transaction and
+returns aggregates only (R16-10).
+
+| Table | Purpose and key rules |
+|---|---|
+| `app.report_schedules` | A dashboard emailed on a schedule: name, scope (`organization` with `scope_id` = the tenant, `hospital` or `branch`), frequency (`daily`, `weekly` on Monday, `monthly` on the 1st), 1 to 20 recipient addresses, active flag, `next_run_at` (07:00 in the scope's time zone), `last_sent_at`; versioned |
+| `app.report_sends` | Insert-only log of every report sent: schedule, period, recipients, subject, the summary text and the CSV kept for the email (no patient-identifiable data, AN-03) |
+
+The feature is `feature.module.analytics` (enabled by default). `report_sends` has no `UPDATE` grant.
+
 ## 7. Phase log
 
 | Phase | Tables added/changed | Status |
@@ -470,3 +482,4 @@ only while their run is a draft.
 | 15B | §6.17 | **Implemented** (`0017_ot.sql`) |
 | 15C | §6.18 | **Implemented** (`0018_stores.sql`) |
 | 15D | §6.19 | **Implemented** (`0019_hr.sql`, `0020_hr_leave_proration.sql`) |
+| 16A | §6.20 | **Implemented** (`0021_analytics.sql`) |

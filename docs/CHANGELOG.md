@@ -2,6 +2,27 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-19 – Phase 16A: analytics and reports
+
+### Added
+- Migration `0021_analytics`: scheduled reports and their insert-only send log; entitlement
+  `feature.module.analytics` enabled by default. Permissions `analytics:view` (Owner, Admin, Branch Admin) and
+  `report_schedule:manage` (Owner, Admin).
+- Management dashboard per organization, hospital or branch for up to 366 days against the period before: patients
+  registered, OPD visits, emergency arrivals, admissions, discharges, length of stay, bed occupancy, surgeries;
+  laboratory results with median turnaround, radiology reports, prescriptions; billed, collected, patient and payer
+  dues, pharmacy sales; employees, attendance rate, leave days and payroll cost (with payroll access only) (R16-1 to
+  R16-5). Daily or weekly trend, comparison of hospitals or branches, billing by department and by who pays, CSV
+  download (R16-6, R16-7).
+- Report library listing every report the user may open (R16-8).
+- Scheduled email reports of the dashboard: daily, weekly on Monday or monthly on the 1st at 07:00, summary with the
+  CSV attached, pause and resume, test send, send log; worker job `analytics-reports` every 15 minutes (R16-9).
+- Tests: `analytics.e2e.test.ts` (13), unit tests for the periods, browser test `phase16a.spec.ts`.
+
+### Fixed
+- F-1: the finance *Outstanding bills* report now works out patient and payer dues by the bill's own rules, so payer
+  TDS, write-offs and shares moved to the patient are counted ([bug register](BUG_REGISTER.md)).
+
 ## 2026-12-18 – Phase 16 design
 
 ### Added

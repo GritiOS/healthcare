@@ -1,7 +1,7 @@
 # Phase 16 – Analytics, Enterprise, Integrations & Production Readiness
 
 Status: **Approved 2026-12-18** (product owner's standing approval to complete the roadmap; routine choices follow the
-recommended option) · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
+recommended option); **16A done 2026-12-19** · Roadmap row 16 · Modules: Y (Reports & analytics), Z (Integrations & system configuration), AE
 (ABDM), the compliance parts of AD (break-glass, retention), the enterprise parts of B and C, and the items earlier
 phases deferred to Phase 16
 
@@ -70,6 +70,23 @@ Six parts, each with its own review report:
 AC-A1 dashboard figures per scope and range with the previous range · AC-A2 trends and comparison · AC-A3 report library
 · AC-A4 scheduled reports sent and logged · AC-A5 permissions, isolation, entitlement · AC-A6 browser test: activity
 recorded → dashboard figures → comparison → scheduled report.
+
+### Part A – implementation notes
+
+- Module `apps/api/src/modules/analytics`; migration `0021_analytics` (scheduled reports and their send log only, the
+  dashboard stores nothing); screens Analytics, Report library and Scheduled reports in the staff app.
+- **Collected** counts payments (except those paid from a deposit), advance deposits and payer settlements, less
+  refunds, matching the finance collection report. **Billed** is issued bills less credit notes issued in the range;
+  the department and payer splits count a credit note against the bill it reduces, so they add up to billed.
+- **Dues** are the current balances of the bills issued in the range, by the bill's own rules (`billBalances`).
+  Checking them against the finance reports found bug F-1 in the *Outstanding bills* report ([register](../BUG_REGISTER.md)).
+- **Bed occupancy** is the bed-days of stays over active beds × the days of the range up to now; **attendance rate**
+  is present plus half of half days over present, half and absent days marked; **leave days** prorate approved leave
+  overlapping the range; **payroll cost** is the gross of approved runs of the months the range touches.
+- **Scope**: `analytics:view` must be held at the scope or above (it does not reach up like other view permissions).
+  Figures use the scope's time zone setting.
+- **Scheduled reports** run every 15 minutes in the worker; a test send ("Send now") sends the last whole period
+  without moving the schedule. Emails carry the figures as text and the CSV; never pay figures.
 
 ## 6. Part B – routine choices, rules and acceptance criteria
 

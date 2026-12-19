@@ -7,6 +7,7 @@ import { AppointmentJobs } from './modules/appointments';
 import { OpdJobs } from './modules/opd';
 import { IpdJobs } from './modules/ipd';
 import { HrJobs } from './modules/hr';
+import { AnalyticsJobs } from './modules/analytics';
 import { NotificationJobs } from './platform/notifications';
 import { OutboxRelay } from './platform/events';
 import { MaintenanceJobs } from './platform/jobs/maintenance';
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
   await app.get(OpdJobs).start();
   await app.get(IpdJobs).start();
   await app.get(HrJobs).start();
+  await app.get(AnalyticsJobs).start();
   app.get(OutboxRelay).start();
 }
 

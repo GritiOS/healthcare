@@ -39,6 +39,7 @@ import { ClaimPage, InsuranceDeskPage, PayersPage, PreauthPage } from './pages/i
 import { AmbulancePage, AssetPage, AssetsPage, HousekeepingPage } from './pages/facilities';
 import { AttendancePage, EmployeePage, EmployeesPage, HrSetupPage, LeavePage, RostersPage } from './pages/hr';
 import { MyHrPage } from './pages/my-hr';
+import { AnalyticsPage, ReportLibraryPage, ScheduledReportsPage } from './pages/analytics';
 import { PayrollPage, PayrollRunPage } from './pages/payroll';
 import { OtListPage, OtSetupPage, SurgeryPage } from './pages/ot';
 import { IndentsPage, ItemsPage, TransfersPage } from './pages/stores';
@@ -104,6 +105,23 @@ function Shell({ onSwitch }: { onSwitch: () => void }) {
   const { me } = useAuth();
   const nav: NavItem[] = [
     { label: 'Overview', to: '/', visible: true },
+    { label: 'Analytics', to: '/analytics', visible: access.has('analytics:view') },
+    {
+      label: 'Report library',
+      to: '/reports',
+      visible: [
+        'analytics:view',
+        'finance_report:view',
+        'stock:view',
+        'ipd:view',
+        'insurance:view',
+        'attendance:manage',
+        'payroll:view',
+        'mrd:view',
+        'audit:view',
+      ].some((p) => access.has(p)),
+    },
+    { label: 'Scheduled reports', to: '/scheduled-reports', visible: access.has('report_schedule:manage') },
     { label: 'Patients', to: '/patients', visible: access.has('patient:view') },
     { label: 'Appointments', to: '/appointments', visible: access.has('appointment:view') },
     { label: 'Queue', to: '/queue', visible: access.has('appointment:view') },
@@ -437,6 +455,13 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/my-hr', component: MyHrPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/analytics', component: AnalyticsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/reports', component: ReportLibraryPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/scheduled-reports',
+    component: ScheduledReportsPage,
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/ot-setup', component: OtSetupPage }),
   createRoute({
     getParentRoute: () => rootRoute,

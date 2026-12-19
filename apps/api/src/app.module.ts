@@ -13,6 +13,7 @@ import { PharmacyModule } from './modules/pharmacy';
 import { InsuranceModule } from './modules/insurance';
 import { OtModule } from './modules/ot';
 import { HrModule } from './modules/hr';
+import { AnalyticsModule } from './modules/analytics';
 import { FacilitiesModule } from './modules/facilities';
 import { IpdModule } from './modules/ipd';
 import { OrdersModule } from './modules/orders';
@@ -75,6 +76,7 @@ export class AppModule implements NestModule {
         OtModule,
         FacilitiesModule,
         HrModule,
+        AnalyticsModule,
       ],
       controllers: [HealthController, AuditController, PlatformAuditController, NotificationsController],
       providers: [

@@ -227,8 +227,10 @@ const REPORTS: Record<FinanceReportKind, (c: Ctx) => Built> = {
     query: sql`
       WITH x AS (
         SELECT number, issued_at, patient_uhid, patient_name, payer_name,
-               greatest(0, (payer_minor - credited_payer_minor) - payer_paid_minor) AS payer_due,
-               greatest(0, (total_minor - credited_minor - (payer_minor - credited_payer_minor))
+               -- As billBalances computes them: TDS, write-offs and shares moved to the patient count (R15-8).
+               greatest(0, payer_minor - credited_payer_minor - payer_moved_minor - payer_written_off_minor
+                          - payer_paid_minor - payer_tds_minor) AS payer_due,
+               greatest(0, (total_minor - credited_minor - payer_minor + credited_payer_minor + payer_moved_minor)
                           - (paid_minor - refunded_minor - payer_paid_minor)) AS patient_due,
                ${to}::date - (issued_at AT TIME ZONE ${tz})::date AS age
           FROM app.bills WHERE branch_id = ${b} AND status IN ('issued', 'partially_paid', 'paid', 'credited')

@@ -743,3 +743,19 @@ endpoints answer `200`.
 
 Changed: numbering document types `employee` and `payroll_run`; settings `hr.credentialAlertDays`, `hr.alertEmail` and
 `payroll.unmarkedDays`; worker job `hr-credential-alerts` every six hours (not while HR is turned off).
+
+### Phase 16A
+
+Analytics. Every endpoint needs `feature.module.analytics`. Figures are aggregates of the records of the scope's
+branches (AN-01), money from issued documents only (AN-02); no patient-identifiable data is returned (R16-10).
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/api/v1/analytics/dashboard?scopeType,scopeId?,from,to[,format=csv]` | `analytics:view` at the scope or above | `scopeType` `organization` (no `scopeId`), `hospital` or `branch`; at most 366 days. Returns `current` and `previous` figures (activity, clinical, money, staff) for the range and the range of the same length before, `trend` (daily, weekly from Monday beyond 92 days: OPD visits, admissions, collected), `byDepartment`, `byPayer` (`self` for the patient share, then the payer kind) and `comparison` (hospitals for the organization, branches for a hospital). A grant held below the scope does not reach up: `403`. `payrollCostMinor` is null without `payroll:view` over the whole scope (HR-03). `format=csv` downloads it and is audited (`analytics.exported`) |
+| GET · POST · PATCH | `/api/v1/report-schedules[/{id}]` | `report_schedule:manage` (and `analytics:view` at the scope) | `{name, scopeType, scopeId?, frequency: daily \| weekly \| monthly, recipients: 1–20 emails}`; PATCH `If-Match`: `name`, `frequency`, `recipients`, `isActive` (pause and resume). Sent at 07:00 in the scope's time zone: daily the day before, weekly on Monday the previous Monday to Sunday, monthly on the 1st the previous month |
+| POST | `/api/v1/report-schedules/{id}/send` | `report_schedule:manage` | Sends the last whole period now (a test send); `200` with the send |
+| GET | `/api/v1/report-schedules/{id}/sends` | `report_schedule:manage` | The latest 50 sends: period, recipients, time |
+
+Each send is logged in `report_sends` and emailed to every recipient (template `analytics.report`) with the figures as
+text and the dashboard CSV attached. Scheduled emails never carry pay figures. While a plan has analytics turned off,
+due reports are not sent and their next run moves on.

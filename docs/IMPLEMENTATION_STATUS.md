@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-18 · Current phase: **16 – Analytics, enterprise, integrations & production readiness (design approved 2026-12-18; 16A in progress)**
+Last updated: 2026-12-19 · Current phase: **16 – Analytics, enterprise, integrations & production readiness (design approved 2026-12-18; 16A done 2026-12-19, 16B next)**
 
 Status values: Not started · Designing · In progress · In review · Done · Deferred
 
@@ -24,7 +24,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | 13 | Billing & pharmacy | Done | Approved 2026-12-13 · [13A review](phases/PHASE_13A_REVIEW.md) · [13B review](phases/PHASE_13B_REVIEW.md) |
 | 14 | IPD, nursing & emergency | Done | Approved 2026-12-13 · [design](phases/PHASE_14_IPD_NURSING.md) · [14A review](phases/PHASE_14A_REVIEW.md) · [14B review](phases/PHASE_14B_REVIEW.md) · [14C review](phases/PHASE_14C_REVIEW.md) |
 | 15 | Hospital operations | Done | Approved: 15A 2026-12-13, 15B 2026-12-15, 15C and 15D 2026-12-18 (product owner's standing approval to complete the roadmap) · [design](phases/PHASE_15_HOSPITAL_OPERATIONS.md) · [15A review](phases/PHASE_15A_REVIEW.md) · [15B review](phases/PHASE_15B_REVIEW.md) · [15C review](phases/PHASE_15C_REVIEW.md) · [15D review](phases/PHASE_15D_REVIEW.md) |
-| 16 | Analytics, enterprise, integrations & production readiness | In progress (design approved 2026-12-18; 16A next) | [design](phases/PHASE_16_ENTERPRISE_INTEGRATIONS.md) |
+| 16 | Analytics, enterprise, integrations & production readiness | In progress (design approved 2026-12-18; 16A done 2026-12-19 – [review](phases/PHASE_16A_REVIEW.md); 16B next) | [design](phases/PHASE_16_ENTERPRISE_INTEGRATIONS.md) |
 
 ## Modules and shared services
 
@@ -67,6 +67,7 @@ Status values: Not started · Designing · In progress · In review · Done · D
 | BE Housekeeping & biomedical – asset register, preventive and calibration schedules, breakdown tickets, work records, housekeeping tasks from bed cleaning and by hand with turnaround | Done (Phase 15C) | No laundry or linen tracking; no AMC contract documents |
 | BD Ambulance – vehicles as assets, trips with odometer, optional charge on the visit | Done (Phase 15C) | No GPS or dispatch integration |
 | U HR & payroll – employees on the one person record with credentials and expiry alerts, shifts and rosters, attendance by hand and by biometric CSV import with late and overtime minutes, leave types with carry-forward and proration, requests approved by leave approvers or reporting managers, balances, pay components and structures, monthly payroll runs with loss of pay, arrears and maker-checker approval after the month, payslip PDFs, staff self-service (My HR) | Done (Phase 15D) | No statutory payroll (P15-1); biometric devices beyond CSV import and bank payment files in Phase 16; bug register in [BUG_REGISTER.md](BUG_REGISTER.md) |
+| Y Reports & analytics – management dashboard per organization, hospital or branch (activity, clinical services, money and staff figures against the period before, trend, comparison, billing by department and payer, CSV), report library, scheduled email reports with a send log | Done (Phase 16A) | Aggregates only; a reporting replica is configuration (Phase 16F); custom report builder not built |
 | PDF rendering (ADJ-08) | Done (Phase 11) | Server-side, never stored; prescription, bill and receipt; A4/A5 and footer note settings; lab and radiology reports and 50 × 25 mm specimen labels with Code 128 barcodes (Phase 12) |
 | Notification service | Done (Phase 08) | Email channel (attachments from Phase 11); SMS/WhatsApp recorded as skipped until a provider is chosen (D-15); quota and opt-outs |
 | Public booking page (`apps/booking`) | Done (Phase 08) | Email code, no patient account (ADJ-07) |

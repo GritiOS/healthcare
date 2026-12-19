@@ -534,3 +534,16 @@ Platform roles are never members of a tenant. Support access creates a temporary
   approved runs.
 - In read-only subscription states self-service, rosters, attendance and leave continue; the employee master, HR
   set-up and payroll are refused.
+
+## 29. Implementation status (Phase 16A)
+
+| Permission | Granted by default to |
+|---|---|
+| `analytics:view` (management dashboard, report library; aggregate figures, no patient data) | Hospital Owner, Hospital Admin, Branch Admin |
+| `report_schedule:manage` (scheduled email reports of the dashboard) | Hospital Owner, Hospital Admin |
+
+- Unlike other view permissions, `analytics:view` does not reach up: a Branch Admin sees their branch's dashboard but
+  not the hospital's or the organization's (AN-01).
+- Pay figures on the dashboard need `payroll:view` over the whole scope (HR-03), and scheduled emails never carry
+  them.
+- Only holders of `report_schedule:manage` save the addresses reports are sent to (AN-03).

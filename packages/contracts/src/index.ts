@@ -32,3 +32,4 @@ export * from './insurance';
 export * from './ot';
 export * from './stores';
 export * from './hr';
+export * from './analytics';

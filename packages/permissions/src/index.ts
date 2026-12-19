@@ -140,6 +140,8 @@ export const TENANT_PERMISSIONS = {
   'payroll:view': 'Pay structures, payroll runs and payslips',
   'payroll:manage': 'Set pay structures; prepare and recalculate payroll runs with adjustments',
   'payroll:approve': 'Approve payroll runs (their payslips become final)',
+  'analytics:view': 'Management dashboard and report library (aggregate figures, no patient data)',
+  'report_schedule:manage': 'Scheduled email reports of the dashboard',
 } as const;
 
 export const PLATFORM_PERMISSIONS = {
@@ -228,6 +230,7 @@ export const ROLE_TEMPLATES = {
       'user:edit',
       'role:view',
       'audit:view',
+      'analytics:view',
       'tariff:edit',
       'schedule:edit',
       'patient:view',

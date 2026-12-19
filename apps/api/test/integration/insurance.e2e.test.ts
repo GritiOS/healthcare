@@ -559,6 +559,23 @@ describe('AC-4 claims and settlement', () => {
       patientBalanceMinor: 17000,
       balanceMinor: 17000,
     });
+    // The finance outstanding report agrees with the bill: TDS, the write-off and the share moved to the patient
+    // count (BUG_REGISTER F-1).
+    const outstanding = await ok(
+      await api()
+        .get('/api/v1/finance-reports/outstanding')
+        .query({
+          branchId: tenant.branchId,
+          from: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+          to: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+        }),
+      200,
+      'outstanding',
+    );
+    expect(outstanding.rows.find((r: Json) => r.number === after.number)).toMatchObject({
+      patientDue: 17000,
+      payerDue: 0,
+    });
     await ok(
       await billing.post(`/api/v1/bills/${b.id}/payments`).send({ amountMinor: 17000, mode: 'cash' }),
       201,
