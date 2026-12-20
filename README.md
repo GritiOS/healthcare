@@ -3,7 +3,7 @@
 Multi-tenant, subscription-based hospital management platform serving individual doctors through enterprise
 hospital networks on one configurable codebase.
 
-**Current stage:** Phases 01–16E built and approved; Phase 16F (production readiness) next. See
+**Current stage:** Phases 01–16 built and approved (16F, production readiness, completes the roadmap). See
 [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 All product, architecture and workflow decisions live in [`docs/`](docs/README.md). Read them before making any
