@@ -14,7 +14,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose -f infra/docker/compose.yaml up -d",
-    "db:down": "docker compose -f infra/docker/compose.yaml down"
+    "db:down": "docker compose -f infra/docker/compose.yaml down",
+    "local:setup": "node scripts/local.mjs setup",
+    "local:start": "node scripts/local.mjs start"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

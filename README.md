@@ -3,7 +3,7 @@
 Multi-tenant, subscription-based hospital management platform serving individual doctors through enterprise
 hospital networks on one configurable codebase.
 
-**Current stage:** Phase 04 – Authentication & RBAC (implemented, in review). See
+**Current stage:** Phases 01–16E built and approved; Phase 16F (production readiness) next. See
 [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 All product, architecture and workflow decisions live in [`docs/`](docs/README.md). Read them before making any
@@ -16,6 +16,7 @@ change and keep them in sync with the implementation. Rules for AI assistants: [
 | `apps/api` | NestJS modular monolith: HTTP API and worker; SQL migrations in `apps/api/migrations` |
 | `apps/web` | Staff web app (React) |
 | `apps/admin` | Platform administration console (React) |
+| `apps/booking` | Public patient booking page (React) |
 | `packages/contracts` | Shared Zod request/response contracts and the settings registry |
 | `packages/permissions` | Permission catalogue, role templates, scope rules |
 | `packages/ui` | Shared React components, API client and sign-in pages |
@@ -26,5 +27,14 @@ change and keep them in sync with the implementation. Rules for AI assistants: [
 
 ## Local development
 
-Requires Node.js ≥ 22.12 (24 recommended), pnpm 10 and Docker. Steps are in
-[`docs/DEVELOPMENT_STANDARDS.md`](docs/DEVELOPMENT_STANDARDS.md) §4a.
+Requires Node.js ≥ 22.12 (24 recommended), pnpm 10 and Docker. To try the product on your own computer with a demo
+hospital and one account for every role:
+
+```bash
+pnpm install
+pnpm local:setup   # Docker services, build, migrations, demo accounts
+pnpm local:start   # then open http://localhost:5173
+```
+
+Accounts, password and links: [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md). Development steps (tests, browser
+tests, manual set-up) are in [`docs/DEVELOPMENT_STANDARDS.md`](docs/DEVELOPMENT_STANDARDS.md) §4a.

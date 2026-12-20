@@ -96,21 +96,28 @@ and their own folder.
 
 ```bash
 pnpm install
-pnpm db:up                                   # PostgreSQL, PgBouncer, Redis
-cp apps/api/.env.example apps/api/.env       # then set BOOTSTRAP_TOKEN
-pnpm build
-(cd apps/api && set -a && . ./.env && pnpm db:migrate && pnpm db:local-roles)
-(cd apps/api && set -a && . ./.env && pnpm start:http)   # and pnpm start:worker
-pnpm test                                    # needs PostgreSQL and Redis running
-(cd apps/api && set -a && . ./.env && node dist/src/cli.js create-super-admin you@example.com "Your Name")
-pnpm --filter @hms/admin dev                 # http://localhost:5174 (proxies /api to :3000)
-pnpm --filter @hms/web dev                   # http://localhost:5173
-pnpm test:e2e                                # browser tests; needs Mailpit (docker run -p 1025:1025 -p 8025:8025 axllent/mailpit)
+pnpm local:setup     # Docker (PostgreSQL, Redis, Mailpit), apps/api/.env with new secrets, build, migrations, demo accounts
+pnpm local:start     # API :3000, worker, staff :5173, console :5174, booking :5175; Ctrl+C stops all
+pnpm test            # needs PostgreSQL and Redis running
+pnpm test:e2e        # browser tests; needs Mailpit (http://localhost:8025)
 ```
 
-The API `.env` for local development additionally needs `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `COOKIE_SECURE=false`,
-`CORS_ORIGINS=http://localhost:5173,http://localhost:5174` and either `MAIL_TRANSPORT=log` (links printed to the
-log) or `MAIL_TRANSPORT=smtp` with `SMTP_URL=smtp://localhost:1025` (Mailpit).
+The demo organization, its accounts (one per role template plus the two platform roles) and the shared password
+are in [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md). `seed-demo` refuses to run unless `APP_ENV` is `local`, `dev` or
+`test`, and re-running it keeps what exists. What `pnpm local:setup` does, step by step:
+
+```bash
+pnpm db:up                                   # PostgreSQL, PgBouncer, Redis, Mailpit
+cp apps/api/.env.example apps/api/.env       # then set JWT_SECRET and DATA_ENCRYPTION_KEY
+pnpm build
+(cd apps/api && set -a && . ./.env && pnpm db:migrate && pnpm db:local-roles)
+(cd apps/api && set -a && . ./.env && node dist/src/cli.js seed-demo)
+```
+
+Without the demo, create your own first platform account with
+`(cd apps/api && set -a && . ./.env && node dist/src/cli.js create-super-admin you@example.com "Your Name")`.
+The example `.env` sends mail to Mailpit (`MAIL_TRANSPORT=smtp`, `SMTP_URL=smtp://localhost:1025`);
+`MAIL_TRANSPORT=log` prints links to the API log instead.
 
 ## 5. Frontend rules
 
