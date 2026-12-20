@@ -1,0 +1,45 @@
+# Continuous WAL archiving overlay (R16-63): with the nightly dump, a point-in-time restore loses at most the WAL
+# segment being written (archive_timeout 5 minutes) plus the off-server copy interval (5 minutes): RPO about 10 minutes
+# against the 15-minute target. Needs disk for a week of WAL and BACKUP_RCLONE_REMOTE for the off-server copy.
+#   docker compose -f compose.yaml -f compose.wal.yaml up -d
+# Restore steps: docs/RUNBOOK.md, "Point-in-time restore".
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=test ! -f /wal/%f && cp %p /wal/%f
+      - -c
+      - archive_timeout=300
+    volumes: ['pgdata:/var/lib/postgresql/data', 'wal:/wal']
+
+  wal-sync:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      PGHOST: postgres
+      PGUSER: hms_migrator
+      PGPASSWORD: ${MIGRATOR_DB_PASSWORD}
+      RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:?required for WAL archiving}
+    volumes: ['wal:/wal', 'basebackups:/basebackups', './rclone:/root/.config/rclone:ro']
+    # Every 5 minutes: copy new WAL off the server. Every Sunday: a fresh base backup; WAL older than the previous base
+    # backup is pruned on the server (the off-server copy keeps its own retention).
+    command: >-
+      sh -c 'apk add --no-cache rclone > /dev/null; while true; do
+      rclone copy /wal "$$RCLONE_REMOTE/wal" || echo "wal copy failed";
+      if [ ! -d /basebackups/current ] || { [ "$$(date -u +%u)" = 7 ] &&
+      [ -z "$$(find /basebackups/current -maxdepth 0 -mmin -1440)" ]; }; then
+      rm -rf /basebackups/next && pg_basebackup -D /basebackups/next -Ft -z -X none -c fast &&
+      rclone copy /basebackups/next "$$RCLONE_REMOTE/base/$$(date -u +%Y%m%d)" &&
+      rm -rf /basebackups/previous && { [ ! -d /basebackups/current ] || mv /basebackups/current /basebackups/previous; } &&
+      mv /basebackups/next /basebackups/current &&
+      find /wal -type f -mtime +8 -delete; fi; sleep 300; done'
+
+volumes:
+  wal:
+  basebackups:

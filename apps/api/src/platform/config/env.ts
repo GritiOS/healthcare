@@ -42,6 +42,19 @@ export const envSchema = z
     MAIL_FROM: z.string().default('Hospital Platform <no-reply@localhost>'),
     /** Multiplier for per-IP limits on authentication endpoints (1 in production; raised for automated tests). */
     AUTH_IP_LIMIT_FACTOR: z.coerce.number().int().min(1).max(100000).default(1),
+    /** General request budgets per minute (R16-61): a signed-in user, a public address, a provider address. */
+    RATE_LIMIT_USER_PER_MINUTE: z.coerce.number().int().min(1).default(600),
+    RATE_LIMIT_PUBLIC_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+    RATE_LIMIT_PROVIDER_PER_MINUTE: z.coerce.number().int().min(1).default(600),
+    /** Separates the request budgets of environments that share one Redis (for example staging and a test run). */
+    RATE_LIMIT_NAMESPACE: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{0,40}$/)
+      .default(''),
+    /** Bearer token for `/metrics` (R16-64); without it the endpoint is not served. */
+    METRICS_TOKEN: z.string().min(24).optional(),
+    /** File the backup job writes after each successful backup (R16-63), reported as the backup's age. */
+    BACKUP_STATUS_FILE: z.string().optional(),
     /** Patient documents (ADR-0017, P7-1): encrypted files on the VM disk, or an S3-compatible bucket (e.g. R2). */
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
     STORAGE_DIR: z.string().default('./data/files'),

@@ -8,7 +8,7 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "lint": "turbo run lint",
+    "lint": "turbo run lint && eslint load scripts",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @hms/e2e test:e2e",
     "format": "prettier --write .",

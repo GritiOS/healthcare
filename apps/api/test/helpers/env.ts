@@ -22,6 +22,9 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     WEB_APP_URL: WEB_ORIGIN,
     ADMIN_APP_URL: 'http://localhost:5174',
     AUTH_IP_LIMIT_FACTOR: '10000',
+    RATE_LIMIT_USER_PER_MINUTE: '100000',
+    RATE_LIMIT_PUBLIC_PER_MINUTE: '100000',
+    RATE_LIMIT_PROVIDER_PER_MINUTE: '100000',
     STORAGE_DIR: join(tmpdir(), 'hms-test-files'),
     ...overrides,
   });

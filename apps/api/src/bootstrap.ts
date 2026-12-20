@@ -5,6 +5,7 @@ import { installFriendlyErrors } from '@hms/contracts';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { HttpMetrics } from './platform/metrics/http-metrics';
 import type { Env } from './platform/config';
 
 export async function createHttpApp(env: Env, opts: { logger?: boolean } = {}): Promise<INestApplication> {
@@ -30,6 +31,8 @@ export async function createHttpApp(env: Env, opts: { logger?: boolean } = {}): 
   };
   express.disable('x-powered-by');
   express.set('trust proxy', 1);
+  // Request counts and latency for /metrics (R16-64).
+  app.use(app.get(HttpMetrics).middleware());
   app.use(helmet());
   // API responses carry patient data and are never cached by browsers or proxies. This also stops a browser from
   // revalidating a composite view with the `ETag` of its parent version (304 with a stale body).

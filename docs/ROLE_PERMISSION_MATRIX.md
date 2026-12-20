@@ -606,3 +606,8 @@ Platform roles are never members of a tenant. Support access creates a temporary
   its log `ipd:view`. The wristband check is part of the medicine chart (`mar:record`).
 - Devices authenticate with their own key (not a user); a device acts only for its branch.
 
+## 34. Implementation status (Phase 16F)
+
+No new permissions. `/metrics` is not a user endpoint: it answers only the operator's `METRICS_TOKEN`. Request budgets
+apply per user whatever the role (SECURITY_COMPLIANCE.md §5).
+

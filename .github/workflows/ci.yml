@@ -34,6 +34,13 @@ jobs:
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the secret scan reads the whole history
+      - name: Secret scan (gitleaks, whole history)
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks git --no-banner --redact -c .gitleaks.toml .
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -87,7 +94,7 @@ jobs:
       - run: pnpm build
       - name: Install Chromium for Playwright
         run: pnpm --filter @hms/e2e exec playwright install --with-deps chromium
-      - name: Browser tests (sign-in, workplaces, scoped access)
+      - name: Browser tests (all phases; Phase 16F runs the production build under its security headers)
         run: pnpm --filter @hms/e2e test:e2e
 
   image:
@@ -98,4 +105,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build API image
         run: docker build -f infra/docker/api.Dockerfile -t hms-api:${{ github.sha }} .
+      - name: Scan the image (high and critical, fixable)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: hms-api:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
       # Push to ECR and deployment to dev are added once AWS accounts exist (DEPLOYMENT_STRATEGY.md §4).

@@ -163,7 +163,9 @@ test.describe.serial('Phase 14B: nursing and inpatient medication', () => {
     await api.send('POST', `/api/v1/admissions/${admission.id}/receive`, {}, admission.version);
 
     // Ward set-up: a once-daily frequency whose time was 20 minutes ago, so a dose is due now.
-    const dueAt = ist(now - 20 * 60_000);
+    // 20 minutes ago, but never before today's midnight in India (a dose of yesterday is not due on today's chart).
+    const sinceMidnight = (now + IST) % 86_400_000;
+    const dueAt = ist(now - Math.min(20 * 60_000, sinceMidnight));
     await nav(page, 'Ward set-up');
     const freqCard = card(page, 'Medication frequencies');
     await freqCard.getByRole('button', { name: 'Add frequency' }).click();

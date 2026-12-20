@@ -2,6 +2,34 @@
 
 All notable changes to product behaviour, architecture or documentation. Newest first.
 
+## 2026-12-19 – Phase 16F: production readiness
+
+### Added
+- Request budgets per endpoint group (R16-61): a signed-in user, a public address and a provider address per minute,
+  with `Retry-After` on 429; settings `RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_PUBLIC_PER_MINUTE`,
+  `RATE_LIMIT_PROVIDER_PER_MINUTE` and `RATE_LIMIT_NAMESPACE`.
+- Monitoring (R16-64): `/metrics` for Prometheus behind `METRICS_TOKEN` (requests by route and status, latency by
+  read and write, job queues, outbox backlog, database pool, backup age, process); 14 alert rules with promtool tests,
+  Prometheus and Alertmanager configuration and a compose overlay (`infra/monitoring`, `compose.monitoring.yaml`).
+- Security headers for the browser apps (R16-61): strict CSP without `unsafe-inline`, framing denied, permissions
+  policy; served by `vite preview` and written to `dist/_headers` for static hosting.
+- CI (R16-61): secret scan of the whole history (gitleaks, `.gitleaks.toml`), image scan (Trivy), CodeQL workflow.
+- Least-privilege database roles verified by test: no superuser, BYPASSRLS, CREATE or ownership; deletes only where
+  designed; forced row-level security on every tenant table.
+- Backup and DR (R16-63): `infra/deploy/backup/` with `backup.sh` (encrypted dump and documents, checksums, off-server
+  copy, status file), `restore.sh`, `dr-drill.sh` (timed restore drill) and `rehearse-migration.sh`; WAL archiving
+  overlay `compose.wal.yaml`; the backup service runs nightly at about 02:00 IST.
+- Load tests (R16-60): `load/seed.ts` and the k6 scenarios `load/k6/hospital.js` for a 300-bed hospital's peak hour.
+- Release smoke tests `scripts/smoke.mjs` (R16-65).
+- Documents: RUNBOOK.md, RELEASE_CHECKLIST.md, releases/RC-1.md, performance/LOAD_TEST_RESULTS.md,
+  operations/DR_DRILL_LOG.md, security/ASVS_L2_CHECKLIST.md, security/THREAT_MODEL.md, security/VAPT_FINDINGS.md.
+- Tests: `production.e2e.test.ts` (9), security header unit tests (3), CSV formula tests (2), browser test
+  `phase16f.spec.ts` (the production build under its CSP).
+
+### Fixed
+- The accounting CSV journal and the bank file (16E) now neutralise formula-like cells, like every other export.
+- nodemailer upgraded from 8 to 10.6.8: the dependency audit reported 3 high and 12 moderate advisories.
+
 ## 2026-12-19 – Phase 16E: operations integrations
 
 ### Added

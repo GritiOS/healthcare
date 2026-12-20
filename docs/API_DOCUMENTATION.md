@@ -858,3 +858,14 @@ Operations integrations. Bank files for payroll and attendance devices need `fea
 | POST | `/api/v1/admissions/{id}/discharge-summary/share` | `discharge:initiate` | `{channels: [email, whatsapp], email?}`; the summary must be signed (409); `{data, abdm: linked\|not_applicable}` |
 | GET | `/api/v1/admissions/{id}/discharge-summary/shares` | `ipd:view` | Sharing log |
 
+### Phase 16F
+
+Production readiness. No new business endpoints.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/metrics` | `Authorization: Bearer <METRICS_TOKEN>` | Prometheus text format; 404 when `METRICS_TOKEN` is not set, 401 for any other token; not in the OpenAPI document |
+
+Every endpoint now draws on a request budget per group (SECURITY_COMPLIANCE.md §5). Over budget, the answer is 429
+`/problems/rate-limited` with `retryAfter` in the body and a `Retry-After` header (seconds).
+
