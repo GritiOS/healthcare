@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console */
 /**
  * Runs the whole product on your own computer with the demo accounts (docs/DEMO_ACCOUNTS.md).
  * Needs Node.js 22.12 or later, pnpm 10 and Docker (Docker Desktop on macOS or Windows).
