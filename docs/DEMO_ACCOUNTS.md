@@ -123,6 +123,8 @@ the menu differs per role. The owner sees every screen.
 - No real email goes out. Invitations, password resets and booking codes appear in Mailpit
   (http://localhost:8025). To try the booking page, book with any email address and read the code in Mailpit.
 
+A step-by-step day for every role: [DEMO_WALKTHROUGH.md](DEMO_WALKTHROUGH.md).
+
 To try something as a role, sign out (top right) and sign in with another account. A private browser window
 keeps a second account signed in at the same time.
 
