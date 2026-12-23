@@ -134,7 +134,8 @@ keeps a second account signed in at the same time.
 |---|---|
 | "This site can't be reached" on a localhost link | `pnpm local:start` is not running, or has not finished starting: wait for the list of links. |
 | "port is already allocated" or "address already in use" | Another program uses that port (5432, 6379, 1025, 8025, 3000, 5173, 5174 or 5175). Stop it, for example a Homebrew PostgreSQL with `brew services stop postgresql`, then run the command again. |
-| `docker` errors in `pnpm local:setup` | Start Docker Desktop and wait until it says it is running. |
+| `docker` errors, or `command not found: docker` | Start Docker Desktop and wait until it says it is running; then open a new Terminal window. |
+| "Internal error" when signing in | The database is not running (after a restart of the computer or Docker Desktop). `pnpm local:start` starts it; with an older copy of the project, run `docker compose -f infra/docker/compose.yaml up -d postgres redis mailpit` first. |
 | The API stops at start with a configuration error | An old `apps/api/.env` from an earlier set-up: delete it and run `pnpm local:setup` again. |
 | Start again from an empty database | `docker compose -f infra/docker/compose.yaml down -v`, delete `apps/api/.env`, then `pnpm local:setup`. |
 | Stop the Docker services | `pnpm db:down` (the data stays for next time). |

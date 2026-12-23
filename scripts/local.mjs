@@ -22,6 +22,10 @@ function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { stdio: 'inherit', shell: windows, ...opts });
   if (r.status !== 0) {
     console.error(`\n✗ ${cmd} ${args.join(' ')} failed${r.error ? `: ${r.error.message}` : ''}`);
+    if (cmd === 'docker')
+      console.error(
+        '  Is Docker Desktop installed and running? See docs/DEMO_ACCOUNTS.md, section "Problems".',
+      );
     process.exit(r.status ?? 1);
   }
 }
@@ -52,11 +56,16 @@ async function waitForPostgres() {
   process.exit(1);
 }
 
-async function setup() {
-  ensureEnv();
+/** The Docker services have no restart policy, so both commands start them (after a reboot they are stopped). */
+async function startServices() {
   console.log('\n▶ Starting PostgreSQL, Redis and Mailpit in Docker');
   run('docker', [...compose, 'up', '-d', 'postgres', 'redis', 'mailpit']);
   await waitForPostgres();
+}
+
+async function setup() {
+  ensureEnv();
+  await startServices();
   console.log('\n▶ Building');
   run('pnpm', ['build'], { cwd: root });
   console.log('\n▶ Database migrations and local database roles');
@@ -67,12 +76,13 @@ async function setup() {
   console.log('\n✓ Ready. Now run: pnpm local:start');
 }
 
-function start() {
+async function start() {
   ensureEnv();
   if (!existsSync(join(api, 'dist', 'src', 'main.http.js'))) {
     console.error('✗ Run pnpm local:setup first.');
     process.exit(1);
   }
+  await startServices();
   const procs = [
     { name: 'api', cmd: 'node', args: ['dist/src/main.http.js'], cwd: api },
     { name: 'worker', cmd: 'node', args: ['dist/src/main.worker.js'], cwd: api },
@@ -112,7 +122,7 @@ function start() {
 
 const command = process.argv[2];
 if (command === 'setup') await setup();
-else if (command === 'start') start();
+else if (command === 'start') await start();
 else {
   console.error('Usage: node scripts/local.mjs setup | start');
   process.exit(2);
