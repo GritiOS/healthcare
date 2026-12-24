@@ -27,6 +27,20 @@ export default tseslint.config(
     rules: { 'no-console': 'off' },
   },
   {
+    // Onboarding video recorders: Node.js scripts that also run small functions inside the recorded page.
+    files: ['e2e/onboarding/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
+        document: 'readonly',
+      },
+    },
+    rules: { 'no-console': 'off' },
+  },
+  {
     // Load-test scenarios run inside k6, which provides these globals.
     files: ['load/k6/**/*.js'],
     languageOptions: { globals: { __ENV: 'readonly', open: 'readonly' } },
